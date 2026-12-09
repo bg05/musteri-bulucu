@@ -7,15 +7,21 @@ from google import genai
 import pandas as pd
 
 # ==========================================
-# GÜVENLİK: GİRİŞ ŞİFRESİ KONTROLÜ
+# 1. API ANAHTARLARI VE VERİTABANI BAĞLANTISI
 # ==========================================
-GIRIS_SIFRESI = "123456"  # Buraya kendi şifrenizi yazın
+SUPABASE_URL = st.secrets["SUPABASE_URL"]
+SUPABASE_KEY = st.secrets["SUPABASE_KEY"]
+GEMINI_API_KEY = st.secrets["GEMINI_API_KEY"]
+SERPER_API_KEY = st.secrets["SERPER_API_KEY"]
+
+GIRIS_SIFRESI = "123456"
+
+#st.set_page_config(page_title="AI Firma Bulucu & CRM", layout="wide", page_icon="🏢")
 
 if "giris_yapildi" not in st.session_state:
     st.session_state["giris_yapildi"] = False
 
 if not st.session_state["giris_yapildi"]:
-    st.set_page_config(page_title="Giriş Yap", page_icon="🔒")
     st.title("🔒 Firma CRM Girişi")
     sifre = st.text_input("Uygulama Şifresini Girin:", type="password")
     if st.button("Giriş Yap"):
@@ -25,17 +31,6 @@ if not st.session_state["giris_yapildi"]:
         else:
             st.error("Hatalı şifre!")
     st.stop()
-
-
-# ==========================================
-# 1. API ANAHTARLARI VE VERİTABANI BAĞLANTISI
-# ==========================================
-SUPABASE_URL = "https://hcxdunirjhokjnuzoofa.supabase.co"
-SUPABASE_KEY = "sb_publishable_RqLGhZczvw_by3kkGwtjDQ_yBXW6LLV"
-GEMINI_API_KEY = "AQ.Ab8RN6Kvv8kpN4sYz7b7Fuksbx8uIAL87aOtR6fT9zJQboOydQ"
-SERPER_API_KEY = "81dd06e0d21c1998aa3871188ec2762b7c15c59a"
-
-#st.set_page_config(page_title="AI Firma Bulucu & CRM", layout="wide", page_icon="🏢")
 
 @st.cache_resource
 def init_clients():
@@ -91,33 +86,38 @@ def haritada_firma_ara(arama_sorgusu):
     response = requests.post(url, headers=headers, json=payload)
     if response.status_code == 200:
         return response.json().get("places", [])
-    else:
-        st.error(f"Serper API Hatası: {response.status_code} - {response.text}")
-        return []
+    return []
 
 def kayitli_place_idleri_getir():
-    try:
-        res = supabase.table("firmalar").select("place_id").execute()
-        return {item["place_id"] for item in res.data}
-    except Exception as e:
-        st.error(f"Supabase Veritabanı Hatası: {e}")
-        return set()
-
-
+    res = supabase.table("firmalar").select("place_id").execute()
+    return {item["place_id"] for item in res.data}
 # ==========================================
 # 3. ARAYÜZ VE SAYFA YÖNETİMİ
 # ==========================================
+# Toplam sayıları menüde göstermek için önceden çekiyoruz
+tum_kayitlar_res = supabase.table("firmalar").select("*").order("olusturulma_tarihi", desc=True).execute()
+tum_kayitlar = tum_kayitlar_res.data
+kayitli_sayisi = len([k for k in tum_kayitlar if k["durum"] == "Kaydedildi"])
+gorusulen_sayisi = len([k for k in tum_kayitlar if k["durum"] == "Görüşüldü"])
+
 st.sidebar.title("🧭 Menü")
-sayfa = st.sidebar.radio("Bölüm Seçin:", ["🔍 Akıllı Firma Arama", "📁 Kayıtlı Firmalar", "🤝 Görüşülen Firmalar"])
+sayfa = st.sidebar.radio(
+    "Bölüm Seçin:", 
+    [
+        "🔍 Akıllı Firma Arama", 
+        f"📁 Kayıtlı Firmalar ({kayitli_sayisi})", 
+        f"🤝 Görüşülen Firmalar ({gorusulen_sayisi})"
+    ]
+)
 
 if sayfa == "🔍 Akıllı Firma Arama":
     st.title("🔍 Yapay Zeka Destekli Firma Keşfi")
     
     col1, col2 = st.columns([2, 2])
     with col1:
-        bolge = st.text_input("1. Bölge veya İlçe Girin:", placeholder="Örn: Tuzla, Gebze, İkitelli")
+        bolge = st.text_input("1. Ana Bölge / İlçe (Kayıt Başlığı Olur):", placeholder="Örn: Tuzla, Gebze, İkitelli")
     with col2:
-        sektor = st.text_input("2. Sektör / İş Kolu (İsteğe Bağlı):", placeholder="Örn: Makine, Lojistik, Yazılım, Metal")
+        sektor = st.text_input("2. Sektör / İş Kolu (İsteğe Bağlı):", placeholder="Örn: Tekstil, Makine, Lojistik")
 
     if bolge:
         if st.button("🤖 Yapay Zekadan Sanayi Bölgesi Önerileri Al"):
@@ -126,18 +126,20 @@ if sayfa == "🔍 Akıllı Firma Arama":
 
     oneriler = st.session_state.get("oneriler", [])
     
-    st.subheader("3. Kategori Başlığı Seçin veya Manuel Yazın")
-    secilen_kategori = ""
+    st.subheader("3. Detaylı Arama Alanı Seçin veya Yazın")
+    secilen_detay = ""
     if oneriler:
-        secilen_kategori = st.radio("Yapay Zeka Önerileri (Kayıt Başlığı Olacaktır):", oneriler, horizontal=True)
+        secilen_detay = st.radio("Yapay Zeka Önerileri:", oneriler, horizontal=True)
     
-    manuel_kategori = st.text_input("Veya Özel Başlık / Arama Bölgesi Yazın:", value=secilen_kategori)
+    arama_alani = st.text_input("Arama Yapılacak Tam Bölge / Sanayi:", value=secilen_detay if secilen_detay else bolge)
 
     if st.button("🚀 Firmaları Ara ve E-postaları Tara", type="primary"):
-        if not manuel_kategori:
-            st.warning("Lütfen bir bölge veya kategori başlığı girin.")
+        if not arama_alani:
+            st.warning("Lütfen bir bölge adı girin.")
         else:
-            sorgu = f"{manuel_kategori} {sektor} firmaları".strip()
+            ana_baslik = bolge.strip().capitalize() if bolge.strip() else arama_alani.strip().capitalize()
+            sorgu = f"{arama_alani} {sektor} firmaları".strip()
+            
             with st.spinner(f"'{sorgu}' için haritalar ve web siteleri taranıyor..."):
                 bulunanlar = haritada_firma_ara(sorgu)
                 kayitli_idler = kayitli_place_idleri_getir()
@@ -148,16 +150,22 @@ if sayfa == "🔍 Akıllı Firma Arama":
                     durum_etiketi = "🔴 KAYITLI" if str(p_id) in kayitli_idler else "🟢 YENİ"
                     web = yer.get("website", "")
                     email = web_sitesinden_email_bul(web) if web else "Web Sitesi Yok"
+                    adres = yer.get("address", "Yok")
+                    firma_adi = yer.get("title", "")
+                    
+                    # OSB kontrolü: Aramada veya adreste OSB geçiyorsa isme (OSB) ekle
+                    osb_mi = ("osb" in arama_alani.lower() and "dışı" not in arama_alani.lower()) or ("osb" in adres.lower()) or ("organize sanayi" in adres.lower())
+                    if osb_mi and "(OSB)" not in firma_adi:
+                        firma_adi = f"{firma_adi} (OSB)"
                     
                     islenmis_liste.append({
                         "Durum": durum_etiketi,
                         "place_id": str(p_id),
-                        "Firma Adı": yer.get("title", ""),
-                        "Kategori": manuel_kategori,
-                        "Bölge": bolge,
+                        "Firma Adı": firma_adi,
+                        "Ana Başlık": ana_baslik,
                         "Telefon": yer.get("phoneNumber", "Yok"),
                         "Email": email,
-                        "Adres": yer.get("address", "Yok"),
+                        "Adres": adres,
                         "Web Sitesi": web
                     })
                 st.session_state["arama_sonuclari"] = islenmis_liste
@@ -178,8 +186,8 @@ if sayfa == "🔍 Akıllı Firma Arama":
                     veri = {
                         "place_id": item["place_id"],
                         "firma_adi": item["Firma Adı"],
-                        "kategori_basligi": item["Kategori"],
-                        "bolge": item["Bölge"],
+                        "kategori_basligi": item["Ana Başlık"],
+                        "bolge": item["Ana Başlık"],
                         "telefon": item["Telefon"],
                         "email": item["Email"],
                         "adres": item["Adres"],
@@ -189,29 +197,29 @@ if sayfa == "🔍 Akıllı Firma Arama":
                     }
                     supabase.table("firmalar").insert(veri).execute()
                     eklenen += 1
-            st.success(f"{eklenen} adet yeni firma '{manuel_kategori}' başlığı altına başarıyla kaydedildi!")
+            st.success(f"{eklenen} adet yeni firma '{sonuclar[0]['Ana Başlık']}' başlığı altına kaydedildi!")
             for item in st.session_state["arama_sonuclari"]:
                 item["Durum"] = "🔴 KAYITLI"
             st.rerun()
 
-elif sayfa == "📁 Kayıtlı Firmalar":
-    st.title("📁 Kayıtlı Firmalar Portföyü")
+elif sayfa.startswith("📁 Kayıtlı Firmalar"):
+    st.title(f"📁 Kayıtlı Firmalar Portföyü (Toplam: {kayitli_sayisi})")
     
-    res = supabase.table("firmalar").select("*").eq("durum", "Kaydedildi").order("olusturulma_tarihi", desc=True).execute()
-    kayitlar = res.data
+    kayitlar = [k for k in tum_kayitlar if k["durum"] == "Kaydedildi"]
     
     if not kayitlar:
         st.info("Henüz kaydedilmiş firma bulunmuyor.")
     else:
-        kategoriler = sorted(list(set(k["kategori_basligi"] for k in kayitlar)))
-        secili_kat = st.selectbox("Kategori Başlığı Filtrele:", ["Tümü"] + kategoriler)
+        bolgeler = sorted(list(set(k["kategori_basligi"] for k in kayitlar)))
+        secili_bolge = st.selectbox("Bölge Başlığı Filtrele:", ["Tümü"] + bolgeler)
         
-        for kat in kategoriler:
-            if secili_kat != "Tümü" and secili_kat != kat:
+        for b_adi in bolgeler:
+            if secili_bolge != "Tümü" and secili_bolge != b_adi:
                 continue
                 
-            with st.expander(f"📂 {kat} ({len([k for k in kayitlar if k['kategori_basligi'] == kat])} Firma)", expanded=True):
-                for firma in [k for k in kayitlar if k["kategori_basligi"] == kat]:
+            bolge_firmalari = [k for k in kayitlar if k["kategori_basligi"] == b_adi]
+            with st.expander(f"📍 {b_adi} ({len(bolge_firmalari)} Firma)", expanded=True):
+                for firma in bolge_firmalari:
                     with st.container(border=True):
                         c1, c2, c3 = st.columns([3, 3, 2])
                         with c1:
@@ -233,11 +241,10 @@ elif sayfa == "📁 Kayıtlı Firmalar":
                                 st.success("Görüşülen firmalara aktarıldı!")
                                 st.rerun()
 
-elif sayfa == "🤝 Görüşülen Firmalar":
-    st.title("🤝 Görüşülen Firmalar ve Takip")
+elif sayfa.startswith("🤝 Görüşülen Firmalar"):
+    st.title(f"🤝 Görüşülen Firmalar ve Takip (Toplam: {gorusulen_sayisi})")
     
-    res = supabase.table("firmalar").select("*").eq("durum", "Görüşüldü").order("olusturulma_tarihi", desc=True).execute()
-    gorusulenler = res.data
+    gorusulenler = [k for k in tum_kayitlar if k["durum"] == "Görüşüldü"]
     
     if not gorusulenler:
         st.info("Henüz görüşülenler listesine aktarılmış firma yok.")
