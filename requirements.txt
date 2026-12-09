@@ -1,0 +1,6 @@
+streamlit
+supabase
+google-genai
+requests
+beautifulsoup4
+pandas
