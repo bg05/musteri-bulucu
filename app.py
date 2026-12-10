@@ -233,7 +233,8 @@ def yandex_ve_ek_kaynak_ara(hedef_yer, sektor_sorgu, key_idx=0):
     ]
     bulunanlar = []
     for qs in ek_sorgular:
-        for sayfa in:
+        for sayfa in range(1, 4):
+
             try:
                 resp = requests.post(url, headers=headers, json={"q": qs.strip(), "gl": "tr", "hl": "tr", "num": 20, "page": sayfa}, timeout=12)
                 if resp.status_code == 200:
@@ -330,7 +331,8 @@ def web_rehber_firma_ara(hedef_yer, sektor_sorgu, key_idx=0):
     ]
     bulunan_web_firmalar = []
     for qs in rehber_sorgular:
-        for sayfa in:
+        for sayfa in range(1, 4):
+
             try:
                 resp = requests.post(url, headers=headers, json={"q": qs.strip(), "gl": "tr", "hl": "tr", "num": 20, "page": sayfa}, timeout=10)
                 if resp.status_code == 200:
