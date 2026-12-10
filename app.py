@@ -170,7 +170,6 @@ def tekil_harita_sorgusu(sorgu):
     return []
 
 def derin_firma_ara(bolge_veya_osb, sektor_sorgu):
-    """OSB yönetim binası yerine içerideki gerçek fabrika ve şirketleri bulmak için doğal çoklu sorgu yapar."""
     sorgular = []
     if sektor_sorgu:
         sorgular.append(f"{bolge_veya_osb} {sektor_sorgu} firmaları")
@@ -198,7 +197,6 @@ def derin_firma_ara(bolge_veya_osb, sektor_sorgu):
                 gorulen_idler.add(p_id)
                 tum_yerler.append(yer)
 
-    # Eğer çoklu sorgudan hiç sonuç çıkmazsa doğrudan düz sorguyu çalıştır
     if not tum_yerler:
         for yer in tekil_harita_sorgusu(f"{bolge_veya_osb} {sektor_sorgu} firmaları".strip()):
             p_id = str(yer.get("cid") or yer.get("title") + yer.get("address", ""))
@@ -339,7 +337,6 @@ if st.session_state["aktif_ekran"] == "arama":
                         "boylam": yer.get("longitude")
                     })
                 st.session_state["arama_sonuclari"] = islenmis_liste
-
     if st.session_state.get("arama_sonuclari"):
         sonuclar = st.session_state["arama_sonuclari"]
         df = pd.DataFrame(sonuclar)
@@ -390,6 +387,67 @@ if st.session_state["aktif_ekran"] == "arama":
                     st.session_state["arama_sonuclari"][idx]["Kaydet"] = False
             st.success(f"{eklenen} adet seçili firma ilgili İl ve İlçe klasörlerine kaydedildi!")
             st.rerun()
+
+    st.divider()
+
+    # ==========================================
+    # MANUEL FİRMA EKLEME FORMU
+    # ==========================================
+    with st.expander("➕ Manuel Firma Ekle (Listede Olmayan Firmayı Kendiniz Kaydedin)", expanded=False):
+        m_col1, m_col2, m_col3 = st.columns(3)
+        m_il = m_col1.selectbox("Şehir (İl)*:", sorted(list(TR_SEHIRLER.keys())), key="man_il")
+        m_ilce = m_col2.selectbox("İlçe*:", TR_SEHIRLER.get(m_il, ["Merkez"]), key="man_ilce")
+        m_osb = m_col3.checkbox("🏭 Bu firma OSB içinde yer alıyor", value=False, key="man_osb")
+
+        m_c1, m_c2 = st.columns(2)
+        m_ad = m_c1.text_input("Firma Adı*:", placeholder="Örn: Yılmaz Makine San. Tic. Ltd. Şti.", key="man_ad")
+        m_tel = m_c2.text_input("Telefon:", placeholder="Örn: 0216 123 45 67", key="man_tel")
+
+        m_c3, m_c4 = st.columns(2)
+        m_email = m_c3.text_input("E-posta:", placeholder="Örn: info@yilmazmakine.com", key="man_email")
+        m_web = m_c4.text_input("Web Sitesi:", placeholder="Örn: https://yilmazmakine.com", key="man_web")
+
+        m_adres = st.text_input("Açık Adres (Yakınlık hesaplaması için önerilir):", placeholder="Örn: Birlik OSB, 1. Cadde No:5 Tuzla/İstanbul", key="man_adres")
+        m_not = st.text_input("Başlangıç Notu (İsteğe Bağlı):", placeholder="Örn: Fuar standında görüşüldü, katalog istendi.", key="man_not")
+
+        if st.button("💾 Manuel Firmayı Kaydet", type="primary", key="btn_man_kaydet"):
+            if not m_ad.strip():
+                st.warning("Lütfen en azından Firma Adını girin.")
+            else:
+                kayit_adi = m_ad.strip()
+                if m_osb and "(OSB)" not in kayit_adi:
+                    kayit_adi = f"{kayit_adi} (OSB)"
+                
+                lat, lon = None, None
+                if m_adres.strip():
+                    harita_bul = tekil_harita_sorgusu(f"{kayit_adi} {m_adres.strip()}")
+                    if harita_bul and harita_bul[0].get("latitude"):
+                        lat = harita_bul[0].get("latitude")
+                        lon = harita_bul[0].get("longitude")
+
+                manuel_id = f"manuel_{ascii_norm(kayit_adi)}_{ascii_norm(m_ilce)}"
+                veri = {
+                    "place_id": manuel_id,
+                    "firma_adi": kayit_adi,
+                    "kategori_basligi": m_il,
+                    "bolge": m_ilce,
+                    "il": m_il,
+                    "ilce": m_ilce,
+                    "telefon": m_tel.strip() or "Yok",
+                    "email": m_email.strip() or "Yok",
+                    "adres": m_adres.strip() or f"{m_ilce} / {m_il}",
+                    "web_sitesi": m_web.strip(),
+                    "enlem": lat,
+                    "boylam": lon,
+                    "durum": "Kaydedildi",
+                    "notlar": m_not.strip()
+                }
+                try:
+                    supabase.table("firmalar").insert(veri).execute()
+                    st.success(f"'{kayit_adi}' başarıyla {m_il} > {m_ilce} klasörüne eklendi!")
+                    st.rerun()
+                except Exception:
+                    st.error("Bu firma adı aynı ilçede zaten kayıtlı görünüyor.")
 # ==========================================
 # 5. SAĞ EKRAN: KLASÖR İÇERİĞİ, LOKASYON VE ONAYLI SİLME
 # ==========================================
