@@ -377,21 +377,23 @@ if st.session_state["aktif_ekran"] == "arama":
             for item in sonuclar:
                 if "YENİ" in item["Durum"]:
                     veri = {
-                        "place_id": item["place_id"],
-                        "firma_adi": item["Firma Adı"],
-                        "kategori_basligi": item["İl"],
-                        "bolge": item["İlce"],
-                        "il": item["İl"],
-                        "ilce": item["İlçe"],
-                        "telefon": item["Telefon"],
-                        "email": item["Email"],
-                        "adres": item["Adres"],
-                        "web_sitesi": item["Web Sitesi"],
-                        "enlem": item["enlem"],
-                        "boylam": item["boylam"],
+                        "place_id": item.get("place_id"),
+                        "firma_adi": item.get("Firma Adı"),
+                        "kategori_basligi": item.get("İl"),
+                        "bolge": item.get("İlçe"),
+                        "il": item.get("İl"),
+                        "ilce": item.get("İlçe"),
+                        "telefon": item.get("Telefon"),
+                        "email": item.get("Email"),
+                        "adres": item.get("Adres"),
+                        "web_sitesi": item.get("Web Sitesi"),
+                        "enlem": item.get("enlem"),
+                        "boylam": item.get("boylam"),
                         "durum": "Kaydedildi",
                         "notlar": ""
                     }
+
+
                     supabase.table("firmalar").insert(veri).execute()
                     eklenen += 1
             st.success(f"{eklenen} adet yeni firma otomatik olarak İl ve İlçe klasörlerine kaydedildi!")
