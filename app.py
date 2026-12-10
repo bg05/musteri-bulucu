@@ -44,8 +44,21 @@ except Exception:
     st.stop()
 
 # ==========================================
-# 2. YARDIMCI FONKSİYONLAR
+# 2. YERLEŞİK İL/İLÇE SÖZLÜĞÜ VE FONKSİYONLAR
 # ==========================================
+TR_SEHIRLER = {
+    "İstanbul": ["Adalar", "Arnavutköy", "Ataşehir", "Avcılar", "Bağcılar", "Bahçelievler", "Bakırköy", "Başakşehir", "Bayrampaşa", "Beşiktaş", "Beykoz", "Beylikdüzü", "Beyoğlu", "Büyükçekmece", "Çatalca", "Çekmeköy", "Esenler", "Esenyurt", "Eyüpsultan", "Fatih", "Gaziosmanpaşa", "Güngören", "Kadıköy", "Kağıthane", "Kartal", "Küçükçekmece", "Maltepe", "Pendik", "Sancaktepe", "Sarıyer", "Silivri", "Sultanbeyli", "Sultangazi", "Şile", "Şişli", "Tuzla", "Ümraniye", "Üsküdar", "Zeytinburnu"],
+    "Kocaeli": ["Başiskele", "Çayırova", "Darıca", "Derince", "Dilovası", "Gebze", "Gölcük", "İzmit", "Kandıra", "Karamürsel", "Kartepe", "Körfez"],
+    "Gaziantep": ["Araban", "İslahiye", "Karkamış", "Nizip", "Nurdağı", "Oğuzeli", "Şahinbey", "Şehitkamil", "Yavuzeli"],
+    "Ankara": ["Akyurt", "Altındağ", "Ayaş", "Bala", "Beypazarı", "Çamlıdere", "Çankaya", "Çubuk", "Elmadağ", "Etimesgut", "Evren", "Gölbaşı", "Güdül", "Haymana", "Kahramankazan", "Kalecik", "Keçiören", "Kızılcahamam", "Mamak", "Nallıhan", "Polatlı", "Pursaklar", "Sincan", "Şereflikoçhisar", "Yenimahalle"],
+    "İzmir": ["Aliağa", "Balçova", "Bayındır", "Bayraklı", "Bergama", "Beydağ", "Bornova", "Buca", "Çeşme", "Çiğli", "Dikili", "Foça", "Gaziemir", "Güzelbahçe", "Karabağlar", "Karaburun", "Karşıyaka", "Kemalpaşa", "Kınık", "Kiraz", "Konak", "Menderes", "Menemen", "Narlıdere", "Ödemiş", "Seferihisar", "Selçuk", "Tire", "Torbalı", "Urla"],
+    "Bursa": ["Büyükorhan", "Gemlik", "Gürsu", "Harmancık", "İnegöl", "İznik", "Karacabey", "Keles", "Kestel", "Mudanya", "Mustafakemalpaşa", "Nilüfer", "Orhaneli", "Orhangazi", "Osmangazi", "Yenişehir", "Yıldırım"],
+    "Tekirdağ": ["Çerkezköy", "Çorlu", "Ergene", "Hayrabolu", "Kapaklı", "Malkara", "Marmaraereğlisi", "Muratlı", "Saray", "Süleymanpaşa", "Şarköy"]
+}
+
+def tr_lower(metin):
+    return metin.replace("İ", "i").replace("I", "ı").lower()
+
 def tr_capitalize(metin):
     if not metin:
         return "Belirsiz"
@@ -91,7 +104,34 @@ def yakin_firmalari_kumele(firmalar, max_km=3.0):
                                 kuyruk.append(j)
         gruplar.append(grup)
     return gruplar
+def adresten_il_ilce_ayikla(adres, varsayilan_il="Belirsiz", varsayilan_ilce="Merkez"):
+    """Önce yerleşik il/ilçe sözlüğünden kesin eşleşme yapar, bulamazsa Gemini AI'a sorar."""
+    if adres and adres != "Yok":
+        adres_kucuk = tr_lower(adres)
+        # 1. Yerleşik sözlükten ilçe ve il eşleştirme (En hızlı ve %100 kesin)
+        for il, ilceler in TR_SEHIRLER.items():
+            for ilce in ilceler:
+                if re.search(rf"\b{re.escape(tr_lower(ilce))}\b", adres_kucuk):
+                    return il, ilce
+            if re.search(rf"\b{re.escape(tr_lower(il))}\b", adres_kucuk):
+                return il, "Merkez"
+
+        # 2. Sözlükte olmayan iller için Gemini AI ile tespit
+        try:
+            prompt = f"Bu Türkiye adresinin bağlı olduğu resmi İl ve İlçe adını sadece 'İl, İlçe' şeklinde yaz. Başka hiçbir şey yazma. Adres: {adres}"
+            response = gemini_client.models.generate_content(model='gemini-2.0-flash', contents=prompt)
+            parcalar = [x.strip() for x in response.text.split(",") if x.strip()]
+            if len(parcalar) >= 2:
+                return tr_capitalize(parcalar[0]), tr_capitalize(parcalar[1])
+        except Exception:
+            pass
+
+    return varsayilan_il, varsayilan_ilce
+
 def ilceleri_getir(il_adi):
+    il_duzgun = tr_capitalize(il_adi)
+    if il_duzgun in TR_SEHIRLER:
+        return TR_SEHIRLER[il_duzgun]
     prompt = f"Türkiye'nin '{il_adi}' ilinin tüm ilçelerini alfabetik olarak sadece virgülle ayırarak yaz. Örnek: Gebze, İzmit, Körfez"
     try:
         response = gemini_client.models.generate_content(model='gemini-2.0-flash', contents=prompt)
@@ -111,44 +151,6 @@ def sanayi_onerileri_getir(bolge_metni):
         return [x.strip() for x in response.text.split(",") if x.strip()]
     except Exception:
         return [f"{bolge_metni} OSB", f"{bolge_metni} Sanayi Sitesi", f"{bolge_metni} OSB Dışı"]
-
-def adresten_il_ilce_ayikla(adres, varsayilan_il="Belirsiz", varsayilan_ilce="Merkez", enlem=None, boylam=None):
-    # 1. GPS Koordinatından OpenStreetMap ile kesin İl ve İlçe bul
-    if enlem is not None and boylam is not None:
-        try:
-            base_url = "https://nominatim." + "openstreetmap.org/reverse"
-            params = {"format": "json", "lat": enlem, "lon": boylam, "zoom": 14, "addressdetails": 1}
-            headers = {'User-Agent': 'MusteriCRMApp/2.0 (iletisim@mustericrm.local)'}
-            resp = requests.get(base_url, params=params, headers=headers, timeout=6)
-            if resp.status_code == 200:
-                addr = resp.json().get("address", {})
-                il = addr.get("province") or addr.get("city") or addr.get("state")
-                ilce = addr.get("town") or addr.get("county") or addr.get("district") or addr.get("suburb")
-                if il:
-                    il = il.replace("Province", "").replace("İli", "").strip()
-                    ilce = (ilce or "Merkez").replace("District", "").replace("İlçesi", "").strip()
-                    return tr_capitalize(il), tr_capitalize(ilce)
-        except Exception:
-            pass
-
-    # 2. Koordinat yoksa veya sonuç dönmezse adresi Gemini AI ile çöz
-    if adres and adres != "Yok":
-        try:
-            prompt = f"Bu Türkiye adresinin bağlı olduğu resmi İl ve İlçe adını sadece 'İl, İlçe' şeklinde yaz. Başka hiçbir şey yazma. Adres: {adres}"
-            response = gemini_client.models.generate_content(model='gemini-2.0-flash', contents=prompt)
-            parcalar = [x.strip() for x in response.text.split(",") if x.strip()]
-            if len(parcalar) >= 2:
-                return tr_capitalize(parcalar[0]), tr_capitalize(parcalar[1])
-        except Exception:
-            pass
-
-    # 3. Son çare: Metin içindeki "İlçe/İl" kalıbını yakala
-    if adres and "/" in adres:
-        eslesme = re.search(r"([a-zA-ZçğıöşüÇĞİÖŞÜ]+)\s*/\s*([a-zA-ZçğıöşüÇĞİÖŞÜ]+)", adres)
-        if eslesme:
-            return tr_capitalize(eslesme.group(2)), tr_capitalize(eslesme.group(1))
-
-    return varsayilan_il, varsayilan_ilce
 
 def web_sitesinden_email_bul(url):
     if not url:
@@ -314,7 +316,7 @@ if st.session_state["aktif_ekran"] == "arama":
                     
                     varsayilan_il = tr_capitalize(girilen_il)
                     varsayilan_ilce = "Merkez" if secilen_ilce.startswith("Tüm İlçeler") else tr_capitalize(secilen_ilce)
-                    tespit_il, tespit_ilce = adresten_il_ilce_ayikla(adres, varsayilan_il, varsayilan_ilce, yer.get("latitude"), yer.get("longitude"))
+                    tespit_il, tespit_ilce = adresten_il_ilce_ayikla(adres, varsayilan_il, varsayilan_ilce)
                     
                     islenmis_liste.append({
                         "Durum": durum_etiketi,
@@ -386,36 +388,24 @@ else:
 
     belirsiz_kayitlar = [k for k in tum_kayitlar if not k.get("il") or k.get("il") == "Belirsiz"]
     if belirsiz_kayitlar:
-        if st.button(f"🗂️ Belirsiz {len(belirsiz_kayitlar)} Kaydı Harita Konumundan İl/İlçe Klasörlerine Dağıt", type="primary"):
-            with st.spinner("Harita koordinatları ve adresler analiz ediliyor, lütfen bekleyin..."):
+        if st.button(f"🗂️ Belirsiz {len(belirsiz_kayitlar)} Kaydı Adreslerinden İl/İlçe Klasörlerine Dağıt", type="primary"):
+            with st.spinner("Adresler analiz ediliyor..."):
                 guncellenen = 0
                 for bk in belirsiz_kayitlar:
-                    lat, lon = bk.get("enlem"), bk.get("boylam")
-                    # Eğer koordinatı yoksa önce Serper'den koordinatını bul
-                    if lat is None or lon is None:
-                        yerler = haritada_firma_ara(f"{bk['firma_adi']} {bk.get('adres', '')}")
-                        if yerler and yerler[0].get("latitude"):
-                            lat, lon = yerler[0].get("latitude"), yerler[0].get("longitude")
-                    
-                    t_il, t_ilce = adresten_il_ilce_ayikla(bk.get("adres", ""), "Belirsiz", "Merkez", lat, lon)
+                    t_il, t_ilce = adresten_il_ilce_ayikla(bk.get("adres", ""), "Belirsiz", "Merkez")
                     if t_il != "Belirsiz":
-                        supabase.table("firmalar").update({
-                            "il": t_il, 
-                            "ilce": t_ilce,
-                            "enlem": lat,
-                            "boylam": lon
-                        }).eq("id", bk["id"]).execute()
+                        supabase.table("firmalar").update({"il": t_il, "ilce": t_ilce}).eq("id", bk["id"]).execute()
                         guncellenen += 1
                 if guncellenen > 0:
                     st.success(f"{guncellenen} firma başarıyla İl ve İlçe klasörlerine dağıtıldı!")
                     st.rerun()
                 else:
-                    st.error("Kayıtlar ayrıştırılamadı. Gemini API veya Serper API anahtarınızı kontrol edin.")
+                    st.warning("Bazı adreslerde il/ilçe adı bulunamadı.")
 
     if not filtrelenmis:
         st.info("Bu klasörde henüz firma bulunmuyor.")
     else:
-        lokasyon_sirala = st.checkbox("📍 Mevcut Klasörü Lokasyona Göre Listele (3 km ve altı yakın firmaları grupla)", value=True)
+        lokasyon_sirala = st.checkbox("📍 Mevcut Klasörü Lokasyona Göre Listele (3 km ve altı yakın firmaları grupla)", value=False)
         renk_paleti = ["#FF4B4B", "#1E90FF", "#2ECC71", "#F39C12", "#9B59B6", "#00CED1", "#E91E63", "#FF7F50"]
         
         gruplar = yakin_firmalari_kumele(filtrelenmis, max_km=3.0) if lokasyon_sirala else [[f] for f in filtrelenmis]
