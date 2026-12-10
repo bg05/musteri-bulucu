@@ -228,13 +228,12 @@ def yandex_ve_ek_kaynak_ara(hedef_yer, sektor_sorgu, key_idx=0):
         f'site:turkticaret.net "{hedef_yer}" {sektor_sorgu}',
         f'site:nerede360.com "{hedef_yer}" {sektor_sorgu}',
         f'site:firma-rehberi.net "{hedef_yer}" {sektor_sorgu}',
-        f'"{hedef_yer}" "sanayi ve ticaret" "ltd. şti." OR "a.ş." telefon',
-        f'"{hedef_yer}" "üretim" OR "imalat" "tel:" OR "telefon:"'
+        f'"{hedef_yer}" {sektor_sorgu} "sanayi ve ticaret" "ltd. şti." OR "a.ş." telefon',
+        f'"{hedef_yer}" {sektor_sorgu} "üretim" OR "imalat" "tel:" OR "telefon:"'
     ]
     bulunanlar = []
     for qs in ek_sorgular:
         for sayfa in range(1, 4):
-
             try:
                 resp = requests.post(url, headers=headers, json={"q": qs.strip(), "gl": "tr", "hl": "tr", "num": 20, "page": sayfa}, timeout=12)
                 if resp.status_code == 200:
@@ -332,7 +331,6 @@ def web_rehber_firma_ara(hedef_yer, sektor_sorgu, key_idx=0):
     bulunan_web_firmalar = []
     for qs in rehber_sorgular:
         for sayfa in range(1, 4):
-
             try:
                 resp = requests.post(url, headers=headers, json={"q": qs.strip(), "gl": "tr", "hl": "tr", "num": 20, "page": sayfa}, timeout=10)
                 if resp.status_code == 200:
@@ -366,7 +364,6 @@ def bolge_ic_noktalarini_getir(hedef_yer):
         return [x.strip() for x in res.text.split(",") if x.strip()][:40]
     except Exception:
         return []
-
 def derin_firma_ara(hedef_yer, sektor_sorgu, arama_modu="Süper Derin", alt_semtler=None, ilerleme_cubugu=None, il_adi="", ilce_adi="", semt_adi=""):
     sorgular = []
     dev_sektor_havuzu = [
@@ -390,13 +387,13 @@ def derin_firma_ara(hedef_yer, sektor_sorgu, arama_modu="Süper Derin", alt_semt
     alfabe_ve_rakamlar = list("ABCDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ0123456789")
 
     if "Hızlı" in arama_modu:
-        sorgular = [f"{hedef_yer} {sektor_sorgu} firmaları", f"{hedef_yer} {sektor_sorgu} fabrikaları"] if sektor_sorgu else [f"{hedef_yer} fabrikalar", f"{hedef_yer} sanayi firmaları", f"{hedef_yer} ltd şti a.ş."]
+        sorgular = [f"{hedef_yer} {sektor_sorgu} firmaları", f"{hedef_yer} {sektor_sorgu} fabrikaları", f"{hedef_yer} {sektor_sorgu}"] if sektor_sorgu else [f"{hedef_yer} fabrikalar", f"{hedef_yer} sanayi firmaları", f"{hedef_yer} ltd şti a.ş."]
         max_sayfa = 2
         bot_sayisi = 3
         gecikme = 0.2
     elif "Yavaş" in arama_modu:
         if sektor_sorgu:
-            sorgular = [f"{hedef_yer} {sektor_sorgu} firmaları", f"{hedef_yer} {sektor_sorgu} fabrikaları", f"{hedef_yer} {sektor_sorgu} sanayi üretim", f"{hedef_yer} {sektor_sorgu} ltd şti"]
+            sorgular = [f"{hedef_yer} {sektor_sorgu}", f"{hedef_yer} {sektor_sorgu} firmaları", f"{hedef_yer} {sektor_sorgu} fabrikaları", f"{hedef_yer} {sektor_sorgu} sanayi üretim", f"{hedef_yer} {sektor_sorgu} ltd şti"]
         else:
             for anahtar in dev_sektor_havuzu[:20]:
                 sorgular.append(f"{hedef_yer} {anahtar}")
@@ -407,6 +404,7 @@ def derin_firma_ara(hedef_yer, sektor_sorgu, arama_modu="Süper Derin", alt_semt
         ic_caddeler = bolge_ic_noktalarini_getir(hedef_yer)
         if sektor_sorgu:
             sorgular.extend([
+                f"{hedef_yer} {sektor_sorgu}",
                 f"{hedef_yer} {sektor_sorgu} firmaları",
                 f"{hedef_yer} {sektor_sorgu} fabrikaları",
                 f"{hedef_yer} {sektor_sorgu} sanayi imalat",
@@ -569,6 +567,11 @@ if st.session_state["aktif_ekran"] == "arama":
         if secilen_sektor == "Diğer (Manuel Yaz)":
             secilen_sektor = st.text_input("Sektör Adını Yazın:", placeholder="Örn: Ambalaj, Mobilya")
 
+    ozel_anahtar_kelime = st.text_input(
+        "🎯 Özel Arama Anahtar Kelimesi (İsteğe Bağlı):",
+        placeholder="Örn: döner, kalıp, lazer kesim, forklift, ambalaj... (Seçilen sektör ve semtle birleştirilerek aranır)"
+    )
+
     if not girilen_il:
         hedef_bolge = ""
     elif secilen_ilce.startswith("Tüm İlçeler"):
@@ -607,12 +610,15 @@ if st.session_state["aktif_ekran"] == "arama":
         if not girilen_il:
             st.warning("Lütfen listeden bir Şehir (İl) seçin.")
         else:
-            sektor_sorgu = "" if secilen_sektor == "Tümü (Genel)" else secilen_sektor
+            temel_sektor = "" if secilen_sektor == "Tümü (Genel)" else secilen_sektor
+            ek_kelime = ozel_anahtar_kelime.strip()
+            sektor_sorgu = f"{temel_sektor} {ek_kelime}".strip()
+
             sanayi_sorgu = "" if secilen_sanayi in ("", "Tümü") else secilen_sanayi
             aranacak_yer = sanayi_sorgu if sanayi_sorgu else hedef_bolge
             alt_semtler_havuzu = semt_listesi if (secilen_semt == "Tüm Semtler" and not sanayi_sorgu) else []
             
-            ilerleme = st.progress(0.0, text=f"'{aranacak_yer}' için 4 kaynaklı süper derin tarama başlatıldı...")
+            ilerleme = st.progress(0.0, text=f"'{aranacak_yer}' ({sektor_sorgu or 'Tüm Sektörler'}) için tarama başlatıldı...")
             bulunanlar = derin_firma_ara(
                 aranacak_yer, 
                 sektor_sorgu, 
@@ -671,81 +677,103 @@ if st.session_state["aktif_ekran"] == "arama":
             st.session_state["arama_sonuclari"] = islenmis_liste
             st.session_state["son_secilen_semt"] = secilen_semt if secilen_semt != "Tüm Semtler" else ""
     if st.session_state.get("arama_sonuclari"):
-        sonuclar = st.session_state["arama_sonuclari"]
-        df = pd.DataFrame(sonuclar)
-        yeni_sayisi = len([x for x in sonuclar if "YENİ" in x["Durum"]])
-        st.info(f"Toplam **{len(sonuclar)}** gerçek işletme bulundu. (**{yeni_sayisi}** tanesi yeni). Kaydetmek istemediklerinizin tikini kaldırabilirsiniz:")
+        tum_sonuclar = st.session_state["arama_sonuclari"]
         
-        duzenlenen_df = st.data_editor(
-            df.drop(columns=["place_id", "enlem", "boylam"]),
-            column_config={
-                "Kaydet": st.column_config.CheckboxColumn("Kaydet", default=True),
-                "Durum": st.column_config.TextColumn("Durum", disabled=True),
-                "Firma Adı": st.column_config.TextColumn("Firma Adı"),
-                "İl": st.column_config.TextColumn("İl"),
-                "İlçe": st.column_config.TextColumn("İlçe"),
-                "Telefon": st.column_config.TextColumn("Telefon"),
-                "Email": st.column_config.TextColumn("Email"),
-                "Adres": st.column_config.TextColumn("Adres"),
-                "Web Sitesi": st.column_config.TextColumn("Web Sitesi")
-            },
-            use_container_width=True,
-            hide_index=True
+        arama_ici_filtre = st.text_input(
+            "🔎 Bulunan Sonuçlar İçinde Kelime Ara (Kayıt Öncesi Süzme):",
+            placeholder="Örn: inşaat, elif, döner, makine... (Firma adı veya adres içinde anlık süzer)",
+            key="bulunan_sonuc_filtre"
         )
         
-        mevcut_klasorler = sorted(list(set((k.get("alt_klasor") or "Genel").strip() for k in tum_kayitlar)))
-        varsayilan_semt_klasor = st.session_state.get("son_secilen_semt", "")
+        if arama_ici_filtre.strip():
+            aranan_norm = ascii_normalize(arama_ici_filtre)
+            filtreli_indeksler = [
+                i for i, x in enumerate(tum_sonuclar)
+                if aranan_norm in ascii_normalize(f"{x['Firma Adı']} {x['Adres']} {x['Telefon']}")
+            ]
+            gosterilen_sonuclar = [tum_sonuclar[i] for i in filtreli_indeksler]
+        else:
+            filtreli_indeksler = list(range(len(tum_sonuclar)))
+            gosterilen_sonuclar = tum_sonuclar
+
+        yeni_sayisi = len([x for x in gosterilen_sonuclar if "YENİ" in x["Durum"]])
+        st.info(f"Listelenen: **{len(gosterilen_sonuclar)}** / Toplam Bulunan: **{len(tum_sonuclar)}** işletme (**{yeni_sayisi}** tanesi yeni).")
         
-        k_col1, k_col2 = st.columns([2, 2])
-        with k_col1:
-            secilen_mevcut_ak = st.selectbox("Kayıt Edilecek Özel Klasör Seçin:", ["Yeni Klasör Adı Yaz..."] + mevcut_klasorler, key="arama_ak_sec")
-        with k_col2:
-            if secilen_mevcut_ak == "Yeni Klasör Adı Yaz...":
-                hedef_alt_klasor = st.text_input("Özel Klasör Adı Girin (Semt seçiliyse otomatik gelir):", value=varsayilan_semt_klasor, placeholder="Örn: Velibaba, Tekstil Firmaları", key="arama_ak_yeni")
-            else:
-                hedef_alt_klasor = secilen_mevcut_ak
+        if gosterilen_sonuclar:
+            df = pd.DataFrame(gosterilen_sonuclar)
+            duzenlenen_df = st.data_editor(
+                df.drop(columns=["place_id", "enlem", "boylam"]),
+                column_config={
+                    "Kaydet": st.column_config.CheckboxColumn("Kaydet", default=True),
+                    "Durum": st.column_config.TextColumn("Durum", disabled=True),
+                    "Firma Adı": st.column_config.TextColumn("Firma Adı"),
+                    "İl": st.column_config.TextColumn("İl"),
+                    "İlçe": st.column_config.TextColumn("İlçe"),
+                    "Telefon": st.column_config.TextColumn("Telefon"),
+                    "Email": st.column_config.TextColumn("Email"),
+                    "Adres": st.column_config.TextColumn("Adres"),
+                    "Web Sitesi": st.column_config.TextColumn("Web Sitesi")
+                },
+                use_container_width=True,
+                hide_index=True
+            )
+            
+            mevcut_klasorler = sorted(list(set((k.get("alt_klasor") or "Genel").strip() for k in tum_kayitlar)))
+            varsayilan_semt_klasor = st.session_state.get("son_secilen_semt", "")
+            
+            k_col1, k_col2 = st.columns([2, 2])
+            with k_col1:
+                secilen_mevcut_ak = st.selectbox("Kayıt Edilecek Özel Klasör Seçin:", ["Yeni Klasör Adı Yaz..."] + mevcut_klasorler, key="arama_ak_sec")
+            with k_col2:
+                if secilen_mevcut_ak == "Yeni Klasör Adı Yaz...":
+                    hedef_alt_klasor = st.text_input("Özel Klasör Adı Girin (Semt seçiliyse otomatik gelir):", value=varsayilan_semt_klasor, placeholder="Örn: Velibaba, Dönerciler, Tekstil", key="arama_ak_yeni")
+                else:
+                    hedef_alt_klasor = secilen_mevcut_ak
 
-        if st.button("💾 Seçili Yeni Firmaları İlgili İl/İlçe/Özel Klasöre Kaydet", type="primary"):
-            kayit_klasor_adi = hedef_alt_klasor.strip() if hedef_alt_klasor.strip() else "Genel"
-            toplu_veriler = []
-            secili_indeksler = []
+            if st.button("💾 Ekranda Seçili Olan Yeni Firmaları Klasöre Kaydet", type="primary"):
+                kayit_klasor_adi = hedef_alt_klasor.strip() if hedef_alt_klasor.strip() else "Genel"
+                toplu_veriler = []
+                secili_orijinal_indeksler = []
 
-            for idx, row in duzenlenen_df.iterrows():
-                orijinal = sonuclar[idx]
-                if row["Kaydet"] and "YENİ" in orijinal["Durum"]:
-                    toplu_veriler.append({
-                        "place_id": orijinal.get("place_id"),
-                        "firma_adi": row["Firma Adı"],
-                        "kategori_basligi": row["İl"],
-                        "bolge": row["İlçe"],
-                        "il": row["İl"],
-                        "ilce": row["İlçe"],
-                        "alt_klasor": kayit_klasor_adi,
-                        "telefon": row["Telefon"],
-                        "email": row["Email"],
-                        "adres": row["Adres"],
-                        "web_sitesi": row["Web Sitesi"],
-                        "enlem": orijinal.get("enlem"),
-                        "boylam": orijinal.get("boylam"),
-                        "durum": "Kaydedildi",
-                        "notlar": ""
-                    })
-                    secili_indeksler.append(idx)
+                for tablo_idx, row in duzenlenen_df.iterrows():
+                    orijinal_idx = filtreli_indeksler[tablo_idx]
+                    orijinal = tum_sonuclar[orijinal_idx]
+                    if row["Kaydet"] and "YENİ" in orijinal["Durum"]:
+                        toplu_veriler.append({
+                            "place_id": orijinal.get("place_id"),
+                            "firma_adi": row["Firma Adı"],
+                            "kategori_basligi": row["İl"],
+                            "bolge": row["İlçe"],
+                            "il": row["İl"],
+                            "ilce": row["İlçe"],
+                            "alt_klasor": kayit_klasor_adi,
+                            "telefon": row["Telefon"],
+                            "email": row["Email"],
+                            "adres": row["Adres"],
+                            "web_sitesi": row["Web Sitesi"],
+                            "enlem": orijinal.get("enlem"),
+                            "boylam": orijinal.get("boylam"),
+                            "durum": "Kaydedildi",
+                            "notlar": ""
+                        })
+                        secili_orijinal_indeksler.append(orijinal_idx)
 
-            if not toplu_veriler:
-                st.warning("Kaydedilecek yeni seçili firma bulunamadı.")
-            else:
-                try:
-                    with st.spinner(f"{len(toplu_veriler)} adet firma toplu olarak kaydediliyor, lütfen bekleyin..."):
-                        supabase.table("firmalar").upsert(toplu_veriler, on_conflict="place_id", ignore_duplicates=True).execute()
-                    for idx in secili_indeksler:
-                        st.session_state["arama_sonuclari"][idx]["Durum"] = "🔴 KAYITLI"
-                        st.session_state["arama_sonuclari"][idx]["Kaydet"] = False
-                    st.success(f"{len(toplu_veriler)} adet firma '{kayit_klasor_adi}' klasörüne güvenle kaydedildi!")
-                    time.sleep(1)
-                    st.rerun()
-                except Exception:
-                    st.error("Kayıt sırasında geçici bir bağlantı hatası oluştu, sonuçlarınız korundu. Tekrar deneyebilirsiniz.")
+                if not toplu_veriler:
+                    st.warning("Kaydedilecek yeni seçili firma bulunamadı.")
+                else:
+                    try:
+                        with st.spinner(f"{len(toplu_veriler)} adet firma toplu olarak kaydediliyor, lütfen bekleyin..."):
+                            supabase.table("firmalar").upsert(toplu_veriler, on_conflict="place_id", ignore_duplicates=True).execute()
+                        for o_idx in secili_orijinal_indeksler:
+                            st.session_state["arama_sonuclari"][o_idx]["Durum"] = "🔴 KAYITLI"
+                            st.session_state["arama_sonuclari"][o_idx]["Kaydet"] = False
+                        st.success(f"{len(toplu_veriler)} adet firma '{kayit_klasor_adi}' klasörüne güvenle kaydedildi!")
+                        time.sleep(1)
+                        st.rerun()
+                    except Exception:
+                        st.error("Kayıt sırasında geçici bir bağlantı hatası oluştu, sonuçlarınız korundu. Tekrar deneyebilirsiniz.")
+        else:
+            st.warning("Yazdığınız kelimeyle eşleşen bir sonuç bulunamadı.")
     st.divider()
 
     # ==========================================
@@ -812,7 +840,7 @@ if st.session_state["aktif_ekran"] == "arama":
                 except Exception:
                     st.error("Kayıt sırasında bir hata oluştu.")
 # ==========================================
-# 5. SAĞ EKRAN: KLASÖR İÇERİĞİ, TAŞIMA VE SİLME
+# 5. SAĞ EKRAN: KLASÖR İÇERİĞİ, KELİME ARAMA, TAŞIMA VE SİLME
 # ==========================================
 else:
     @st.dialog("⚠️ Silme Onayı")
@@ -837,17 +865,32 @@ else:
     konum_yolu = "Tüm Şehirler" if sec_il == "Tümü" else (f"{sec_il} > Tüm İlçeler" if sec_ilce == "Tümü" else (f"{sec_il} > {sec_ilce}" if sec_ak == "Tümü" else f"{sec_il} > {sec_ilce} > 🏷️ {sec_ak}"))
     
     havuz = kayitli_liste if aktif_durum == "Kaydedildi" else gorusulen_liste
-    filtrelenmis = [
+    bolge_filtrelenmis = [
         k for k in havuz 
         if (sec_il == "Tümü" or (k.get("il") or "Diğer") == sec_il)
         and (sec_ilce == "Tümü" or (k.get("ilce") or "Merkez") == sec_ilce)
         and (sec_ak == "Tümü" or (k.get("alt_klasor") or "Genel").strip() == sec_ak)
     ]
+
+    klasor_ici_arama = st.text_input(
+        f"🔍 '{konum_yolu}' İçinde Firma / Kelime Ara (Sektör ve Klasör Fark Etmeksizin):",
+        placeholder="Örn: elif, inşaat, makine, 0216... (Firma adı, adres, telefon veya notlarda arar)",
+        key="kayitli_kelime_arama"
+    )
+
+    if klasor_ici_arama.strip():
+        aranan_k = ascii_normalize(klasor_ici_arama)
+        filtrelenmis = [
+            k for k in bolge_filtrelenmis
+            if aranan_k in ascii_normalize(f"{k.get('firma_adi', '')} {k.get('adres', '')} {k.get('telefon', '')} {k.get('notlar', '')} {k.get('alt_klasor', '')}")
+        ]
+    else:
+        filtrelenmis = bolge_filtrelenmis
     
     st.title(f"{baslik_ikon} | {konum_yolu} ({len(filtrelenmis)} Firma)")
 
     if not filtrelenmis:
-        st.info("Bu klasörde henüz firma bulunmuyor.")
+        st.info("Bu aramaya veya klasöre uygun firma bulunamadı.")
     else:
         col_ust1, col_ust2, col_ust3 = st.columns([2.5, 2, 2])
         with col_ust1:
@@ -886,7 +929,6 @@ else:
                     st.success(f"{len(tasinacak_idler)} firma '{yeni_ak_isim.strip()}' klasörüne taşındı!")
                     st.rerun()
             st.divider()
-
         if toplu_sil_modu:
             st.warning("Silmek istediğiniz firmaları aşağıdan işaretleyin:")
 
