@@ -271,7 +271,8 @@ if st.session_state["aktif_ekran"] == "arama":
                 islenmis_liste = []
                 for yer in bulunanlar:
                     p_id = str(yer.get("cid") or yer.get("title") + yer.get("address", ""))
-                    durum_etiketi = "🔴 KAYITLI" if p_id in kayitli_idler else "🟢 YENİ"
+                    zaten_kayitli = p_id in kayitli_idler
+                    durum_etiketi = "🔴 KAYITLI" if zaten_kayitli else "🟢 YENİ"
                     web = yer.get("website", "")
                     email = web_sitesinden_email_bul(web) if web else "Web Sitesi Yok"
                     adres = yer.get("address", "Yok")
@@ -285,6 +286,7 @@ if st.session_state["aktif_ekran"] == "arama":
                     tespit_il, tespit_ilce = adresten_il_ilce_ayikla(adres, girilen_il, varsayilan_ilce)
                     
                     islenmis_liste.append({
+                        "Kaydet": not zaten_kayitli,
                         "Durum": durum_etiketi,
                         "place_id": p_id,
                         "Firma Adı": firma_adi,
@@ -303,33 +305,51 @@ if st.session_state["aktif_ekran"] == "arama":
         sonuclar = st.session_state["arama_sonuclari"]
         df = pd.DataFrame(sonuclar)
         yeni_sayisi = len([x for x in sonuclar if "YENİ" in x["Durum"]])
-        st.info(f"Toplam **{len(sonuclar)}** firma bulundu. Bunların **{yeni_sayisi}** tanesi yeni.")
-        st.dataframe(df.drop(columns=["place_id", "enlem", "boylam"]), use_container_width=True)
+        st.info(f"Toplam **{len(sonuclar)}** firma bulundu. (**{yeni_sayisi}** tanesi yeni). Kaydetmek istemediklerinizin tikini kaldırabilirsiniz:")
         
-        if st.button("💾 Sadece Yeni Firmaları İlgili İl/İlçe Klasörlerine Kaydet", type="primary"):
+        duzenlenen_df = st.data_editor(
+            df.drop(columns=["place_id", "enlem", "boylam"]),
+            column_config={
+                "Kaydet": st.column_config.CheckboxColumn("Kaydet", default=True),
+                "Durum": st.column_config.TextColumn("Durum", disabled=True),
+                "Firma Adı": st.column_config.TextColumn("Firma Adı"),
+                "İl": st.column_config.TextColumn("İl"),
+                "İlçe": st.column_config.TextColumn("İlçe"),
+                "Telefon": st.column_config.TextColumn("Telefon"),
+                "Email": st.column_config.TextColumn("Email"),
+                "Adres": st.column_config.TextColumn("Adres"),
+                "Web Sitesi": st.column_config.TextColumn("Web Sitesi")
+            },
+            use_container_width=True,
+            hide_index=True
+        )
+        
+        if st.button("💾 Seçili Yeni Firmaları İlgili İl/İlçe Klasörlerine Kaydet", type="primary"):
             eklenen = 0
-            for item in sonuclar:
-                if "YENİ" in item["Durum"]:
+            for idx, row in duzenlenen_df.iterrows():
+                orijinal = sonuclar[idx]
+                if row["Kaydet"] and "YENİ" in orijinal["Durum"]:
                     veri = {
-                        "place_id": item.get("place_id"),
-                        "firma_adi": item.get("Firma Adı"),
-                        "kategori_basligi": item.get("İl"),
-                        "bolge": item.get("İlçe"),
-                        "il": item.get("İl"),
-                        "ilce": item.get("İlçe"),
-                        "telefon": item.get("Telefon"),
-                        "email": item.get("Email"),
-                        "adres": item.get("Adres"),
-                        "web_sitesi": item.get("Web Sitesi"),
-                        "enlem": item.get("enlem"),
-                        "boylam": item.get("boylam"),
+                        "place_id": orijinal.get("place_id"),
+                        "firma_adi": row["Firma Adı"],
+                        "kategori_basligi": row["İl"],
+                        "bolge": row["İlçe"],
+                        "il": row["İl"],
+                        "ilce": row["İlçe"],
+                        "telefon": row["Telefon"],
+                        "email": row["Email"],
+                        "adres": row["Adres"],
+                        "web_sitesi": row["Web Sitesi"],
+                        "enlem": orijinal.get("enlem"),
+                        "boylam": orijinal.get("boylam"),
                         "durum": "Kaydedildi",
                         "notlar": ""
                     }
                     supabase.table("firmalar").insert(veri).execute()
                     eklenen += 1
-                    item["Durum"] = "🔴 KAYITLI"
-            st.success(f"{eklenen} adet yeni firma otomatik olarak İl ve İlçe klasörlerine kaydedildi!")
+                    st.session_state["arama_sonuclari"][idx]["Durum"] = "🔴 KAYITLI"
+                    st.session_state["arama_sonuclari"][idx]["Kaydet"] = False
+            st.success(f"{eklenen} adet seçili firma ilgili İl ve İlçe klasörlerine kaydedildi!")
             st.rerun()
 # ==========================================
 # 5. SAĞ EKRAN: KLASÖR İÇERİĞİ, LOKASYON VE ONAYLI SİLME
