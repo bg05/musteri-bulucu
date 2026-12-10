@@ -44,7 +44,7 @@ except Exception:
     st.error("API anahtarlarını kontrol edin! Bağlantı kurulamadı.")
     st.stop()
 # ==========================================
-# 2. TÜRKİYE 81 İL VE TÜM İLÇELER VERİTABANI
+# 2. TÜRKİYE 81 İL, İLÇE VE MAHALLE VERİTABANI
 # ==========================================
 def ascii_normalize(metin):
     if not metin:
@@ -72,37 +72,61 @@ def tr_capitalize(metin):
 
 @st.cache_data(ttl=86400)
 def turkiye_tum_il_ilceler():
+    """Türkiye'nin 81 ilini, ilçelerini ve ilçe ID'lerini resmi API'den çeker."""
     try:
         url = "https://turkiyeapi." + "dev/api/v1/provinces"
         resp = requests.get(url, timeout=8)
         if resp.status_code == 200:
             data = resp.json().get("data", [])
             sozluk = {}
+            ilce_id_haritasi = {}
             for il_obj in data:
                 il_adi = tr_capitalize(il_obj["name"])
-                ilceler = sorted([tr_capitalize(d["name"]) for d in il_obj.get("districts", [])])
-                sozluk[il_adi] = ilceler
+                ilceler = []
+                for d in il_obj.get("districts", []):
+                    d_adi = tr_capitalize(d["name"])
+                    ilceler.append(d_adi)
+                    ilce_id_haritasi[f"{il_adi}_{d_adi}"] = d["id"]
+                sozluk[il_adi] = sorted(ilceler)
             if sozluk:
-                return sozluk
+                return sozluk, ilce_id_haritasi
     except Exception:
         pass
     return {
         "İstanbul": ["Kartal", "Pendik", "Tuzla", "Ümraniye", "Kadıköy", "Maltepe", "Başakşehir", "Esenyurt"],
         "Kocaeli": ["Başiskele", "Çayırova", "Darıca", "Derince", "Dilovası", "Gebze", "Gölcük", "İzmit", "Körfez"]
-    }
+    }, {}
 
-TR_SEHIRLER = turkiye_tum_il_ilceler()
+TR_SEHIRLER, TR_ILCE_IDLER = turkiye_tum_il_ilceler()
 
 @st.cache_data(ttl=86400)
 def ilce_semtlerini_getir(il_adi, ilce_adi):
-    """Seçilen ilçenin tüm mahalle ve sanayi semtlerini alfabetik getirir."""
+    """Seçilen ilçenin tüm resmi mahallelerini ve semtlerini alfabetik olarak getirir."""
     if not il_adi or not ilce_adi or ilce_adi.startswith("Tüm İlçeler"):
         return []
+    
+    # 1. Yöntem: Resmi Türkiye API'den ilçe ID'si ile tüm mahalleleri çek
+    ilce_id = TR_ILCE_IDLER.get(f"{il_adi}_{ilce_adi}")
+    if ilce_id:
+        try:
+            url = f"https://turkiyeapi." + f"dev/api/v1/districts/{ilce_id}"
+            resp = requests.get(url, timeout=8)
+            if resp.status_code == 200:
+                mahalleler = resp.json().get("data", {}).get("neighborhoods", [])
+                temiz_liste = sorted(list(set([
+                    tr_capitalize(m["name"].replace("Mahallesi", "").replace("MAHALLESİ", "").strip()) 
+                    for m in mahalleler if m.get("name")
+                ])))
+                if temiz_liste:
+                    return temiz_liste
+        except Exception:
+            pass
+
+    # 2. Yöntem (Yedek): Resmi API'ye erişilemezse Gemini AI'dan çek
     try:
-        prompt = f"Türkiye {il_adi} ili {ilce_adi} ilçesinin tüm mahallelerini ve sanayi semtlerini alfabetik olarak sadece virgülle ayırarak yaz. Başka hiçbir kelime yazma."
+        prompt = f"Türkiye {il_adi} ili {ilce_adi} ilçesinin tüm mahallelerini ve semtlerini alfabetik olarak sadece virgülle ayırarak yaz."
         res = gemini_client.models.generate_content(model='gemini-2.0-flash', contents=prompt)
-        semtler = sorted(list(set([tr_capitalize(x.strip().replace("Mahallesi", "").replace("Mah.", "").strip()) for x in res.text.split(",") if x.strip()])))
-        return semtler
+        return sorted(list(set([tr_capitalize(x.strip().replace("Mahallesi", "").strip()) for x in res.text.split(",") if x.strip()])))
     except Exception:
         return []
 def mesafe_hesapla_km(lat1, lon1, lat2, lon2):
@@ -187,7 +211,6 @@ def tekil_harita_sorgusu(sorgu, sayfa=1):
     return []
 
 def derin_firma_ara(hedef_yer, sektor_sorgu, arama_modu="Derin Arama", alt_semtler=None):
-    """Hızlı, Yavaş/Dengeli ve Derin Arama modlarına göre eşzamanlı çoklu botlarla tarama yapar."""
     sorgular = []
     genel_anahtarlar = [
         "sanayi ticaret ltd şti", "a.ş.", "fabrika", "üretim imalat", 
@@ -214,7 +237,7 @@ def derin_firma_ara(hedef_yer, sektor_sorgu, arama_modu="Derin Arama", alt_semtl
                 sorgular.append(f"{hedef_yer} {anahtar}")
         max_sayfa = 3
 
-    else:  # Derin Arama
+    else:
         if sektor_sorgu:
             sorgular.extend([
                 f"{hedef_yer} {sektor_sorgu} firmaları",
@@ -223,13 +246,13 @@ def derin_firma_ara(hedef_yer, sektor_sorgu, arama_modu="Derin Arama", alt_semtl
                 f"{hedef_yer} {sektor_sorgu} ltd şti a.ş."
             ])
             if alt_semtler:
-                for sm in alt_semtler[:20]:
+                for sm in alt_semtler[:25]:
                     sorgular.append(f"{sm} {hedef_yer} {sektor_sorgu}")
         else:
             for anahtar in genel_anahtarlar:
                 sorgular.append(f"{hedef_yer} {anahtar}")
             if alt_semtler:
-                for sm in alt_semtler[:20]:
+                for sm in alt_semtler[:25]:
                     sorgular.append(f"{sm} {hedef_yer} sanayi ticaret")
                     sorgular.append(f"{sm} {hedef_yer} fabrika atölye")
         max_sayfa = 3
@@ -329,15 +352,15 @@ if st.session_state["aktif_ekran"] == "arama":
         secilen_ilce = st.selectbox("2. İlçe Seçin:", ilce_secenekleri)
     with c3:
         semt_listesi = ilce_semtlerini_getir(girilen_il, secilen_ilce) if (girilen_il and not secilen_ilce.startswith("Tüm İlçeler")) else []
+        semt_etiketi = f"3. Semt / Mahalle ({len(semt_listesi)} Mahalle):" if semt_listesi else "3. Semt / Mahalle:"
         semt_secenekleri = ["Tüm Semtler"] + semt_listesi
-        secilen_semt = st.selectbox("3. Semt / Mahalle:", semt_secenekleri)
+        secilen_semt = st.selectbox(semt_etiketi, semt_secenekleri)
     with c4:
         hazir_sektorler = ["Tümü (Genel)", "Tekstil", "Plastik", "Makine", "Metal & Çelik", "Lojistik", "Otomotiv", "Gıda", "Kimya", "İnşaat", "Yazılım", "Diğer (Manuel Yaz)"]
         secilen_sektor = st.selectbox("4. Sektör Seçin:", hazir_sektorler)
         if secilen_sektor == "Diğer (Manuel Yaz)":
             secilen_sektor = st.text_input("Sektör Adını Yazın:", placeholder="Örn: Ambalaj, Mobilya")
 
-    # Hedef bölge metnini oluştur (Örn: "Velibaba Pendik İstanbul" veya "Pendik İstanbul")
     if not girilen_il:
         hedef_bolge = ""
     elif secilen_ilce.startswith("Tüm İlçeler"):
@@ -593,7 +616,6 @@ else:
         with col_ust3:
             toplu_sil_modu = st.checkbox("🗑️ Toplu Silme Modu", value=False)
 
-        # --- TOPLU ÖZEL KLASÖRE TAŞIMA PANELİ ---
         if klasor_tasi_modu:
             st.info("Özel bir alt klasöre taşımak istediğiniz firmaları işaretleyin ve klasör adını yazın:")
             tasi_col1, tasi_col2 = st.columns([2, 2])
@@ -624,7 +646,6 @@ else:
                     st.rerun()
             st.divider()
 
-        # --- TOPLU SİLME PANELİ ---
         if toplu_sil_modu:
             st.warning("Silmek istediğiniz firmaları aşağıdan işaretleyin:")
 
