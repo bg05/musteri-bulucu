@@ -2,6 +2,7 @@ import streamlit as st
 import requests
 import re
 import math
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from supabase import create_client, Client
 from google import genai
 import pandas as pd
@@ -91,6 +92,19 @@ def turkiye_tum_il_ilceler():
     }
 
 TR_SEHIRLER = turkiye_tum_il_ilceler()
+
+@st.cache_data(ttl=86400)
+def ilce_semtlerini_getir(il_adi, ilce_adi):
+    """Seçilen ilçenin tüm mahalle ve sanayi semtlerini alfabetik getirir."""
+    if not il_adi or not ilce_adi or ilce_adi.startswith("Tüm İlçeler"):
+        return []
+    try:
+        prompt = f"Türkiye {il_adi} ili {ilce_adi} ilçesinin tüm mahallelerini ve sanayi semtlerini alfabetik olarak sadece virgülle ayırarak yaz. Başka hiçbir kelime yazma."
+        res = gemini_client.models.generate_content(model='gemini-2.0-flash', contents=prompt)
+        semtler = sorted(list(set([tr_capitalize(x.strip().replace("Mahallesi", "").replace("Mah.", "").strip()) for x in res.text.split(",") if x.strip()])))
+        return semtler
+    except Exception:
+        return []
 def mesafe_hesapla_km(lat1, lon1, lat2, lon2):
     if None in (lat1, lon1, lat2, lon2):
         return 9999.0
@@ -153,56 +167,93 @@ def web_sitesinden_email_bul(url):
     try:
         if not url.startswith("http"):
             url = "http://" + url
-        resp = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=5)
+        resp = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=4)
         emails = set(re.findall(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}", resp.text))
         gecerli = [e for e in emails if not e.endswith(('.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp'))]
         return ", ".join(list(gecerli)[:2]) if gecerli else "Bulunamadı"
     except Exception:
         return "Erişilemedi"
 
-def tekil_harita_sorgusu(sorgu):
+def tekil_harita_sorgusu(sorgu, sayfa=1):
     url = "https://google." + "serper.dev/places"
-    payload = {"q": sorgu, "gl": "tr", "hl": "tr", "num": 20}
+    payload = {"q": sorgu, "gl": "tr", "hl": "tr", "num": 20, "page": sayfa}
     headers = {'X-API-KEY': SERPER_API_KEY, 'Content-Type': 'application/json'}
-    response = requests.post(url, headers=headers, json=payload)
-    if response.status_code == 200:
-        return response.json().get("places", [])
+    try:
+        response = requests.post(url, headers=headers, json=payload, timeout=10)
+        if response.status_code == 200:
+            return response.json().get("places", [])
+    except Exception:
+        pass
     return []
 
-def derin_firma_ara(bolge_veya_osb, sektor_sorgu):
+def derin_firma_ara(hedef_yer, sektor_sorgu, arama_modu="Derin Arama", alt_semtler=None):
+    """Hızlı, Yavaş/Dengeli ve Derin Arama modlarına göre eşzamanlı çoklu botlarla tarama yapar."""
     sorgular = []
-    if sektor_sorgu:
-        sorgular.append(f"{bolge_veya_osb} {sektor_sorgu} firmaları")
-        sorgular.append(f"{bolge_veya_osb} {sektor_sorgu} fabrikaları")
-    else:
-        sorgular.append(f"{bolge_veya_osb} fabrikalar")
-        sorgular.append(f"{bolge_veya_osb} sanayi firmaları")
-        sorgular.append(f"{bolge_veya_osb} şirketler")
+    genel_anahtarlar = [
+        "sanayi ticaret ltd şti", "a.ş.", "fabrika", "üretim imalat", 
+        "makine", "metal", "plastik", "tekstil", "otomotiv", 
+        "lojistik", "inşaat", "gıda", "elektrik elektronik", "ambalaj", "kimya"
+    ]
 
+    if "Hızlı" in arama_modu:
+        if sektor_sorgu:
+            sorgular = [f"{hedef_yer} {sektor_sorgu} firmaları", f"{hedef_yer} {sektor_sorgu} fabrikaları"]
+        else:
+            sorgular = [f"{hedef_yer} fabrikalar", f"{hedef_yer} sanayi firmaları", f"{hedef_yer} ltd şti a.ş."]
+        max_sayfa = 2
+
+    elif "Yavaş" in arama_modu:
+        if sektor_sorgu:
+            sorgular = [
+                f"{hedef_yer} {sektor_sorgu} firmaları", 
+                f"{hedef_yer} {sektor_sorgu} fabrikaları",
+                f"{hedef_yer} {sektor_sorgu} sanayi üretim"
+            ]
+        else:
+            for anahtar in genel_anahtarlar[:8]:
+                sorgular.append(f"{hedef_yer} {anahtar}")
+        max_sayfa = 3
+
+    else:  # Derin Arama
+        if sektor_sorgu:
+            sorgular.extend([
+                f"{hedef_yer} {sektor_sorgu} firmaları",
+                f"{hedef_yer} {sektor_sorgu} fabrikaları",
+                f"{hedef_yer} {sektor_sorgu} sanayi imalat",
+                f"{hedef_yer} {sektor_sorgu} ltd şti a.ş."
+            ])
+            if alt_semtler:
+                for sm in alt_semtler[:20]:
+                    sorgular.append(f"{sm} {hedef_yer} {sektor_sorgu}")
+        else:
+            for anahtar in genel_anahtarlar:
+                sorgular.append(f"{hedef_yer} {anahtar}")
+            if alt_semtler:
+                for sm in alt_semtler[:20]:
+                    sorgular.append(f"{sm} {hedef_yer} sanayi ticaret")
+                    sorgular.append(f"{sm} {hedef_yer} fabrika atölye")
+        max_sayfa = 3
+
+    gorevler = [(s, p) for s in list(set(sorgular)) for p in range(1, max_sayfa + 1)]
     tum_yerler = []
     gorulen_idler = set()
     yasakli_kelimeler = ["bölge müdürlüğü", "osb müdürlüğü", "yönetim kurulu", "sanayi sitesi yönetimi", "sosyal tesis"]
 
-    for s in sorgular:
-        sonuclar = tekil_harita_sorgusu(s)
-        for yer in sonuclar:
-            baslik_kucuk = ascii_normalize(yer.get("title", ""))
-            if any(k in baslik_kucuk for k in yasakli_kelimeler):
-                continue
-            if baslik_kucuk.endswith("osb") or baslik_kucuk.endswith("organize sanayi bolgesi"):
-                continue
+    with ThreadPoolExecutor(max_workers=15) as executor:
+        gelecek_sonuclar = {executor.submit(tekil_harita_sorgusu, s, p): (s, p) for s, p in gorevler}
+        for future in as_completed(gelecek_sonuclar):
+            sonuclar = future.result()
+            for yer in sonuclar:
+                baslik_kucuk = ascii_normalize(yer.get("title", ""))
+                if any(k in baslik_kucuk for k in yasakli_kelimeler):
+                    continue
+                if baslik_kucuk.endswith("osb") or baslik_kucuk.endswith("organize sanayi bolgesi"):
+                    continue
 
-            p_id = str(yer.get("cid") or yer.get("title") + yer.get("address", ""))
-            if p_id not in gorulen_idler:
-                gorulen_idler.add(p_id)
-                tum_yerler.append(yer)
-
-    if not tum_yerler:
-        for yer in tekil_harita_sorgusu(f"{bolge_veya_osb} {sektor_sorgu} firmaları".strip()):
-            p_id = str(yer.get("cid") or yer.get("title") + yer.get("address", ""))
-            if p_id not in gorulen_idler:
-                gorulen_idler.add(p_id)
-                tum_yerler.append(yer)
+                p_id = str(yer.get("cid") or yer.get("title") + yer.get("address", ""))
+                if p_id not in gorulen_idler:
+                    gorulen_idler.add(p_id)
+                    tum_yerler.append(yer)
 
     return tum_yerler
 # ==========================================
@@ -252,7 +303,6 @@ def yan_menu_agaci(liste, durum_kodu, baslik_ikon, baslik_adi):
                 if st.button(f"📍 {ilce} ({len(ilce_f)})", key=f"{durum_kodu}_ic_{il}_{ilce}", use_container_width=True):
                     st.session_state.update({"aktif_ekran": durum_kodu, "secili_il": il, "secili_ilce": ilce, "secili_alt_klasor": "Tümü"})
                     st.rerun()
-                # İlçenin altındaki kullanıcı tanımlı özel klasörler
                 alt_klasorler = sorted(list(set((k.get("alt_klasor") or "Genel").strip() for k in ilce_f)))
                 if len(alt_klasorler) > 1 or (len(alt_klasorler) == 1 and alt_klasorler[0] != "Genel"):
                     for ak in alt_klasorler:
@@ -267,9 +317,9 @@ yan_menu_agaci(gorusulen_liste, "Görüşüldü", "🤝", "Görüşülen Firmala
 # 4. SAĞ EKRAN: AKILLI ARAMA SAYFASI
 # ==========================================
 if st.session_state["aktif_ekran"] == "arama":
-    st.title("🔍 Akıllı İl / İlçe ve Sektör Bazlı Firma Keşfi")
+    st.title("🔍 Akıllı İl / İlçe / Semt ve Sektör Bazlı Firma Keşfi")
     
-    c1, c2, c3 = st.columns([2, 2, 2])
+    c1, c2, c3, c4 = st.columns([2, 2, 2, 2])
     with c1:
         tum_iller_listesi = ["Şehir Seçin..."] + sorted(list(TR_SEHIRLER.keys()))
         secilen_il_kutu = st.selectbox("1. Şehir (81 İl):", tum_iller_listesi)
@@ -278,13 +328,37 @@ if st.session_state["aktif_ekran"] == "arama":
         ilce_secenekleri = ["Tüm İlçeler (Otomatik Ayır)"] + (TR_SEHIRLER.get(girilen_il, []) if girilen_il else [])
         secilen_ilce = st.selectbox("2. İlçe Seçin:", ilce_secenekleri)
     with c3:
+        semt_listesi = ilce_semtlerini_getir(girilen_il, secilen_ilce) if (girilen_il and not secilen_ilce.startswith("Tüm İlçeler")) else []
+        semt_secenekleri = ["Tüm Semtler"] + semt_listesi
+        secilen_semt = st.selectbox("3. Semt / Mahalle:", semt_secenekleri)
+    with c4:
         hazir_sektorler = ["Tümü (Genel)", "Tekstil", "Plastik", "Makine", "Metal & Çelik", "Lojistik", "Otomotiv", "Gıda", "Kimya", "İnşaat", "Yazılım", "Diğer (Manuel Yaz)"]
-        secilen_sektor = st.selectbox("3. Sektör Seçin:", hazir_sektorler)
+        secilen_sektor = st.selectbox("4. Sektör Seçin:", hazir_sektorler)
         if secilen_sektor == "Diğer (Manuel Yaz)":
             secilen_sektor = st.text_input("Sektör Adını Yazın:", placeholder="Örn: Ambalaj, Mobilya")
 
-    hedef_bolge = girilen_il if secilen_ilce.startswith("Tüm İlçeler") else f"{secilen_ilce} {girilen_il}"
-    
+    # Hedef bölge metnini oluştur (Örn: "Velibaba Pendik İstanbul" veya "Pendik İstanbul")
+    if not girilen_il:
+        hedef_bolge = ""
+    elif secilen_ilce.startswith("Tüm İlçeler"):
+        hedef_bolge = girilen_il
+    elif secilen_semt != "Tüm Semtler":
+        hedef_bolge = f"{secilen_semt} {secilen_ilce} {girilen_il}"
+    else:
+        hedef_bolge = f"{secilen_ilce} {girilen_il}"
+
+    col_opt1, col_opt2 = st.columns([2.5, 2])
+    with col_opt1:
+        arama_modu = st.radio(
+            "⚙️ Arama Modu Seçin:",
+            ["⚡ Hızlı Arama", "🐢 Yavaş Arama (Dengeli)", "🚀 Derin Arama (Maksimum Firma)"],
+            index=2,
+            horizontal=True
+        )
+    with col_opt2:
+        st.write("")
+        email_tara = st.checkbox("✉️ Web Sitelerinden E-posta Tara (Derin aramada kapalı tutulması önerilir)", value=False)
+
     if girilen_il:
         if st.button("🤖 Bölgedeki OSB ve Sanayi Sitelerini Öner"):
             with st.spinner("Sanayi bölgeleri taranıyor..."):
@@ -296,18 +370,19 @@ if st.session_state["aktif_ekran"] == "arama":
                     st.session_state["sanayi_onerileri"] = [f"{hedef_bolge} OSB", f"{hedef_bolge} OSB Dışı"]
 
     oneriler = st.session_state.get("sanayi_onerileri", [])
-    secilen_sanayi = st.radio("4. Sanayi Bölgesi / Alt Filtre Seçin:", ["Tümü"] + oneriler, horizontal=True) if oneriler else ""
+    secilen_sanayi = st.radio("5. Sanayi Bölgesi / Alt Filtre Seçin:", ["Tümü"] + oneriler, horizontal=True) if oneriler else ""
 
-    if st.button("🚀 İçerideki Firmaları Ara ve E-postaları Tara", type="primary"):
+    if st.button("🔍 Firmaları Ara", type="primary"):
         if not girilen_il:
             st.warning("Lütfen listeden bir Şehir (İl) seçin.")
         else:
             sektor_sorgu = "" if secilen_sektor == "Tümü (Genel)" else secilen_sektor
             sanayi_sorgu = "" if secilen_sanayi in ("", "Tümü") else secilen_sanayi
             aranacak_yer = sanayi_sorgu if sanayi_sorgu else hedef_bolge
+            alt_semtler_havuzu = semt_listesi if (secilen_semt == "Tüm Semtler" and not sanayi_sorgu) else []
             
-            with st.spinner(f"'{aranacak_yer}' içindeki gerçek fabrikalar ve işletmeler taranıyor..."):
-                bulunanlar = derin_firma_ara(aranacak_yer, sektor_sorgu)
+            with st.spinner(f"'{aranacak_yer}' için '{arama_modu}' çalıştırılıyor..."):
+                bulunanlar = derin_firma_ara(aranacak_yer, sektor_sorgu, arama_modu=arama_modu, alt_semtler=alt_semtler_havuzu)
                 kayitli_idler = {item["place_id"] for item in supabase.table("firmalar").select("place_id").execute().data}
                 
                 islenmis_liste = []
@@ -316,7 +391,7 @@ if st.session_state["aktif_ekran"] == "arama":
                     zaten_kayitli = p_id in kayitli_idler
                     durum_etiketi = "🔴 KAYITLI" if zaten_kayitli else "🟢 YENİ"
                     web = yer.get("website", "")
-                    email = web_sitesinden_email_bul(web) if web else "Web Sitesi Yok"
+                    email = (web_sitesinden_email_bul(web) if email_tara else "Taranmadı") if web else "Web Sitesi Yok"
                     adres = yer.get("address", "Yok")
                     firma_adi = yer.get("title", "")
                     
@@ -342,6 +417,7 @@ if st.session_state["aktif_ekran"] == "arama":
                         "boylam": yer.get("longitude")
                     })
                 st.session_state["arama_sonuclari"] = islenmis_liste
+                st.session_state["son_secilen_semt"] = secilen_semt if secilen_semt != "Tüm Semtler" else ""
     if st.session_state.get("arama_sonuclari"):
         sonuclar = st.session_state["arama_sonuclari"]
         df = pd.DataFrame(sonuclar)
@@ -366,12 +442,14 @@ if st.session_state["aktif_ekran"] == "arama":
         )
         
         mevcut_klasorler = sorted(list(set((k.get("alt_klasor") or "Genel").strip() for k in tum_kayitlar)))
+        varsayilan_semt_klasor = st.session_state.get("son_secilen_semt", "")
+        
         k_col1, k_col2 = st.columns([2, 2])
         with k_col1:
             secilen_mevcut_ak = st.selectbox("Kayıt Edilecek Özel Klasör Seçin:", ["Yeni Klasör Adı Yaz..."] + mevcut_klasorler, key="arama_ak_sec")
         with k_col2:
             if secilen_mevcut_ak == "Yeni Klasör Adı Yaz...":
-                hedef_alt_klasor = st.text_input("Özel Klasör Adı Girin (Boş kalırsa 'Genel' olur):", placeholder="Örn: Tekstil Firmaları, 1. Bölge Ziyaret", key="arama_ak_yeni")
+                hedef_alt_klasor = st.text_input("Özel Klasör Adı Girin (Semt seçiliyse otomatik gelir):", value=varsayilan_semt_klasor, placeholder="Örn: Velibaba, Tekstil Firmaları", key="arama_ak_yeni")
             else:
                 hedef_alt_klasor = secilen_mevcut_ak
 
@@ -416,7 +494,7 @@ if st.session_state["aktif_ekran"] == "arama":
         m_ilce = m_col2.selectbox("İlçe*:", TR_SEHIRLER.get(m_il, ["Merkez"]), key="man_ilce")
         m_osb = m_col3.checkbox("🏭 Bu firma OSB içinde yer alıyor", value=False, key="man_osb")
 
-        m_ak = st.text_input("Özel Klasör Adı (İsteğe Bağlı):", placeholder="Örn: Tekstil, VIP Müşteriler (Boş kalırsa 'Genel' olur)", key="man_ak")
+        m_ak = st.text_input("Özel Klasör / Semt Adı (İsteğe Bağlı):", placeholder="Örn: Velibaba, Tekstil, VIP Müşteriler (Boş kalırsa 'Genel' olur)", key="man_ak")
 
         m_c1, m_c2 = st.columns(2)
         m_ad = m_c1.text_input("Firma Adı*:", placeholder="Örn: Yılmaz Makine San. Tic. Ltd. Şti.", key="man_ad")
@@ -426,7 +504,7 @@ if st.session_state["aktif_ekran"] == "arama":
         m_email = m_c3.text_input("E-posta:", placeholder="Örn: info@yilmazmakine.com", key="man_email")
         m_web = m_c4.text_input("Web Sitesi:", placeholder="Örn: https://yilmazmakine.com", key="man_web")
 
-        m_adres = st.text_input("Açık Adres (Yakınlık hesaplaması için önerilir):", placeholder="Örn: Birlik OSB, 1. Cadde No:5 Tuzla/İstanbul", key="man_adres")
+        m_adres = st.text_input("Açık Adres (Yakınlık hesaplaması için önerilir):", placeholder="Örn: Velibaba Mah. Sanayi Cad. No:5 Pendik/İstanbul", key="man_adres")
         m_not = st.text_input("Başlangıç Notu (İsteğe Bağlı):", placeholder="Örn: Fuar standında görüşüldü, katalog istendi.", key="man_not")
 
         if st.button("💾 Manuel Firmayı Kaydet", type="primary", key="btn_man_kaydet"):
@@ -522,7 +600,7 @@ else:
             mevcut_ak_list = sorted(list(set((k.get("alt_klasor") or "Genel").strip() for k in tum_kayitlar)))
             sec_ak_hedef = tasi_col1.selectbox("Hedef Klasör Seç:", ["Yeni Klasör Oluştur..."] + mevcut_ak_list, key="tasi_ak_sec")
             if sec_ak_hedef == "Yeni Klasör Oluştur...":
-                yeni_ak_isim = tasi_col2.text_input("Yeni Klasör Adı Yazın:", placeholder="Örn: Tekstil Firmaları, Acil Ziyaret", key="tasi_ak_yeni")
+                yeni_ak_isim = tasi_col2.text_input("Yeni Klasör Adı Yazın:", placeholder="Örn: Velibaba, Tekstil Firmaları", key="tasi_ak_yeni")
             else:
                 yeni_ak_isim = sec_ak_hedef
 
