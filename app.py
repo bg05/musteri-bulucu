@@ -160,23 +160,23 @@ def yakin_firmalari_kumele(firmalar, max_km=3.0):
     return gruplar
 
 def adresten_il_ilce_ayikla(adres, hedef_il, hedef_ilce="Merkez"):
-    """Sadece adresin sonundaki resmi İlçe/İl kısmına bakar; cadde isimlerini asla şehir sanmaz."""
+    """Adres sonundaki resmi İlçe/İl kısmına güvenli şekilde bakar."""
     if not adres or adres == "Yok":
         return hedef_il, hedef_ilce
     
-    # Türkiye adres formatı her zaman "... 34890 Pendik/İstanbul" veya "... Pendik, İstanbul" şeklinde biter.
     eslesme = re.search(r"([a-zA-ZçğıöşüÇĞİÖŞÜ\s]+)\s*/\s*([a-zA-ZçğıöşüÇĞİÖŞÜ]+)\s*(?:,\s*Türkiye)?$", adres.strip())
     if eslesme:
-        ilce_aday = ascii_normalize(eslesme.group(1).strip().split()[-1])
+        kelimeler = eslesme.group(1).strip().split()
+        ilce_aday = ascii_normalize(kelimeler[-1]) if kelimeler else ""
         il_aday = ascii_normalize(eslesme.group(2).strip())
         for il, ilceler in TR_SEHIRLER.items():
             if ascii_normalize(il) == il_aday:
-                for ic in ilceler:
-                    if ascii_normalize(ic) == ilce_aday:
-                        return il, ic
+                if ilce_aday:
+                    for ic in ilceler:
+                        if ascii_normalize(ic) == ilce_aday:
+                            return il, ic
                 return il, hedef_ilce
 
-    # Eğer "/" yoksa adresin en sonundaki son 30 karaktere bak
     norm_son = ascii_normalize(adres[-35:])
     for il, ilceler in TR_SEHIRLER.items():
         if re.search(rf"\b{re.escape(ascii_normalize(il))}\b", norm_son):
@@ -439,7 +439,6 @@ if st.session_state["aktif_ekran"] == "arama":
                 varsayilan_ilce = "Merkez" if secilen_ilce.startswith("Tüm İlçeler") else secilen_ilce
                 tespit_il, tespit_ilce = adresten_il_ilce_ayikla(adres, girilen_il, varsayilan_ilce)
 
-                # --- KESİN SINIR KİLİDİ (SEÇİLEN ŞEHİR, İLÇE VE SEMT DIŞINI ASLA ALMAZ) ---
                 if ascii_normalize(tespit_il) != ascii_normalize(girilen_il):
                     continue
                 if not secilen_ilce.startswith("Tüm İlçeler"):
