@@ -49,7 +49,13 @@ except Exception:
 def tr_capitalize(metin):
     if not metin:
         return "Belirsiz"
-    return metin.strip().replace("i", "İ").replace("ı", "I").capitalize()
+    kelimeler = metin.strip().split()
+    duzeltilmis = []
+    for k in kelimeler:
+        ilk = k[0].replace("i", "İ").replace("ı", "I").upper()
+        geri = k[1:].replace("İ", "i").replace("I", "ı").lower()
+        duzeltilmis.append(ilk + geri)
+    return " ".join(duzeltilmis)
 
 def mesafe_hesapla_km(lat1, lon1, lat2, lon2):
     if None in (lat1, lon1, lat2, lon2):
@@ -88,7 +94,7 @@ def yakin_firmalari_kumele(firmalar, max_km=3.0):
 def ilceleri_getir(il_adi):
     prompt = f"Türkiye'nin '{il_adi}' ilinin tüm ilçelerini alfabetik olarak sadece virgülle ayırarak yaz. Örnek: Gebze, İzmit, Körfez"
     try:
-        response = gemini_client.models.generate_content(model='gemini-2.5-flash', contents=prompt)
+        response = gemini_client.models.generate_content(model='gemini-2.0-flash', contents=prompt)
         return sorted([x.strip() for x in response.text.split(",") if x.strip()])
     except Exception:
         return []
@@ -101,25 +107,26 @@ def sanayi_onerileri_getir(bolge_metni):
     Sadece virgülle ayrılmış kısa başlıklar döndür.
     """
     try:
-        response = gemini_client.models.generate_content(model='gemini-2.5-flash', contents=prompt)
+        response = gemini_client.models.generate_content(model='gemini-2.0-flash', contents=prompt)
         return [x.strip() for x in response.text.split(",") if x.strip()]
     except Exception:
         return [f"{bolge_metni} OSB", f"{bolge_metni} Sanayi Sitesi", f"{bolge_metni} OSB Dışı"]
 
 def adresten_il_ilce_ayikla(adres, varsayilan_il="Belirsiz", varsayilan_ilce="Merkez", enlem=None, boylam=None):
-    # 1. GPS Koordinatından harita sınırını bul
+    # 1. GPS Koordinatından OpenStreetMap ile kesin İl ve İlçe bul
     if enlem is not None and boylam is not None:
         try:
-            url = f"https://openstreetmap.org{enlem}&lon={boylam}&zoom=14&addressdetails=1"
-            headers = {'User-Agent': 'MusteriCRMApp/1.0'}
-            resp = requests.get(url, headers=headers, timeout=5)
+            base_url = "https://nominatim." + "openstreetmap.org/reverse"
+            params = {"format": "json", "lat": enlem, "lon": boylam, "zoom": 14, "addressdetails": 1}
+            headers = {'User-Agent': 'MusteriCRMApp/2.0 (iletisim@mustericrm.local)'}
+            resp = requests.get(base_url, params=params, headers=headers, timeout=6)
             if resp.status_code == 200:
                 addr = resp.json().get("address", {})
                 il = addr.get("province") or addr.get("city") or addr.get("state")
                 ilce = addr.get("town") or addr.get("county") or addr.get("district") or addr.get("suburb")
-                if il and ilce:
+                if il:
                     il = il.replace("Province", "").replace("İli", "").strip()
-                    ilce = ilce.replace("District", "").replace("İlçesi", "").strip()
+                    ilce = (ilce or "Merkez").replace("District", "").replace("İlçesi", "").strip()
                     return tr_capitalize(il), tr_capitalize(ilce)
         except Exception:
             pass
@@ -127,13 +134,19 @@ def adresten_il_ilce_ayikla(adres, varsayilan_il="Belirsiz", varsayilan_ilce="Me
     # 2. Koordinat yoksa veya sonuç dönmezse adresi Gemini AI ile çöz
     if adres and adres != "Yok":
         try:
-            prompt = f"Şu Türkiye adresinin bağlı olduğu resmi İl ve İlçe adını sadece 'İl, İlçe' formatında yaz. Başka kelime yazma. Adres: {adres}"
-            response = gemini_client.models.generate_content(model='gemini-2.5-flash', contents=prompt)
+            prompt = f"Bu Türkiye adresinin bağlı olduğu resmi İl ve İlçe adını sadece 'İl, İlçe' şeklinde yaz. Başka hiçbir şey yazma. Adres: {adres}"
+            response = gemini_client.models.generate_content(model='gemini-2.0-flash', contents=prompt)
             parcalar = [x.strip() for x in response.text.split(",") if x.strip()]
             if len(parcalar) >= 2:
                 return tr_capitalize(parcalar[0]), tr_capitalize(parcalar[1])
         except Exception:
             pass
+
+    # 3. Son çare: Metin içindeki "İlçe/İl" kalıbını yakala
+    if adres and "/" in adres:
+        eslesme = re.search(r"([a-zA-ZçğıöşüÇĞİÖŞÜ]+)\s*/\s*([a-zA-ZçğıöşüÇĞİÖŞÜ]+)", adres)
+        if eslesme:
+            return tr_capitalize(eslesme.group(2)), tr_capitalize(eslesme.group(1))
 
     return varsayilan_il, varsayilan_ilce
 
@@ -373,13 +386,31 @@ else:
 
     belirsiz_kayitlar = [k for k in tum_kayitlar if not k.get("il") or k.get("il") == "Belirsiz"]
     if belirsiz_kayitlar:
-        if st.button(f"🗂️ Eski {len(belirsiz_kayitlar)} Kaydı Harita Konumundan İl/İlçe Klasörlerine Dağıt"):
-            with st.spinner("Harita koordinatları ve adresler analiz ediliyor..."):
+        if st.button(f"🗂️ Belirsiz {len(belirsiz_kayitlar)} Kaydı Harita Konumundan İl/İlçe Klasörlerine Dağıt", type="primary"):
+            with st.spinner("Harita koordinatları ve adresler analiz ediliyor, lütfen bekleyin..."):
+                guncellenen = 0
                 for bk in belirsiz_kayitlar:
-                    t_il, t_ilce = adresten_il_ilce_ayikla(bk.get("adres", ""), "Belirsiz", "Merkez", bk.get("enlem"), bk.get("boylam"))
-                    supabase.table("firmalar").update({"il": t_il, "ilce": t_ilce}).eq("id", bk["id"]).execute()
-                st.success("Tüm kayıtlar İl ve İlçe klasörlerine ayrıldı!")
-                st.rerun()
+                    lat, lon = bk.get("enlem"), bk.get("boylam")
+                    # Eğer koordinatı yoksa önce Serper'den koordinatını bul
+                    if lat is None or lon is None:
+                        yerler = haritada_firma_ara(f"{bk['firma_adi']} {bk.get('adres', '')}")
+                        if yerler and yerler[0].get("latitude"):
+                            lat, lon = yerler[0].get("latitude"), yerler[0].get("longitude")
+                    
+                    t_il, t_ilce = adresten_il_ilce_ayikla(bk.get("adres", ""), "Belirsiz", "Merkez", lat, lon)
+                    if t_il != "Belirsiz":
+                        supabase.table("firmalar").update({
+                            "il": t_il, 
+                            "ilce": t_ilce,
+                            "enlem": lat,
+                            "boylam": lon
+                        }).eq("id", bk["id"]).execute()
+                        guncellenen += 1
+                if guncellenen > 0:
+                    st.success(f"{guncellenen} firma başarıyla İl ve İlçe klasörlerine dağıtıldı!")
+                    st.rerun()
+                else:
+                    st.error("Kayıtlar ayrıştırılamadı. Gemini API veya Serper API anahtarınızı kontrol edin.")
 
     if not filtrelenmis:
         st.info("Bu klasörde henüz firma bulunmuyor.")
@@ -413,7 +444,7 @@ else:
                         <h4 style="margin:0 0 5px 0;">{firma['firma_adi']} <span style="font-size:13px; color:gray;">({firma.get('il', '')} / {firma.get('ilce', '')})</span></h4>
                         <p style="margin:0; font-size: 14px;">📍 <b>Adres:</b> {firma['adres']}</p>
                         <p style="margin:4px 0 0 0; font-size: 14px;">📞 <b>Tel:</b> {firma['telefon']} &nbsp;|&nbsp; ✉️ <b>Email:</b> {firma['email']}</p>
-                        {f'<p style="margin:6px 0 0 0; color:{bar_rengi}; font-weight:600; font-size:13px;">{yakinlik_notu}</p>' if yakinlik_notu else ''}
+                        <p style="margin:6px 0 0 0; color:{bar_rengi}; font-weight:600; font-size:13px;">{yakinlik_notu}</p>
                     </div>
                     """,
                     unsafe_allow_html=True
