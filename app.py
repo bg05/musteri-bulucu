@@ -42,6 +42,7 @@ try:
 except Exception:
     st.error("API anahtarlarını kontrol edin! Bağlantı kurulamadı.")
     st.stop()
+
 # ==========================================
 # 2. TÜRKİYE 81 İL VE TÜM İLÇELER VERİTABANI
 # ==========================================
@@ -91,6 +92,7 @@ def turkiye_tum_il_ilceler():
     }
 
 TR_SEHIRLER = turkiye_tum_il_ilceler()
+
 def mesafe_hesapla_km(lat1, lon1, lat2, lon2):
     if None in (lat1, lon1, lat2, lon2):
         return 9999.0
@@ -160,14 +162,45 @@ def web_sitesinden_email_bul(url):
     except Exception:
         return "Erişilemedi"
 
-def haritada_firma_ara(arama_sorgusu):
+def tekil_harita_sorgusu(sorgu):
     url = "https://google." + "serper.dev/places"
-    payload = {"q": arama_sorgusu, "gl": "tr", "hl": "tr", "num": 20}
+    payload = {"q": sorgu, "gl": "tr", "hl": "tr", "num": 20}
     headers = {'X-API-KEY': SERPER_API_KEY, 'Content-Type': 'application/json'}
     response = requests.post(url, headers=headers, json=payload)
     if response.status_code == 200:
         return response.json().get("places", [])
     return []
+
+def derin_firma_ara(bolge_veya_osb, sektor_sorgu):
+    """OSB yönetim binası yerine içerideki gerçek fabrika ve şirketleri bulmak için çoklu sorgu yapar."""
+    sorgular = []
+    if sektor_sorgu:
+        sorgular.append(f'"{bolge_veya_osb}" {sektor_sorgu} fabrika sanayi')
+        sorgular.append(f'{bolge_veya_osb} {sektor_sorgu} ltd şti a.ş.')
+    else:
+        sorgular.append(f'"{bolge_veya_osb}" sanayi ticaret ltd şti a.ş.')
+        sorgular.append(f'"{bolge_veya_osb}" fabrika üretim imalat')
+
+    tum_yerler = []
+    gorulen_idler = set()
+    yasakli_kelimeler = ["bölge müdürlüğü", "osb müdürlüğü", "yönetim kurulu", "sanayi sitesi yönetimi", "sosyal tesis"]
+
+    for s in sorgular:
+        sonuclar = tekil_harita_sorgusu(s)
+        for yer in sonuclar:
+            baslik_kucuk = ascii_normalize(yer.get("title", ""))
+            # Sadece OSB yönetim binası olan kayıtları ele
+            if any(k in baslik_kucuk for k in yasakli_kelimeler):
+                continue
+            if baslik_kucuk.endswith("osb") or baslik_kucuk.endswith("organize sanayi bolgesi"):
+                continue
+
+            p_id = str(yer.get("cid") or yer.get("title") + yer.get("address", ""))
+            if p_id not in gorulen_idler:
+                gorulen_idler.add(p_id)
+                tum_yerler.append(yer)
+    return tum_yerler
+
 # ==========================================
 # 3. VERİLERİ ÇEKME VE SOL MENÜ KLASÖR AĞACI
 # ==========================================
@@ -221,6 +254,7 @@ def yan_menu_agaci(liste, durum_kodu, baslik_ikon, baslik_adi):
 
 yan_menu_agaci(kayitli_liste, "Kaydedildi", "📁", "Kayıtlı Firmalar")
 yan_menu_agaci(gorusulen_liste, "Görüşüldü", "🤝", "Görüşülen Firmalar")
+
 # ==========================================
 # 4. SAĞ EKRAN: AKILLI ARAMA SAYFASI
 # ==========================================
@@ -256,16 +290,16 @@ if st.session_state["aktif_ekran"] == "arama":
     oneriler = st.session_state.get("sanayi_onerileri", [])
     secilen_sanayi = st.radio("4. Sanayi Bölgesi / Alt Filtre Seçin:", ["Tümü"] + oneriler, horizontal=True) if oneriler else ""
 
-    if st.button("🚀 Firmaları Ara ve E-postaları Tara", type="primary"):
+    if st.button("🚀 İçerideki Firmaları Ara ve E-postaları Tara", type="primary"):
         if not girilen_il:
             st.warning("Lütfen listeden bir Şehir (İl) seçin.")
         else:
             sektor_sorgu = "" if secilen_sektor == "Tümü (Genel)" else secilen_sektor
             sanayi_sorgu = "" if secilen_sanayi in ("", "Tümü") else secilen_sanayi
-            arama_metni = f"{sanayi_sorgu if sanayi_sorgu else hedef_bolge} {sektor_sorgu} firmaları".strip()
+            aranacak_yer = sanayi_sorgu if sanayi_sorgu else hedef_bolge
             
-            with st.spinner(f"'{arama_metni}' için haritalar ve web siteleri taranıyor..."):
-                bulunanlar = haritada_firma_ara(arama_metni)
+            with st.spinner(f"'{aranacak_yer}' içindeki gerçek fabrikalar ve işletmeler taranıyor..."):
+                bulunanlar = derin_firma_ara(aranacak_yer, sektor_sorgu)
                 kayitli_idler = {item["place_id"] for item in supabase.table("firmalar").select("place_id").execute().data}
                 
                 islenmis_liste = []
@@ -278,7 +312,7 @@ if st.session_state["aktif_ekran"] == "arama":
                     adres = yer.get("address", "Yok")
                     firma_adi = yer.get("title", "")
                     
-                    osb_mi = ("osb" in arama_metni.lower() and "dışı" not in arama_metni.lower()) or ("osb" in adres.lower()) or ("organize sanayi" in adres.lower())
+                    osb_mi = ("osb" in aranacak_yer.lower() and "dışı" not in aranacak_yer.lower()) or ("osb" in adres.lower()) or ("organize sanayi" in adres.lower())
                     if osb_mi and "(OSB)" not in firma_adi:
                         firma_adi = f"{firma_adi} (OSB)"
                     
@@ -305,7 +339,7 @@ if st.session_state["aktif_ekran"] == "arama":
         sonuclar = st.session_state["arama_sonuclari"]
         df = pd.DataFrame(sonuclar)
         yeni_sayisi = len([x for x in sonuclar if "YENİ" in x["Durum"]])
-        st.info(f"Toplam **{len(sonuclar)}** firma bulundu. (**{yeni_sayisi}** tanesi yeni). Kaydetmek istemediklerinizin tikini kaldırabilirsiniz:")
+        st.info(f"Toplam **{len(sonuclar)}** gerçek işletme bulundu. (**{yeni_sayisi}** tanesi yeni). Kaydetmek istemediklerinizin tikini kaldırabilirsiniz:")
         
         duzenlenen_df = st.data_editor(
             df.drop(columns=["place_id", "enlem", "boylam"]),
@@ -351,6 +385,7 @@ if st.session_state["aktif_ekran"] == "arama":
                     st.session_state["arama_sonuclari"][idx]["Kaydet"] = False
             st.success(f"{eklenen} adet seçili firma ilgili İl ve İlçe klasörlerine kaydedildi!")
             st.rerun()
+
 # ==========================================
 # 5. SAĞ EKRAN: KLASÖR İÇERİĞİ, LOKASYON VE ONAYLI SİLME
 # ==========================================
@@ -457,3 +492,4 @@ else:
                 
                 if c_btn3.button("🗑️ Sil", key=f"btn_sil_{firma['id']}", use_container_width=True):
                     silme_onay_penceresi([firma["id"]], f"'{firma['firma_adi']}' adlı firma")
+
