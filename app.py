@@ -267,6 +267,8 @@ def tekil_harita_sorgusu(sorgu, sayfa=1, key_idx=0, gps_ll=""):
                     secili_key = SERPER_KEYS[(key_idx + deneme + 1) % len(SERPER_KEYS)]
                     headers['X-API-KEY'] = secili_key
                     time.sleep(2.0)
+                    st.session_state["son_api_durumu"] = f"Hata Kodu: {response.status_code} | Mesaj: {response.text[:160]}"
+
                 else:
                     st.session_state["son_api_durumu"] = f"Hata Kodu: {response.status_code} | Mesaj: {response.text[:160]}"
 
