@@ -105,26 +105,24 @@ def yakin_firmalari_kumele(firmalar, max_km=3.0):
         gruplar.append(grup)
     return gruplar
 def adresten_il_ilce_ayikla(adres, varsayilan_il="Belirsiz", varsayilan_ilce="Merkez"):
-    """Önce yerleşik il/ilçe sözlüğünden kesin eşleşme yapar, bulamazsa Gemini AI'a sorar."""
-    if adres and adres != "Yok":
-        adres_kucuk = tr_lower(adres)
-        # 1. Yerleşik sözlükten ilçe ve il eşleştirme (En hızlı ve %100 kesin)
-        for il, ilceler in TR_SEHIRLER.items():
-            for ilce in ilceler:
-                if re.search(rf"\b{re.escape(tr_lower(ilce))}\b", adres_kucuk):
-                    return il, ilce
-            if re.search(rf"\b{re.escape(tr_lower(il))}\b", adres_kucuk):
-                return il, "Merkez"
+    if not adres or adres == "Yok":
+        return varsayilan_il, varsayilan_ilce
+    
+    temiz_adres = adres.replace("Istanbul", "İstanbul").replace("Izmir", "İzmir").replace("Turkiye", "Türkiye").replace("Turkey", "Türkiye")
+    adres_kucuk = tr_lower(temiz_adres)
+    
+    # 1. Yerleşik sözlükten ilçe ve il eşleştirme
+    for il, ilceler in TR_SEHIRLER.items():
+        for ilce in ilceler:
+            if tr_lower(ilce) in adres_kucuk:
+                return il, ilce
+        if tr_lower(il) in adres_kucuk:
+            return il, "Merkez"
 
-        # 2. Sözlükte olmayan iller için Gemini AI ile tespit
-        try:
-            prompt = f"Bu Türkiye adresinin bağlı olduğu resmi İl ve İlçe adını sadece 'İl, İlçe' şeklinde yaz. Başka hiçbir şey yazma. Adres: {adres}"
-            response = gemini_client.models.generate_content(model='gemini-2.0-flash', contents=prompt)
-            parcalar = [x.strip() for x in response.text.split(",") if x.strip()]
-            if len(parcalar) >= 2:
-                return tr_capitalize(parcalar[0]), tr_capitalize(parcalar[1])
-        except Exception:
-            pass
+    # 2. Adres sonundaki "İlçe/İl" veya "İlçe, İl" kalıbını yakala
+    eslesme = re.search(r"([a-zA-ZçğıöşüÇĞİÖŞÜ]+)\s*[/,]\s*([a-zA-ZçğıöşüÇĞİÖŞÜ]+)", temiz_adres)
+    if eslesme:
+        return tr_capitalize(eslesme.group(2)), tr_capitalize(eslesme.group(1))
 
     return varsayilan_il, varsayilan_ilce
 
@@ -386,21 +384,27 @@ else:
     
     st.title(f"{baslik_ikon} | {konum_yolu} ({len(filtrelenmis)} Firma)")
 
-    belirsiz_kayitlar = [k for k in tum_kayitlar if not k.get("il") or k.get("il") == "Belirsiz"]
+    belirsiz_kayitlar = [k for k in tum_kayitlar if not k.get("il") or k.get("il") in ("Belirsiz", "")]
     if belirsiz_kayitlar:
-        if st.button(f"🗂️ Belirsiz {len(belirsiz_kayitlar)} Kaydı Adreslerinden İl/İlçe Klasörlerine Dağıt", type="primary"):
-            with st.spinner("Adresler analiz ediliyor..."):
+        if st.button(f"🗂️ Belirsiz {len(belirsiz_kayitlar)} Kaydı Otomatik İl/İlçe Klasörlerine Dağıt", type="primary"):
+            with st.spinner("Firmaların adresleri analiz edilip klasörlere ayrılıyor..."):
                 guncellenen = 0
                 for bk in belirsiz_kayitlar:
-                    t_il, t_ilce = adresten_il_ilce_ayikla(bk.get("adres", ""), "Belirsiz", "Merkez")
+                    adres_metni = bk.get("adres", "")
+                    t_il, t_ilce = adresten_il_ilce_ayikla(adres_metni, "Belirsiz", "Merkez")
+                    
+                    if t_il == "Belirsiz" and bk.get("kategori_basligi"):
+                        t_il, t_ilce = adresten_il_ilce_ayikla(bk.get("kategori_basligi", ""), tr_capitalize(bk.get("kategori_basligi")), "Merkez")
+                    
                     if t_il != "Belirsiz":
                         supabase.table("firmalar").update({"il": t_il, "ilce": t_ilce}).eq("id", bk["id"]).execute()
                         guncellenen += 1
+                
                 if guncellenen > 0:
-                    st.success(f"{guncellenen} firma başarıyla İl ve İlçe klasörlerine dağıtıldı!")
+                    st.success(f"Harika! {guncellenen} firma başarıyla İl ve İlçe klasörlerine dağıtıldı!")
                     st.rerun()
                 else:
-                    st.warning("Bazı adreslerde il/ilçe adı bulunamadı.")
+                    st.error(f"Ayrıştırma yapılamadı. Örnek adres formatı: {belirsiz_kayitlar[0].get('adres')}")
 
     if not filtrelenmis:
         st.info("Bu klasörde henüz firma bulunmuyor.")
