@@ -698,13 +698,111 @@ yan_menu_agaci(kayitli_liste, "Kaydedildi", "📁", "Kayıtlı Firmalar")
 yan_menu_agaci(gorusulen_liste, "Görüşüldü", "🤝", "Görüşülen Firmalar")
 
 ########### 9. asagıda #######
+# ==========================================
+# 4. SAĞ EKRAN: AKILLI ARAMA SAYFASI
+# ==========================================
+if st.session_state["aktif_ekran"] == "arama":
+    st.title("🔍 Akıllı İl / İlçe / Semt ve Sektör Bazlı Firma Keşfi")
+    
+    c1, c2, c3, c4 = st.columns([2, 2, 2, 2])
+    with c1:
+        tum_iller_listesi = ["Şehir Seçin..."] + sorted(list(TR_SEHIRLER.keys()))
+        secilen_il_kutu = st.selectbox("1. Şehir (81 İl):", tum_iller_listesi)
+        girilen_il = "" if secilen_il_kutu == "Şehir Seçin..." else secilen_il_kutu
+    with c2:
+        ilce_secenekleri = ["Tüm İlçeler (Otomatik Ayır)"] + (TR_SEHIRLER.get(girilen_il, []) if girilen_il else [])
+        secilen_ilce = st.selectbox("2. İlçe Seçin:", ilce_secenekleri)
+    with c3:
+        semt_listesi = ilce_semtlerini_getir(girilen_il, secilen_ilce) if (girilen_il and not secilen_ilce.startswith("Tüm İlçeler")) else []
+        semt_etiketi = f"3. Semt / Mahalle ({len(semt_listesi)} Mahalle):" if semt_listesi else "3. Semt / Mahalle:"
+        semt_secenekleri = ["Tüm Semtler"] + semt_listesi
+        secilen_semt = st.selectbox(semt_etiketi, semt_secenekleri)
+    with c4:
+        hazir_sektorler = ["Tümü (Genel)", "Tekstil", "Plastik", "Makine", "Metal & Çelik", "Lojistik", "Otomotiv", "Gıda", "Kimya", "İnşaat", "Yazılım", "Diğer (Manuel Yaz)"]
+        secilen_sektor = st.selectbox("4. Sektör Seçin:", hazir_sektorler)
+        if secilen_sektor == "Diğer (Manuel Yaz)":
+            secilen_sektor = st.text_input("Sektör Adını Yazın:", placeholder="Örn: Ambalaj, Mobilya")
+
+    ozel_anahtar_kelime = st.text_input(
+        "🎯 Özel Arama Anahtar Kelimesi veya İşletme Adı (İsteğe Bağlı):",
+        placeholder="Örn: tantuni gör, döner, kalıp veya doğrudan işletme adı..."
+    )
+
+    if not girilen_il:
+        hedef_bolge = ""
+    elif secilen_ilce.startswith("Tüm İlçeler"):
+        hedef_bolge = girilen_il
+    elif secilen_semt != "Tüm Semtler":
+        hedef_bolge = f"{secilen_semt} {secilen_ilce} {girilen_il}"
+    else:
+        hedef_bolge = f"{secilen_ilce} {girilen_il}"
+
+    col_opt1, col_opt2, col_opt3 = st.columns([2.5, 1.5, 1.5])
+    with col_opt1:
+        arama_modu = st.radio(
+            "⚙️ Arama Modu Seçin:",
+            ["⚡ Hızlı Arama", "🐢 Yavaş Arama (Dengeli)", "🚀 Süper Derin (A-Z & 0-9 + OSM + Yandex + Rehberler)"],
+            index=2,
+            horizontal=True
+        )
+    with col_opt2:
+        st.write("")
+        semt_adres_sarti = st.checkbox("📍 Adreste Mahalle Adı Yazsın", value=False)
+    with col_opt3:
+        st.write("")
+        email_tara = st.checkbox("✉️ Web Sitelerinden E-posta Tara", value=False)
+
+    if girilen_il:
+        if st.button("🤖 Bölgedeki OSB ve Sanayi Sitelerini Öner"):
+            with st.spinner("Sanayi bölgeleri taranıyor..."):
+                try:
+                    prompt = f"Türkiye '{hedef_bolge}' bölgesindeki OSB, sanayi siteleri ve '{hedef_bolge} OSB Dışı' seçeneğini sadece virgülle ayırarak yaz."
+                    res = gemini_client.models.generate_content(model='gemini-2.0-flash', contents=prompt)
+                    st.session_state["sanayi_onerileri"] = [x.strip() for x in res.text.split(",") if x.strip()]
+                except Exception:
+                    st.session_state["sanayi_onerileri"] = [f"{hedef_bolge} OSB", f"{hedef_bolge} OSB Dışı"]
+
+    oneriler = st.session_state.get("sanayi_onerileri", [])
+    secilen_sanayi = st.radio("5. Sanayi Bölgesi / Alt Filtre Seçin:", ["Tümü"] + oneriler, horizontal=True) if oneriler else ""
+
+    ara_tiklandi = st.button("🔍 Firmaları Ara", type="primary")
+    sonuc_konteyneri = st.empty()
+
+    if ara_tiklandi:
+        if not girilen_il:
+            sonuc_konteyneri.warning("Lütfen listeden bir Şehir (İl) seçin.")
+        else:
+            st.session_state["arama_sonuclari"] = []
+            st.session_state["arama_yapildi_mi"] = True
+            sonuc_konteyneri.empty()
+
+            temel_sektor = "" if secilen_sektor == "Tümü (Genel)" else secilen_sektor
+            ek_kelime = ozel_anahtar_kelime.strip()
+            sektor_sorgu = f"{temel_sektor} {ek_kelime}".strip()
+
+            sanayi_sorgu = "" if secilen_sanayi in ("", "Tümü") else secilen_sanayi
+            aranacak_yer = sanayi_sorgu if sanayi_sorgu else hedef_bolge
+            alt_semtler_havuzu = semt_listesi if (secilen_semt == "Tüm Semtler" and not sanayi_sorgu) else []
+            
+            ilerleme = st.progress(0.0, text=f"'{aranacak_yer}' ({sektor_sorgu or 'Tüm Sektörler'}) için tarama başlatıldı...")
+            bulunanlar = derin_firma_ara(
+                aranacak_yer, 
+                sektor_sorgu, 
+                arama_modu=arama_modu, 
+                alt_semtler=alt_semtler_havuzu, 
+                ilerleme_cubugu=ilerleme,
+                il_adi=girilen_il,
+                ilce_adi="" if secilen_ilce.startswith("Tüm İlçeler") else secilen_ilce,
+                semt_adi="" if secilen_semt == "Tüm Semtler" else secilen_semt,
+                ozel_kelime=ek_kelime
+            )
+            ilerleme.empty()
 
             kayitli_idler = {item["place_id"] for item in supabase.table("firmalar").select("place_id").execute().data}
             islenmis_liste = []
             gorulen_telefonlar = set()
             gorulen_cekirdek_isimler = set()
 
-            # Önce en kaliteli kayıtları (Telefonu ve gerçek adresi olan Google Harita kayıtlarını) öne al
             bulunanlar.sort(key=lambda x: (
                 0 if not x.get("title", "").endswith("]") else 1,
                 0 if x.get("phoneNumber") and x.get("phoneNumber") != "Yok" else 1,
@@ -727,11 +825,9 @@ yan_menu_agaci(gorusulen_liste, "Görüşüldü", "🤝", "Görüşülen Firmala
                     if ascii_normalize(secilen_semt) not in norm_adr:
                         continue
 
-                # --- OTOMATİK MÜKERRER / AYNI İŞLETME BİRLEŞTİRME ---
                 tel_ham = yer.get("phoneNumber", "Yok")
-                tel_rakamlar = re.sub(r"\D", "", str(tel_ham))[-10:]  # Son 10 hane (3523830038)
+                tel_rakamlar = re.sub(r"\D", "", str(tel_ham))[-10:]
                 
-                # Parantez içi ve etiketleri temizleyerek çekirdek firma adını bul
                 temiz_ad = re.sub(r"\(.*?\)|\[.*?\]|@.*", "", firma_adi).split(",")[0].split("-")[0]
                 cekirdek_ad = ascii_normalize(temiz_ad)[:22]
 
