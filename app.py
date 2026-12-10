@@ -45,6 +45,7 @@ try:
 except Exception:
     st.error("API anahtarlarını kontrol edin! Bağlantı kurulamadı.")
     st.stop()
+##########   2. parca   #########
 # ==========================================
 # 2. TÜRKİYE 81 İL, İLÇE VE MAHALLE VERİTABANI
 # ==========================================
@@ -125,6 +126,7 @@ def ilce_semtlerini_getir(il_adi, ilce_adi):
         return sorted(list(set([tr_capitalize(x.strip().replace("Mahallesi", "").strip()) for x in res.text.split(",") if x.strip()])))
     except Exception:
         return []
+##################  3. asagıdaki  #####################
 def mesafe_hesapla_km(lat1, lon1, lat2, lon2):
     if None in (lat1, lon1, lat2, lon2):
         return 9999.0
@@ -198,8 +200,20 @@ def web_sitesinden_email_bul(url):
         return ", ".join(list(gecerli)[:2]) if gecerli else "Bulunamadı"
     except Exception:
         return "Erişilemedi"
-def tekil_harita_sorgusu(sorgu, sayfa=1, key_idx=0):
-    """Google Places ve canlı Google Maps (/maps) sonuçlarını birlikte çeker."""
+####### 4.asagıda ##########
+def bolge_koordinat_getir(yer_adi):
+    try:
+        nom_url = "https://nominatim." + "openstreetmap.org/search"
+        resp = requests.get(nom_url, params={"q": f"{yer_adi}, Türkiye", "format": "json", "limit": 1}, headers={"User-Agent": "FirmaCRM/1.0"}, timeout=6)
+        if resp.status_code == 200 and resp.json():
+            lat = resp.json()[0]["lat"]
+            lon = resp.json()[0]["lon"]
+            return f"@{lat},{lon},14z"
+    except Exception:
+        pass
+    return ""
+
+def tekil_harita_sorgusu(sorgu, sayfa=1, key_idx=0, gps_ll=""):
     secili_key = SERPER_KEYS[key_idx % len(SERPER_KEYS)]
     headers = {'X-API-KEY': secili_key, 'Content-Type': 'application/json'}
     sonuclar = []
@@ -207,6 +221,8 @@ def tekil_harita_sorgusu(sorgu, sayfa=1, key_idx=0):
     for endpoint in ["places", "maps"]:
         url = "https://google." + f"serper.dev/{endpoint}"
         payload = {"q": sorgu, "gl": "tr", "hl": "tr", "num": 20, "page": sayfa}
+        if endpoint == "maps" and gps_ll:
+            payload["ll"] = gps_ll
         for deneme in range(2):
             try:
                 response = requests.post(url, headers=headers, json=payload, timeout=15)
@@ -224,25 +240,36 @@ def tekil_harita_sorgusu(sorgu, sayfa=1, key_idx=0):
     return sonuclar
 
 def google_bilgi_paneli_ara(ozel_kelime, il_adi, ilce_adi, semt_adi, key_idx=0):
-    """Google'da aratıldığında sağ tarafta çıkan dükkan bilgi kartını (Knowledge Graph / Local Pack) doğrudan yakalar."""
     if not ozel_kelime:
         return []
-    url = "https://google." + "serper.dev/search"
     secili_key = SERPER_KEYS[key_idx % len(SERPER_KEYS)]
     headers = {'X-API-KEY': secili_key, 'Content-Type': 'application/json'}
     
-    deneme_sorgular = [
-        f"{ozel_kelime} {il_adi}",
-        f"{ozel_kelime} {ilce_adi} {il_adi}",
-        f"{ozel_kelime} {semt_adi} {ilce_adi}"
-    ]
+    hedef_konum = f"{semt_adi} {ilce_adi} {il_adi}".strip() if semt_adi else f"{ilce_adi} {il_adi}".strip()
+    gps_ll = bolge_koordinat_getir(hedef_konum) or bolge_koordinat_getir(il_adi)
+
     bulunan_kartlar = []
-    for q in list(dict.fromkeys([s.strip() for s in deneme_sorgular if s.strip()])):
+
+    maps_url = "https://google." + "serper.dev/maps"
+    for q_map in list(dict.fromkeys([ozel_kelime.strip(), f"{ozel_kelime.strip()} {il_adi}"])):
         try:
-            resp = requests.post(url, headers=headers, json={"q": q, "gl": "tr", "hl": "tr", "num": 10}, timeout=12)
+            payload = {"q": q_map, "gl": "tr", "hl": "tr"}
+            if gps_ll:
+                payload["ll"] = gps_ll
+            resp = requests.post(maps_url, headers=headers, json=payload, timeout=12)
+            if resp.status_code == 200:
+                for pl in resp.json().get("places", []):
+                    pl["ozel_eslesme"] = True
+                    bulunan_kartlar.append(pl)
+        except Exception:
+            pass
+
+    search_url = "https://google." + "serper.dev/search"
+    for q_web in list(dict.fromkeys([f"{ozel_kelime} {il_adi}", f"{ozel_kelime} {ilce_adi} {il_adi}"])):
+        try:
+            resp = requests.post(search_url, headers=headers, json={"q": q_web.strip(), "gl": "tr", "hl": "tr", "location": f"{il_adi},Turkey", "num": 10}, timeout=12)
             if resp.status_code == 200:
                 data = resp.json()
-                # 1. Sağ tarafta açılan Google İşletme Bilgi Paneli (Knowledge Graph)
                 kg = data.get("knowledgeGraph")
                 if kg and kg.get("title"):
                     bulunan_kartlar.append({
@@ -255,14 +282,14 @@ def google_bilgi_paneli_ara(ozel_kelime, il_adi, ilce_adi, semt_adi, key_idx=0):
                         "longitude": None,
                         "ozel_eslesme": True
                     })
-                # 2. Arama sayfasının en üstündeki 3'lü Harita Paketi (Places / Local Results)
                 for pl in data.get("places", []):
                     pl["ozel_eslesme"] = True
                     bulunan_kartlar.append(pl)
         except Exception:
             pass
-    return bulunan_kartlar
 
+    return bulunan_kartlar
+#########  5. asagıda ######
 def yandex_ve_ek_kaynak_ara(hedef_yer, sektor_sorgu, key_idx=0):
     url = "https://google." + "serper.dev/search"
     secili_key = SERPER_KEYS[key_idx % len(SERPER_KEYS)]
@@ -306,6 +333,7 @@ def yandex_ve_ek_kaynak_ara(hedef_yer, sektor_sorgu, key_idx=0):
             except Exception:
                 pass
     return bulunanlar
+
 def openstreetmap_firma_ara(il_adi, ilce_adi, semt_adi=""):
     try:
         aranacak = f"{semt_adi}, {ilce_adi}, {il_adi}, Türkiye" if semt_adi else f"{ilce_adi}, {il_adi}, Türkiye"
@@ -364,7 +392,7 @@ def openstreetmap_firma_ara(il_adi, ilce_adi, semt_adi=""):
         return osm_sonuclar
     except Exception:
         return []
-
+###########  6. asagıda ########
 def web_rehber_firma_ara(hedef_yer, sektor_sorgu, key_idx=0):
     url = "https://google." + "serper.dev/search"
     secili_key = SERPER_KEYS[key_idx % len(SERPER_KEYS)]
@@ -411,6 +439,7 @@ def bolge_ic_noktalarini_getir(hedef_yer):
         return [x.strip() for x in res.text.split(",") if x.strip()][:40]
     except Exception:
         return []
+############  7. asagıda ########
 def derin_firma_ara(hedef_yer, sektor_sorgu, arama_modu="Süper Derin", alt_semtler=None, ilerleme_cubugu=None, il_adi="", ilce_adi="", semt_adi="", ozel_kelime=""):
     sorgular = []
     dev_sektor_havuzu = [
@@ -429,11 +458,11 @@ def derin_firma_ara(hedef_yer, sektor_sorgu, arama_modu="Süper Derin", alt_semt
 
     tum_yerler = []
     gorulen_idler = set()
+    gps_ll = bolge_koordinat_getir(hedef_yer) or bolge_koordinat_getir(il_adi)
 
-    # 1. Öncelik: Özel işletme adı girildiyse doğrudan Google Bilgi Paneli (Knowledge Graph) ve Harita Paketini yakala!
     if ozel_kelime:
         if ilerleme_cubugu is not None:
-            ilerleme_cubugu.progress(0.05, text=f"'{ozel_kelime}' için Google İşletme Profili (Bilgi Paneli) kontrol ediliyor...")
+            ilerleme_cubugu.progress(0.05, text=f"'{ozel_kelime}' için GPS Mobil Harita & Bilgi Paneli kontrol ediliyor...")
         for yer in google_bilgi_paneli_ara(ozel_kelime, il_adi, ilce_adi, semt_adi, 0):
             p_id = str(yer.get("cid") or yer.get("title") + yer.get("address", ""))
             if p_id not in gorulen_idler:
@@ -505,7 +534,7 @@ def derin_firma_ara(hedef_yer, sektor_sorgu, arama_modu="Süper Derin", alt_semt
     yasakli_kelimeler = ["bölge müdürlüğü", "osb müdürlüğü", "yönetim kurulu", "sanayi sitesi yönetimi", "sosyal tesis"]
 
     def calistir_ve_bekle(s, p, k_idx):
-        res = tekil_harita_sorgusu(s, p, k_idx)
+        res = tekil_harita_sorgusu(s, p, k_idx, gps_ll=gps_ll)
         if gecikme > 0:
             time.sleep(gecikme)
         return res
@@ -515,7 +544,7 @@ def derin_firma_ara(hedef_yer, sektor_sorgu, arama_modu="Süper Derin", alt_semt
         for future in as_completed(gelecek_sonuclar):
             tamamlanan += 1
             if ilerleme_cubugu is not None:
-                ilerleme_cubugu.progress(min(tamamlanan / toplam_gorev, 0.90), text=f"1/4 Google Haritalar (Canlı & Places): {tamamlanan}/{len(gorevler)} sorgu | Ham kayıt: {len(tum_yerler)}")
+                ilerleme_cubugu.progress(min(tamamlanan / toplam_gorev, 0.90), text=f"1/4 Google Haritalar (Mobil & Places): {tamamlanan}/{len(gorevler)} sorgu | Ham kayıt: {len(tum_yerler)}")
 
             sonuclar = future.result()
             for yer in sonuclar:
@@ -556,6 +585,7 @@ def derin_firma_ara(hedef_yer, sektor_sorgu, arama_modu="Süper Derin", alt_semt
                 tum_yerler.append(yer)
 
     return tum_yerler
+######  8. asagıda ########
 # ==========================================
 # 3. VERİLERİ ÇEKME VE SOL MENÜ KLASÖR AĞACI
 # ==========================================
@@ -601,6 +631,7 @@ def yan_menu_agaci(liste, durum_kodu, baslik_ikon, baslik_adi):
 
 yan_menu_agaci(kayitli_liste, "Kaydedildi", "📁", "Kayıtlı Firmalar")
 yan_menu_agaci(gorusulen_liste, "Görüşüldü", "🤝", "Görüşülen Firmalar")
+########### 9. asagıda #######
 # ==========================================
 # 4. SAĞ EKRAN: AKILLI ARAMA SAYFASI
 # ==========================================
@@ -628,7 +659,7 @@ if st.session_state["aktif_ekran"] == "arama":
 
     ozel_anahtar_kelime = st.text_input(
         "🎯 Özel Arama Anahtar Kelimesi veya İşletme Adı (İsteğe Bağlı):",
-        placeholder="Örn: döner, kalıp veya doğrudan işletme adı... (Bilgi paneli dahil doğrudan arar)"
+        placeholder="Örn: döner, kalıp veya doğrudan işletme adı... (GPS Mobil Harita & Bilgi Paneli dahil arar)"
     )
 
     if not girilen_il:
@@ -669,15 +700,12 @@ if st.session_state["aktif_ekran"] == "arama":
     secilen_sanayi = st.radio("5. Sanayi Bölgesi / Alt Filtre Seçin:", ["Tümü"] + oneriler, horizontal=True) if oneriler else ""
 
     ara_tiklandi = st.button("🔍 Firmaları Ara", type="primary")
-    
-    # Ekrandaki tüm sonuç ve mesaj alanını tek bir yer tutucuya bağla (Tıklandığı an eskiyi siler!)
     sonuc_konteyneri = st.empty()
 
     if ara_tiklandi:
         if not girilen_il:
             sonuc_konteyneri.warning("Lütfen listeden bir Şehir (İl) seçin.")
         else:
-            # BUTONA BASILDIĞI SANİYE ESKİ SONUÇLARI EKRANDAN VE HAFIZADAN SİL
             st.session_state["arama_sonuclari"] = []
             st.session_state["arama_yapildi_mi"] = True
             sonuc_konteyneri.empty()
@@ -714,7 +742,6 @@ if st.session_state["aktif_ekran"] == "arama":
                 varsayilan_ilce = "Merkez" if secilen_ilce.startswith("Tüm İlçeler") else secilen_ilce
                 tespit_il, tespit_ilce = adresten_il_ilce_ayikla(adres, girilen_il, varsayilan_ilce)
 
-                # Özel işletme adıyla Bilgi Panelinden doğrudan bulunduysa ve il tutuyorsa ilçe/semt farkından dolayı eleme!
                 if ozel_eslesme_mi:
                     if tespit_il != "Bilinmeyen" and ascii_normalize(tespit_il) != ascii_normalize(girilen_il):
                         continue
@@ -757,6 +784,7 @@ if st.session_state["aktif_ekran"] == "arama":
                 })
             st.session_state["arama_sonuclari"] = islenmis_liste
             st.session_state["son_secilen_semt"] = secilen_semt if secilen_semt != "Tüm Semtler" else ""
+########### 10. asagıda #######
     with sonuc_konteyneri.container():
         if st.session_state.get("arama_yapildi_mi") and not st.session_state.get("arama_sonuclari"):
             st.error("❌ **0 Sonuç Bulundu:** Seçtiğiniz kriterlere uygun bir işletme tespit edilemedi. Özel anahtar kelimeyi kısaltarak veya semti 'Tüm Semtler' seçerek tekrar deneyebilirsiniz.")
@@ -859,6 +887,7 @@ if st.session_state["aktif_ekran"] == "arama":
                             st.error("Kayıt sırasında geçici bir bağlantı hatası oluştu, sonuçlarınız korundu. Tekrar deneyebilirsiniz.")
             else:
                 st.warning("Yazdığınız kelimeyle eşleşen bir sonuç bulunamadı.")
+########## # 11. asagıda ######
     st.divider()
 
     # ==========================================
@@ -924,9 +953,7 @@ if st.session_state["aktif_ekran"] == "arama":
                     st.rerun()
                 except Exception:
                     st.error("Kayıt sırasında bir hata oluştu.")
-# ==========================================
-# 5. SAĞ EKRAN: KLASÖR İÇERİĞİ, KELİME ARAMA, TAŞIMA VE SİLME
-# ==========================================
+########### 12  parca ##
 # ==========================================
 # 5. SAĞ EKRAN: KLASÖR İÇERİĞİ, KELİME ARAMA, TAŞIMA VE SİLME
 # ==========================================
@@ -976,6 +1003,8 @@ else:
         filtrelenmis = bolge_filtrelenmis
     
     st.title(f"{baslik_ikon} | {konum_yolu} ({len(filtrelenmis)} Firma)")
+########## 13. asagıda ######
+
     if not filtrelenmis:
         st.info("Bu aramaya veya klasöre uygun firma bulunamadı.")
     else:
@@ -1036,6 +1065,7 @@ else:
                 if st.button(f"🚨 Seçili {len(secilen_idler)} Firmayı Sil", type="primary"):
                     silme_onay_penceresi(secilen_idler, f"Seçtiğiniz {len(secilen_idler)} adet firma")
             st.divider()
+#######  14. asagıda #######
         renk_paleti = ["#FF4B4B", "#1E90FF", "#2ECC71", "#F39C12", "#9B59B6", "#00CED1", "#E91E63", "#FF7F50"]
         gruplar = yakin_firmalari_kumele(filtrelenmis, max_km=3.0) if lokasyon_sirala else [[f] for f in filtrelenmis]
         renk_idx = 0
@@ -1088,3 +1118,5 @@ else:
                 
                 if c_btn3.button("🗑️ Sil", key=f"btn_sil_{firma['id']}", use_container_width=True):
                     silme_onay_penceresi([firma["id"]], f"'{firma['firma_adi']}' adlı firma")
+
+
