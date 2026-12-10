@@ -472,9 +472,6 @@ if st.session_state["aktif_ekran"] == "arama":
 # ==========================================
 # 5. SAĞ EKRAN: KLASÖR İÇERİĞİ, TAŞIMA VE SİLME
 # ==========================================
-# ==========================================
-# 5. SAĞ EKRAN: KLASÖR İÇERİĞİ, TAŞIMA VE SİLME
-# ==========================================
 else:
     @st.dialog("⚠️ Silme Onayı")
     def silme_onay_penceresi(silinecek_idler, aciklama):
@@ -529,11 +526,16 @@ else:
             else:
                 yeni_ak_isim = sec_ak_hedef
 
-            tasi_tumunu_sec = st.checkbox(f"☑️ Tümünü Seç ({len(filtrelenmis)} Firma)", key="tasi_tumunu_sec")
+            def tasi_hepsini_degistir():
+                durum = st.session_state["tasi_tumunu_sec"]
+                for item in filtrelenmis:
+                    st.session_state[f"tasi_chk_{item['id']}"] = durum
+
+            st.checkbox(f"☑️ Tümünü Seç ({len(filtrelenmis)} Firma)", key="tasi_tumunu_sec", on_change=tasi_hepsini_degistir)
             tasinacak_idler = []
             for f in filtrelenmis:
                 mevcut_etiket = f.get("alt_klasor") or "Genel"
-                if st.checkbox(f"{f['firma_adi']} [Mevcut Klasör: {mevcut_etiket}]", value=tasi_tumunu_sec, key=f"tasi_chk_{f['id']}"):
+                if st.checkbox(f"{f['firma_adi']} [Mevcut Klasör: {mevcut_etiket}]", key=f"tasi_chk_{f['id']}"):
                     tasinacak_idler.append(f["id"])
             
             if tasinacak_idler and yeni_ak_isim.strip():
@@ -547,11 +549,17 @@ else:
         # --- TOPLU SİLME PANELİ ---
         if toplu_sil_modu:
             st.warning("Silmek istediğiniz firmaları aşağıdan işaretleyin:")
-            sil_tumunu_sec = st.checkbox(f"☑️ Tümünü Seç ({len(filtrelenmis)} Firma)", key="sil_tumunu_sec")
+
+            def sil_hepsini_degistir():
+                durum = st.session_state["sil_tumunu_sec"]
+                for item in filtrelenmis:
+                    st.session_state[f"sil_chk_{item['id']}"] = durum
+
+            st.checkbox(f"☑️ Tümünü Seç ({len(filtrelenmis)} Firma)", key="sil_tumunu_sec", on_change=sil_hepsini_degistir)
             secilen_idler = []
             for f in filtrelenmis:
                 etiket = f"{f['firma_adi']} ({f.get('il', '')}/{f.get('ilce', '')}) - {f.get('adres', '')}"
-                if st.checkbox(etiket, value=sil_tumunu_sec, key=f"sil_chk_{f['id']}"):
+                if st.checkbox(etiket, key=f"sil_chk_{f['id']}"):
                     secilen_idler.append(f["id"])
             
             if secilen_idler:
