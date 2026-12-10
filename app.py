@@ -42,14 +42,17 @@ try:
 except Exception:
     st.error("API anahtarlarını kontrol edin! Bağlantı kurulamadı.")
     st.stop()
-
 # ==========================================
 # 2. TÜRKİYE 81 İL VE TÜM İLÇELER VERİTABANI
 # ==========================================
 def ascii_normalize(metin):
     if not metin:
         return ""
-    degisim = {"İ": "i", "I": "i", "ı": "i", "Ş": "s", "ş": "s", "Ğ": "g", "ğ": "g", "Ü": "u", "ü": "u", "Ö": "o", "ö": "o", "Ç": "c", "ç": "c"}
+    degisim = {
+        "İ": "i", "I": "i", "ı": "i",
+        "Ş": "s", "ş": "s", "Ğ": "g", "ğ": "g",
+        "Ü": "u", "ü": "u", "Ö": "o", "ö": "o", "Ç": "c", "ç": "c"
+    }
     sonuc = metin
     for k, v in degisim.items():
         sonuc = sonuc.replace(k, v)
@@ -68,7 +71,6 @@ def tr_capitalize(metin):
 
 @st.cache_data(ttl=86400)
 def turkiye_tum_il_ilceler():
-    """Türkiye'nin 81 ilini ve 973 ilçesini resmi API'den çeker ve hafızada tutar."""
     try:
         url = "https://turkiyeapi." + "dev/api/v1/provinces"
         resp = requests.get(url, timeout=8)
@@ -84,8 +86,8 @@ def turkiye_tum_il_ilceler():
     except Exception:
         pass
     return {
-        "İstanbul": ["Adalar", "Arnavutköy", "Ataşehir", "Avcılar", "Bağcılar", "Bahçelievler", "Bakırköy", "Başakşehir", "Bayrampaşa", "Beşiktaş", "Beykoz", "Beylikdüzü", "Beyoğlu", "Büyükçekmece", "Çatalca", "Çekmeköy", "Esenler", "Esenyurt", "Eyüpsultan", "Fatih", "Gaziosmanpaşa", "Güngören", "Kadıköy", "Kağıthane", "Kartal", "Küçükçekmece", "Maltepe", "Pendik", "Sancaktepe", "Sarıyer", "Silivri", "Sultanbeyli", "Sultangazi", "Şile", "Şişli", "Tuzla", "Ümraniye", "Üsküdar", "Zeytinburnu"],
-        "Kocaeli": ["Başiskele", "Çayırova", "Darıca", "Derince", "Dilovası", "Gebze", "Gölcük", "İzmit", "Kandıra", "Karamürsel", "Kartepe", "Körfez"]
+        "İstanbul": ["Kartal", "Pendik", "Tuzla", "Ümraniye", "Kadıköy", "Maltepe", "Başakşehir", "Esenyurt"],
+        "Kocaeli": ["Başiskele", "Çayırova", "Darıca", "Derince", "Dilovası", "Gebze", "Gölcük", "İzmit", "Körfez"]
     }
 
 TR_SEHIRLER = turkiye_tum_il_ilceler()
@@ -127,53 +129,23 @@ def yakin_firmalari_kumele(firmalar, max_km=3.0):
 def adresten_il_ilce_ayikla(adres, varsayilan_il="Diğer", varsayilan_ilce="Merkez"):
     if not adres or adres == "Yok":
         return varsayilan_il, varsayilan_ilce
-    
     norm_adres = ascii_normalize(adres)
-    
-    # 1. Önce adresin sonundaki "İlçe/İl" veya "İlçe, İl" kalıbından İli bul
     bulunan_il = None
     for il in TR_SEHIRLER.keys():
         if re.search(rf"\b{re.escape(ascii_normalize(il))}\b", norm_adres):
             bulunan_il = il
             break
-
-    # 2. Eğer İl bulunduysa sadece o İlin ilçelerinde ara (İlçe isimleri çakışmasın diye)
     if bulunan_il:
         for ilce in TR_SEHIRLER[bulunan_il]:
             if re.search(rf"\b{re.escape(ascii_normalize(ilce))}\b", norm_adres):
                 return bulunan_il, ilce
         return bulunan_il, "Merkez"
-
-    # 3. Adreste İl yazmıyorsa 973 ilçenin tamamında ara
     for il, ilceler in TR_SEHIRLER.items():
         for ilce in ilceler:
-            if ilce not in ("Merkez", "Kale", "Saray", "Köprübaşı", "Yenipazar", "Pazar", "Ortaköy", "Ulubey", "Bayındır", "Kemalpaşa", "Edremit", "Ereğli", "Aydıncık"):
+            if ilce not in ("Merkez", "Kale", "Saray", "Ortaköy", "Ereğli", "Edremit"):
                 if re.search(rf"\b{re.escape(ascii_normalize(ilce))}\b", norm_adres):
                     return il, ilce
-
     return varsayilan_il, varsayilan_ilce
-
-def ilceleri_getir(il_adi):
-    il_duzgun = tr_capitalize(il_adi)
-    if il_duzgun in TR_SEHIRLER:
-        return TR_SEHIRLER[il_duzgun]
-    for k, v in TR_SEHIRLER.items():
-        if ascii_normalize(k) == ascii_normalize(il_adi):
-            return v
-    return []
-
-def sanayi_onerileri_getir(bolge_metni):
-    prompt = f"""
-    Türkiye'nin '{bolge_metni}' bölgesindeki Organize Sanayi Bölgelerini (OSB), 
-    sanayi sitelerini, tersaneleri veya ticaret merkezlerini listele. 
-    Ayrıca '{bolge_metni} OSB Dışı' seçeneğini de ekle.
-    Sadece virgülle ayrılmış kısa başlıklar döndür.
-    """
-    try:
-        response = gemini_client.models.generate_content(model='gemini-2.0-flash', contents=prompt)
-        return [x.strip() for x in response.text.split(",") if x.strip()]
-    except Exception:
-        return [f"{bolge_metni} OSB", f"{bolge_metni} Sanayi Sitesi", f"{bolge_metni} OSB Dışı"]
 
 def web_sitesinden_email_bul(url):
     if not url:
@@ -196,17 +168,12 @@ def haritada_firma_ara(arama_sorgusu):
     if response.status_code == 200:
         return response.json().get("places", [])
     return []
-
-def kayitli_place_idleri_getir():
-    res = supabase.table("firmalar").select("place_id").execute()
-    return {item["place_id"] for item in res.data}
 # ==========================================
-# 3. VERİLERİ ÇEKME VE OTOMATİK SINIFLANDIRMA
+# 3. VERİLERİ ÇEKME VE SOL MENÜ KLASÖR AĞACI
 # ==========================================
 tum_kayitlar_res = supabase.table("firmalar").select("*").order("olusturulma_tarihi", desc=True).execute()
 tum_kayitlar = tum_kayitlar_res.data
 
-# Eski "Belirsiz" veya "Diğer" kayıtları 81 il / 973 ilçe sözlüğüyle otomatik sınıflandır
 belirsizler = [k for k in tum_kayitlar if not k.get("il") or k.get("il") in ("Belirsiz", "Diğer", "")]
 if belirsizler:
     degisen = 0
@@ -230,66 +197,30 @@ if "secili_ilce" not in st.session_state:
     st.session_state["secili_ilce"] = "Tümü"
 
 st.sidebar.title("🧭 CRM Klasörleri")
-
 if st.sidebar.button("🔍 Akıllı Firma Arama", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "arama" else "secondary"):
     st.session_state["aktif_ekran"] = "arama"
     st.rerun()
 
-st.sidebar.divider()
-
-# --- SOL MENÜ: KAYITLI FİRMALAR KLASÖR AĞACI ---
-if st.sidebar.button(f"📁 Kayıtlı Firmalar ({len(kayitli_liste)})", use_container_width=True):
-    st.session_state["aktif_ekran"] = "Kaydedildi"
-    st.session_state["secili_il"] = "Tümü"
-    st.session_state["secili_ilce"] = "Tümü"
-    st.rerun()
-
-kayitli_iller = sorted(list(set(k.get("il") or "Diğer" for k in kayitli_liste)))
-for il_adi in kayitli_iller:
-    il_firmalari = [k for k in kayitli_liste if (k.get("il") or "Diğer") == il_adi]
-    acik_mi = (st.session_state["aktif_ekran"] == "Kaydedildi" and st.session_state["secili_il"] == il_adi)
-    with st.sidebar.expander(f"🏙️ {il_adi} ({len(il_firmalari)})", expanded=acik_mi):
-        if st.button(f"📂 Tüm {il_adi} ({len(il_firmalari)})", key=f"kay_il_{il_adi}", use_container_width=True):
-            st.session_state["aktif_ekran"] = "Kaydedildi"
-            st.session_state["secili_il"] = il_adi
-            st.session_state["secili_ilce"] = "Tümü"
-            st.rerun()
-        ilceler = sorted(list(set(k.get("ilce") or "Merkez" for k in il_firmalari)))
-        for ilce_adi in ilceler:
-            ilce_sayisi = len([k for k in il_firmalari if (k.get("ilce") or "Merkez") == ilce_adi])
-            if st.button(f"└ 📍 {ilce_adi} ({ilce_sayisi})", key=f"kay_ilce_{il_adi}_{ilce_adi}", use_container_width=True):
-                st.session_state["aktif_ekran"] = "Kaydedildi"
-                st.session_state["secili_il"] = il_adi
-                st.session_state["secili_ilce"] = ilce_adi
+def yan_menu_agaci(liste, durum_kodu, baslik_ikon, baslik_adi):
+    st.sidebar.divider()
+    if st.sidebar.button(f"{baslik_ikon} {baslik_adi} ({len(liste)})", use_container_width=True):
+        st.session_state.update({"aktif_ekran": durum_kodu, "secili_il": "Tümü", "secili_ilce": "Tümü"})
+        st.rerun()
+    for il in sorted(list(set(k.get("il") or "Diğer" for k in liste))):
+        il_f = [k for k in liste if (k.get("il") or "Diğer") == il]
+        acik = (st.session_state["aktif_ekran"] == durum_kodu and st.session_state["secili_il"] == il)
+        with st.sidebar.expander(f"🏙️ {il} ({len(il_f)})", expanded=acik):
+            if st.button(f"📂 Tüm {il} ({len(il_f)})", key=f"{durum_kodu}_il_{il}", use_container_width=True):
+                st.session_state.update({"aktif_ekran": durum_kodu, "secili_il": il, "secili_ilce": "Tümü"})
                 st.rerun()
+            for ilce in sorted(list(set(k.get("ilce") or "Merkez" for k in il_f))):
+                cnt = len([k for k in il_f if (k.get("ilce") or "Merkez") == ilce])
+                if st.button(f"└ 📍 {ilce} ({cnt})", key=f"{durum_kodu}_ic_{il}_{ilce}", use_container_width=True):
+                    st.session_state.update({"aktif_ekran": durum_kodu, "secili_il": il, "secili_ilce": ilce})
+                    st.rerun()
 
-st.sidebar.divider()
-
-# --- SOL MENÜ: GÖRÜŞÜLEN FİRMALAR KLASÖR AĞACI ---
-if st.sidebar.button(f"🤝 Görüşülen Firmalar ({len(gorusulen_liste)})", use_container_width=True):
-    st.session_state["aktif_ekran"] = "Görüşüldü"
-    st.session_state["secili_il"] = "Tümü"
-    st.session_state["secili_ilce"] = "Tümü"
-    st.rerun()
-
-gorusulen_iller = sorted(list(set(k.get("il") or "Diğer" for k in gorusulen_liste)))
-for il_adi in gorusulen_iller:
-    il_firmalari = [k for k in gorusulen_liste if (k.get("il") or "Diğer") == il_adi]
-    acik_mi = (st.session_state["aktif_ekran"] == "Görüşüldü" and st.session_state["secili_il"] == il_adi)
-    with st.sidebar.expander(f"🏙️ {il_adi} ({len(il_firmalari)})", expanded=acik_mi):
-        if st.button(f"📂 Tüm {il_adi} ({len(il_firmalari)})", key=f"gor_il_{il_adi}", use_container_width=True):
-            st.session_state["aktif_ekran"] = "Görüşüldü"
-            st.session_state["secili_il"] = il_adi
-            st.session_state["secili_ilce"] = "Tümü"
-            st.rerun()
-        ilceler = sorted(list(set(k.get("ilce") or "Merkez" for k in il_firmalari)))
-        for ilce_adi in ilceler:
-            ilce_sayisi = len([k for k in il_firmalari if (k.get("ilce") or "Merkez") == ilce_adi])
-            if st.button(f"└ 📍 {ilce_adi} ({ilce_sayisi})", key=f"gor_ilce_{il_adi}_{ilce_adi}", use_container_width=True):
-                st.session_state["aktif_ekran"] = "Görüşüldü"
-                st.session_state["secili_il"] = il_adi
-                st.session_state["secili_ilce"] = ilce_adi
-                st.rerun()
+yan_menu_agaci(kayitli_liste, "Kaydedildi", "📁", "Kayıtlı Firmalar")
+yan_menu_agaci(gorusulen_liste, "Görüşüldü", "🤝", "Görüşülen Firmalar")
 # ==========================================
 # 4. SAĞ EKRAN: AKILLI ARAMA SAYFASI
 # ==========================================
@@ -315,12 +246,15 @@ if st.session_state["aktif_ekran"] == "arama":
     if girilen_il:
         if st.button("🤖 Bölgedeki OSB ve Sanayi Sitelerini Öner"):
             with st.spinner("Sanayi bölgeleri taranıyor..."):
-                st.session_state["sanayi_onerileri"] = sanayi_onerileri_getir(hedef_bolge)
+                try:
+                    prompt = f"Türkiye '{hedef_bolge}' bölgesindeki OSB, sanayi siteleri ve '{hedef_bolge} OSB Dışı' seçeneğini sadece virgülle ayırarak yaz."
+                    res = gemini_client.models.generate_content(model='gemini-2.0-flash', contents=prompt)
+                    st.session_state["sanayi_onerileri"] = [x.strip() for x in res.text.split(",") if x.strip()]
+                except Exception:
+                    st.session_state["sanayi_onerileri"] = [f"{hedef_bolge} OSB", f"{hedef_bolge} OSB Dışı"]
 
     oneriler = st.session_state.get("sanayi_onerileri", [])
-    secilen_sanayi = ""
-    if oneriler:
-        secilen_sanayi = st.radio("4. Sanayi Bölgesi / Alt Filtre Seçin:", ["Tümü"] + oneriler, horizontal=True)
+    secilen_sanayi = st.radio("4. Sanayi Bölgesi / Alt Filtre Seçin:", ["Tümü"] + oneriler, horizontal=True) if oneriler else ""
 
     if st.button("🚀 Firmaları Ara ve E-postaları Tara", type="primary"):
         if not girilen_il:
@@ -332,12 +266,12 @@ if st.session_state["aktif_ekran"] == "arama":
             
             with st.spinner(f"'{arama_metni}' için haritalar ve web siteleri taranıyor..."):
                 bulunanlar = haritada_firma_ara(arama_metni)
-                kayitli_idler = kayitli_place_idleri_getir()
+                kayitli_idler = {item["place_id"] for item in supabase.table("firmalar").select("place_id").execute().data}
                 
                 islenmis_liste = []
                 for yer in bulunanlar:
-                    p_id = yer.get("cid") or yer.get("title") + yer.get("address", "")
-                    durum_etiketi = "🔴 KAYITLI" if str(p_id) in kayitli_idler else "🟢 YENİ"
+                    p_id = str(yer.get("cid") or yer.get("title") + yer.get("address", ""))
+                    durum_etiketi = "🔴 KAYITLI" if p_id in kayitli_idler else "🟢 YENİ"
                     web = yer.get("website", "")
                     email = web_sitesinden_email_bul(web) if web else "Web Sitesi Yok"
                     adres = yer.get("address", "Yok")
@@ -352,7 +286,7 @@ if st.session_state["aktif_ekran"] == "arama":
                     
                     islenmis_liste.append({
                         "Durum": durum_etiketi,
-                        "place_id": str(p_id),
+                        "place_id": p_id,
                         "Firma Adı": firma_adi,
                         "İl": tespit_il,
                         "İlçe": tespit_ilce,
@@ -365,7 +299,7 @@ if st.session_state["aktif_ekran"] == "arama":
                     })
                 st.session_state["arama_sonuclari"] = islenmis_liste
 
-    if "arama_sonuclari" in st.session_state and st.session_state["arama_sonuclari"]:
+    if st.session_state.get("arama_sonuclari"):
         sonuclar = st.session_state["arama_sonuclari"]
         df = pd.DataFrame(sonuclar)
         yeni_sayisi = len([x for x in sonuclar if "YENİ" in x["Durum"]])
@@ -392,18 +326,28 @@ if st.session_state["aktif_ekran"] == "arama":
                         "durum": "Kaydedildi",
                         "notlar": ""
                     }
-
-
                     supabase.table("firmalar").insert(veri).execute()
                     eklenen += 1
+                    item["Durum"] = "🔴 KAYITLI"
             st.success(f"{eklenen} adet yeni firma otomatik olarak İl ve İlçe klasörlerine kaydedildi!")
-            for item in st.session_state["arama_sonuclari"]:
-                item["Durum"] = "🔴 KAYITLI"
             st.rerun()
 # ==========================================
-# 5. SAĞ EKRAN: KLASÖR İÇERİĞİ VE LOKASYON GRUPLAMA
+# 5. SAĞ EKRAN: KLASÖR İÇERİĞİ, LOKASYON VE ONAYLI SİLME
 # ==========================================
 else:
+    @st.dialog("⚠️ Silme Onayı")
+    def silme_onay_penceresi(silinecek_idler, aciklama):
+        st.warning(f"**{aciklama}** kalıcı olarak silinecektir.")
+        st.write("Bu işlem geri alınamaz. Devam etmek istiyor musunuz?")
+        col_onay1, col_onay2 = st.columns(2)
+        if col_onay1.button("✅ Evet, Kalıcı Olarak Sil", type="primary", use_container_width=True):
+            for s_id in silinecek_idler:
+                supabase.table("firmalar").delete().eq("id", s_id).execute()
+            st.success("Kayıtlar başarıyla silindi!")
+            st.rerun()
+        if col_onay2.button("❌ Vazgeç", use_container_width=True):
+            st.rerun()
+
     aktif_durum = st.session_state["aktif_ekran"]
     sec_il = st.session_state["secili_il"]
     sec_ilce = st.session_state["secili_ilce"]
@@ -423,9 +367,26 @@ else:
     if not filtrelenmis:
         st.info("Bu klasörde henüz firma bulunmuyor.")
     else:
-        lokasyon_sirala = st.checkbox("📍 Mevcut Klasörü Lokasyona Göre Listele (3 km ve altı yakın firmaları grupla)", value=False)
+        col_ust1, col_ust2 = st.columns([3, 2])
+        with col_ust1:
+            lokasyon_sirala = st.checkbox("📍 Mevcut Klasörü Lokasyona Göre Listele (3 km ve altı yakın firmaları grupla)", value=False)
+        with col_ust2:
+            toplu_sil_modu = st.checkbox("🗑️ Toplu Silme Modunu Aç (Çoklu Seçim)", value=False)
+
+        if toplu_sil_modu:
+            st.info("Silmek istediğiniz firmaları aşağıdan işaretleyin:")
+            secilen_idler = []
+            for f in filtrelenmis:
+                etiket = f"{f['firma_adi']} ({f.get('il', '')}/{f.get('ilce', '')}) - {f.get('adres', '')}"
+                if st.checkbox(etiket, key=f"sil_chk_{f['id']}"):
+                    secilen_idler.append(f["id"])
+            
+            if secilen_idler:
+                if st.button(f"🚨 Seçili {len(secilen_idler)} Firmayı Sil", type="primary"):
+                    silme_onay_penceresi(secilen_idler, f"Seçtiğiniz {len(secilen_idler)} adet firma")
+            st.divider()
+
         renk_paleti = ["#FF4B4B", "#1E90FF", "#2ECC71", "#F39C12", "#9B59B6", "#00CED1", "#E91E63", "#FF7F50"]
-        
         gruplar = yakin_firmalari_kumele(filtrelenmis, max_km=3.0) if lokasyon_sirala else [[f] for f in filtrelenmis]
         renk_idx = 0
         
@@ -458,8 +419,9 @@ else:
                     unsafe_allow_html=True
                 )
                 
-                c_not, c_btn1, c_btn2 = st.columns([4, 1, 1])
+                c_not, c_btn1, c_btn2, c_btn3 = st.columns([4, 1, 1, 0.8])
                 yeni_not = c_not.text_input("Not:", value=firma.get("notlar") or "", key=f"not_{firma['id']}", label_visibility="collapsed", placeholder="Görüşme veya firma notu...")
+                
                 if c_btn1.button("💾 Kaydet", key=f"btn_not_{firma['id']}", use_container_width=True):
                     supabase.table("firmalar").update({"notlar": yeni_not}).eq("id", firma["id"]).execute()
                     st.toast("Not güncellendi!")
@@ -472,3 +434,6 @@ else:
                     if c_btn2.button("↩️ Geri Al", key=f"btn_geri_{firma['id']}", use_container_width=True):
                         supabase.table("firmalar").update({"durum": "Kaydedildi", "notlar": yeni_not}).eq("id", firma["id"]).execute()
                         st.rerun()
+                
+                if c_btn3.button("🗑️ Sil", key=f"btn_sil_{firma['id']}", use_container_width=True):
+                    silme_onay_penceresi([firma["id"]], f"'{firma['firma_adi']}' adlı firma")
