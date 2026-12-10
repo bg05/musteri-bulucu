@@ -42,7 +42,6 @@ try:
 except Exception:
     st.error("API anahtarlarını kontrol edin! Bağlantı kurulamadı.")
     st.stop()
-
 # ==========================================
 # 2. TÜRKİYE 81 İL VE TÜM İLÇELER VERİTABANI
 # ==========================================
@@ -92,7 +91,6 @@ def turkiye_tum_il_ilceler():
     }
 
 TR_SEHIRLER = turkiye_tum_il_ilceler()
-
 def mesafe_hesapla_km(lat1, lon1, lat2, lon2):
     if None in (lat1, lon1, lat2, lon2):
         return 9999.0
@@ -172,14 +170,15 @@ def tekil_harita_sorgusu(sorgu):
     return []
 
 def derin_firma_ara(bolge_veya_osb, sektor_sorgu):
-    """OSB yönetim binası yerine içerideki gerçek fabrika ve şirketleri bulmak için çoklu sorgu yapar."""
+    """OSB yönetim binası yerine içerideki gerçek fabrika ve şirketleri bulmak için doğal çoklu sorgu yapar."""
     sorgular = []
     if sektor_sorgu:
-        sorgular.append(f'"{bolge_veya_osb}" {sektor_sorgu} fabrika sanayi')
-        sorgular.append(f'{bolge_veya_osb} {sektor_sorgu} ltd şti a.ş.')
+        sorgular.append(f"{bolge_veya_osb} {sektor_sorgu} firmaları")
+        sorgular.append(f"{bolge_veya_osb} {sektor_sorgu} fabrikaları")
     else:
-        sorgular.append(f'"{bolge_veya_osb}" sanayi ticaret ltd şti a.ş.')
-        sorgular.append(f'"{bolge_veya_osb}" fabrika üretim imalat')
+        sorgular.append(f"{bolge_veya_osb} fabrikalar")
+        sorgular.append(f"{bolge_veya_osb} sanayi firmaları")
+        sorgular.append(f"{bolge_veya_osb} şirketler")
 
     tum_yerler = []
     gorulen_idler = set()
@@ -189,7 +188,6 @@ def derin_firma_ara(bolge_veya_osb, sektor_sorgu):
         sonuclar = tekil_harita_sorgusu(s)
         for yer in sonuclar:
             baslik_kucuk = ascii_normalize(yer.get("title", ""))
-            # Sadece OSB yönetim binası olan kayıtları ele
             if any(k in baslik_kucuk for k in yasakli_kelimeler):
                 continue
             if baslik_kucuk.endswith("osb") or baslik_kucuk.endswith("organize sanayi bolgesi"):
@@ -199,8 +197,16 @@ def derin_firma_ara(bolge_veya_osb, sektor_sorgu):
             if p_id not in gorulen_idler:
                 gorulen_idler.add(p_id)
                 tum_yerler.append(yer)
-    return tum_yerler
 
+    # Eğer çoklu sorgudan hiç sonuç çıkmazsa doğrudan düz sorguyu çalıştır
+    if not tum_yerler:
+        for yer in tekil_harita_sorgusu(f"{bolge_veya_osb} {sektor_sorgu} firmaları".strip()):
+            p_id = str(yer.get("cid") or yer.get("title") + yer.get("address", ""))
+            if p_id not in gorulen_idler:
+                gorulen_idler.add(p_id)
+                tum_yerler.append(yer)
+
+    return tum_yerler
 # ==========================================
 # 3. VERİLERİ ÇEKME VE SOL MENÜ KLASÖR AĞACI
 # ==========================================
@@ -254,7 +260,6 @@ def yan_menu_agaci(liste, durum_kodu, baslik_ikon, baslik_adi):
 
 yan_menu_agaci(kayitli_liste, "Kaydedildi", "📁", "Kayıtlı Firmalar")
 yan_menu_agaci(gorusulen_liste, "Görüşüldü", "🤝", "Görüşülen Firmalar")
-
 # ==========================================
 # 4. SAĞ EKRAN: AKILLI ARAMA SAYFASI
 # ==========================================
@@ -385,7 +390,6 @@ if st.session_state["aktif_ekran"] == "arama":
                     st.session_state["arama_sonuclari"][idx]["Kaydet"] = False
             st.success(f"{eklenen} adet seçili firma ilgili İl ve İlçe klasörlerine kaydedildi!")
             st.rerun()
-
 # ==========================================
 # 5. SAĞ EKRAN: KLASÖR İÇERİĞİ, LOKASYON VE ONAYLI SİLME
 # ==========================================
@@ -492,4 +496,3 @@ else:
                 
                 if c_btn3.button("🗑️ Sil", key=f"btn_sil_{firma['id']}", use_container_width=True):
                     silme_onay_penceresi([firma["id"]], f"'{firma['firma_adi']}' adlı firma")
-
