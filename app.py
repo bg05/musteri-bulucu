@@ -105,14 +105,37 @@ def sanayi_onerileri_getir(bolge_metni):
         return [x.strip() for x in response.text.split(",") if x.strip()]
     except Exception:
         return [f"{bolge_metni} OSB", f"{bolge_metni} Sanayi Sitesi", f"{bolge_metni} OSB Dışı"]
-def adresten_il_ilce_ayikla(adres, varsayilan_il="Belirsiz", varsayilan_ilce="Merkez"):
-    if not adres or adres == "Yok":
-        return varsayilan_il, varsayilan_ilce
-    eslesme = re.search(r"([a-zA-ZçğıöşüÇĞİÖŞÜ\s]+)\s*/\s*([a-zA-ZçğıöşüÇĞİÖŞÜ]+)", adres)
-    if eslesme:
-        ilce_ham = eslesme.group(1).strip().split()[-1]
-        il_ham = eslesme.group(2).strip()
-        return tr_capitalize(il_ham), tr_capitalize(ilce_ham)
+def adresten_il_ilce_ayikla(adres, varsayilan_il="Belirsiz", varsayilan_ilce="Merkez", enlem=None, boylam=None):
+    """Önce GPS koordinatından (Reverse Geocoding), olmazsa Gemini AI ile kesin İl ve İlçe bulur."""
+    # 1. Yöntem: GPS Koordinatı varsa doğrudan harita sınırından İl/İlçe bul
+    if enlem is not None and boylam is not None:
+        try:
+            url = f"https://openstreetmap.org{enlem}&lon={boylam}&zoom=14&addressdetails=1"
+            headers = {'User-Agent': 'MusteriCRMApp/1.0'}
+            resp = requests.get(url, headers=headers, timeout=5)
+            if resp.status_code == 200:
+                addr = resp.json().get("address", {})
+                il = addr.get("province") or addr.get("city") or addr.get("state")
+                ilce = addr.get("town") or addr.get("county") or addr.get("district") or addr.get("suburb")
+                if il and ilce:
+                    # "İstanbul" gibi isimlerdeki "Province" ekini temizle
+                    il = il.replace("Province", "").replace("İli", "").strip()
+                    ilce = ilce.replace("District", "").replace("İlçesi", "").strip()
+                    return tr_capitalize(il), tr_capitalize(ilce)
+        except Exception:
+            pass
+
+    # 2. Yöntem: Koordinat yoksa veya sonuç dönmezse adresi Gemini AI'a sor
+    if adres and adres != "Yok":
+        try:
+            prompt = f"Şu Türkiye adresinin bağlı olduğu resmi İl ve İlçe adını sadece 'İl, İlçe' formatında yaz. Başka hiçbir kelime yazma. Adres: {adres}"
+            response = gemini_client.models.generate_content(model='gemini-2.5-flash', contents=prompt)
+            parcalar = [x.strip() for x in response.text.split(",") if x.strip()]
+            if len(parcalar) >= 2:
+                return tr_capitalize(parcalar[0]), tr_capitalize(parcalar[1])
+        except Exception:
+            pass
+
     return varsayilan_il, varsayilan_ilce
 
 def web_sitesinden_email_bul(url):
