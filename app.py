@@ -44,24 +44,20 @@ except Exception:
     st.stop()
 
 # ==========================================
-# 2. YERLEŞİK İL/İLÇE SÖZLÜĞÜ VE FONKSİYONLAR
+# 2. TÜRKİYE 81 İL VE TÜM İLÇELER VERİTABANI
 # ==========================================
-TR_SEHIRLER = {
-    "İstanbul": ["Adalar", "Arnavutköy", "Ataşehir", "Avcılar", "Bağcılar", "Bahçelievler", "Bakırköy", "Başakşehir", "Bayrampaşa", "Beşiktaş", "Beykoz", "Beylikdüzü", "Beyoğlu", "Büyükçekmece", "Çatalca", "Çekmeköy", "Esenler", "Esenyurt", "Eyüpsultan", "Fatih", "Gaziosmanpaşa", "Güngören", "Kadıköy", "Kağıthane", "Kartal", "Küçükçekmece", "Maltepe", "Pendik", "Sancaktepe", "Sarıyer", "Silivri", "Sultanbeyli", "Sultangazi", "Şile", "Şişli", "Tuzla", "Ümraniye", "Üsküdar", "Zeytinburnu"],
-    "Kocaeli": ["Başiskele", "Çayırova", "Darıca", "Derince", "Dilovası", "Gebze", "Gölcük", "İzmit", "Kandıra", "Karamürsel", "Kartepe", "Körfez"],
-    "Gaziantep": ["Araban", "İslahiye", "Karkamış", "Nizip", "Nurdağı", "Oğuzeli", "Şahinbey", "Şehitkamil", "Yavuzeli"],
-    "Ankara": ["Akyurt", "Altındağ", "Ayaş", "Bala", "Beypazarı", "Çamlıdere", "Çankaya", "Çubuk", "Elmadağ", "Etimesgut", "Evren", "Gölbaşı", "Güdül", "Haymana", "Kahramankazan", "Kalecik", "Keçiören", "Kızılcahamam", "Mamak", "Nallıhan", "Polatlı", "Pursaklar", "Sincan", "Şereflikoçhisar", "Yenimahalle"],
-    "İzmir": ["Aliağa", "Balçova", "Bayındır", "Bayraklı", "Bergama", "Beydağ", "Bornova", "Buca", "Çeşme", "Çiğli", "Dikili", "Foça", "Gaziemir", "Güzelbahçe", "Karabağlar", "Karaburun", "Karşıyaka", "Kemalpaşa", "Kınık", "Kiraz", "Konak", "Menderes", "Menemen", "Narlıdere", "Ödemiş", "Seferihisar", "Selçuk", "Tire", "Torbalı", "Urla"],
-    "Bursa": ["Büyükorhan", "Gemlik", "Gürsu", "Harmancık", "İnegöl", "İznik", "Karacabey", "Keles", "Kestel", "Mudanya", "Mustafakemalpaşa", "Nilüfer", "Orhaneli", "Orhangazi", "Osmangazi", "Yenişehir", "Yıldırım"],
-    "Tekirdağ": ["Çerkezköy", "Çorlu", "Ergene", "Hayrabolu", "Kapaklı", "Malkara", "Marmaraereğlisi", "Muratlı", "Saray", "Süleymanpaşa", "Şarköy"]
-}
-
-def tr_lower(metin):
-    return metin.replace("İ", "i").replace("I", "ı").lower()
+def ascii_normalize(metin):
+    if not metin:
+        return ""
+    degisim = {"İ": "i", "I": "i", "ı": "i", "Ş": "s", "ş": "s", "Ğ": "g", "ğ": "g", "Ü": "u", "ü": "u", "Ö": "o", "ö": "o", "Ç": "c", "ç": "c"}
+    sonuc = metin
+    for k, v in degisim.items():
+        sonuc = sonuc.replace(k, v)
+    return sonuc.lower().strip()
 
 def tr_capitalize(metin):
     if not metin:
-        return "Belirsiz"
+        return "Diğer"
     kelimeler = metin.strip().split()
     duzeltilmis = []
     for k in kelimeler:
@@ -70,6 +66,29 @@ def tr_capitalize(metin):
         duzeltilmis.append(ilk + geri)
     return " ".join(duzeltilmis)
 
+@st.cache_data(ttl=86400)
+def turkiye_tum_il_ilceler():
+    """Türkiye'nin 81 ilini ve 973 ilçesini resmi API'den çeker ve hafızada tutar."""
+    try:
+        url = "https://turkiyeapi." + "dev/api/v1/provinces"
+        resp = requests.get(url, timeout=8)
+        if resp.status_code == 200:
+            data = resp.json().get("data", [])
+            sozluk = {}
+            for il_obj in data:
+                il_adi = tr_capitalize(il_obj["name"])
+                ilceler = sorted([tr_capitalize(d["name"]) for d in il_obj.get("districts", [])])
+                sozluk[il_adi] = ilceler
+            if sozluk:
+                return sozluk
+    except Exception:
+        pass
+    return {
+        "İstanbul": ["Adalar", "Arnavutköy", "Ataşehir", "Avcılar", "Bağcılar", "Bahçelievler", "Bakırköy", "Başakşehir", "Bayrampaşa", "Beşiktaş", "Beykoz", "Beylikdüzü", "Beyoğlu", "Büyükçekmece", "Çatalca", "Çekmeköy", "Esenler", "Esenyurt", "Eyüpsultan", "Fatih", "Gaziosmanpaşa", "Güngören", "Kadıköy", "Kağıthane", "Kartal", "Küçükçekmece", "Maltepe", "Pendik", "Sancaktepe", "Sarıyer", "Silivri", "Sultanbeyli", "Sultangazi", "Şile", "Şişli", "Tuzla", "Ümraniye", "Üsküdar", "Zeytinburnu"],
+        "Kocaeli": ["Başiskele", "Çayırova", "Darıca", "Derince", "Dilovası", "Gebze", "Gölcük", "İzmit", "Kandıra", "Karamürsel", "Kartepe", "Körfez"]
+    }
+
+TR_SEHIRLER = turkiye_tum_il_ilceler()
 def mesafe_hesapla_km(lat1, lon1, lat2, lon2):
     if None in (lat1, lon1, lat2, lon2):
         return 9999.0
@@ -104,25 +123,33 @@ def yakin_firmalari_kumele(firmalar, max_km=3.0):
                                 kuyruk.append(j)
         gruplar.append(grup)
     return gruplar
-def adresten_il_ilce_ayikla(adres, varsayilan_il="Belirsiz", varsayilan_ilce="Merkez"):
+
+def adresten_il_ilce_ayikla(adres, varsayilan_il="Diğer", varsayilan_ilce="Merkez"):
     if not adres or adres == "Yok":
         return varsayilan_il, varsayilan_ilce
     
-    temiz_adres = adres.replace("Istanbul", "İstanbul").replace("Izmir", "İzmir").replace("Turkiye", "Türkiye").replace("Turkey", "Türkiye")
-    adres_kucuk = tr_lower(temiz_adres)
+    norm_adres = ascii_normalize(adres)
     
-    # 1. Yerleşik sözlükten ilçe ve il eşleştirme
+    # 1. Önce adresin sonundaki "İlçe/İl" veya "İlçe, İl" kalıbından İli bul
+    bulunan_il = None
+    for il in TR_SEHIRLER.keys():
+        if re.search(rf"\b{re.escape(ascii_normalize(il))}\b", norm_adres):
+            bulunan_il = il
+            break
+
+    # 2. Eğer İl bulunduysa sadece o İlin ilçelerinde ara (İlçe isimleri çakışmasın diye)
+    if bulunan_il:
+        for ilce in TR_SEHIRLER[bulunan_il]:
+            if re.search(rf"\b{re.escape(ascii_normalize(ilce))}\b", norm_adres):
+                return bulunan_il, ilce
+        return bulunan_il, "Merkez"
+
+    # 3. Adreste İl yazmıyorsa 973 ilçenin tamamında ara
     for il, ilceler in TR_SEHIRLER.items():
         for ilce in ilceler:
-            if tr_lower(ilce) in adres_kucuk:
-                return il, ilce
-        if tr_lower(il) in adres_kucuk:
-            return il, "Merkez"
-
-    # 2. Adres sonundaki "İlçe/İl" veya "İlçe, İl" kalıbını yakala
-    eslesme = re.search(r"([a-zA-ZçğıöşüÇĞİÖŞÜ]+)\s*[/,]\s*([a-zA-ZçğıöşüÇĞİÖŞÜ]+)", temiz_adres)
-    if eslesme:
-        return tr_capitalize(eslesme.group(2)), tr_capitalize(eslesme.group(1))
+            if ilce not in ("Merkez", "Kale", "Saray", "Köprübaşı", "Yenipazar", "Pazar", "Ortaköy", "Ulubey", "Bayındır", "Kemalpaşa", "Edremit", "Ereğli", "Aydıncık"):
+                if re.search(rf"\b{re.escape(ascii_normalize(ilce))}\b", norm_adres):
+                    return il, ilce
 
     return varsayilan_il, varsayilan_ilce
 
@@ -130,12 +157,10 @@ def ilceleri_getir(il_adi):
     il_duzgun = tr_capitalize(il_adi)
     if il_duzgun in TR_SEHIRLER:
         return TR_SEHIRLER[il_duzgun]
-    prompt = f"Türkiye'nin '{il_adi}' ilinin tüm ilçelerini alfabetik olarak sadece virgülle ayırarak yaz. Örnek: Gebze, İzmit, Körfez"
-    try:
-        response = gemini_client.models.generate_content(model='gemini-2.0-flash', contents=prompt)
-        return sorted([x.strip() for x in response.text.split(",") if x.strip()])
-    except Exception:
-        return []
+    for k, v in TR_SEHIRLER.items():
+        if ascii_normalize(k) == ascii_normalize(il_adi):
+            return v
+    return []
 
 def sanayi_onerileri_getir(bolge_metni):
     prompt = f"""
@@ -176,10 +201,23 @@ def kayitli_place_idleri_getir():
     res = supabase.table("firmalar").select("place_id").execute()
     return {item["place_id"] for item in res.data}
 # ==========================================
-# 3. VERİLERİ ÇEKME VE SOL MENÜ KLASÖR AĞACI
+# 3. VERİLERİ ÇEKME VE OTOMATİK SINIFLANDIRMA
 # ==========================================
 tum_kayitlar_res = supabase.table("firmalar").select("*").order("olusturulma_tarihi", desc=True).execute()
 tum_kayitlar = tum_kayitlar_res.data
+
+# Eski "Belirsiz" veya "Diğer" kayıtları 81 il / 973 ilçe sözlüğüyle otomatik sınıflandır
+belirsizler = [k for k in tum_kayitlar if not k.get("il") or k.get("il") in ("Belirsiz", "Diğer", "")]
+if belirsizler:
+    degisen = 0
+    for bk in belirsizler:
+        birlesik_metin = f"{bk.get('adres', '')} {bk.get('kategori_basligi', '')} {bk.get('bolge', '')}"
+        t_il, t_ilce = adresten_il_ilce_ayikla(birlesik_metin, "Diğer", "Merkez")
+        if t_il != "Diğer":
+            supabase.table("firmalar").update({"il": t_il, "ilce": t_ilce}).eq("id", bk["id"]).execute()
+            degisen += 1
+    if degisen > 0:
+        st.rerun()
 
 kayitli_liste = [k for k in tum_kayitlar if k["durum"] == "Kaydedildi"]
 gorusulen_liste = [k for k in tum_kayitlar if k["durum"] == "Görüşüldü"]
@@ -206,9 +244,9 @@ if st.sidebar.button(f"📁 Kayıtlı Firmalar ({len(kayitli_liste)})", use_cont
     st.session_state["secili_ilce"] = "Tümü"
     st.rerun()
 
-kayitli_iller = sorted(list(set(k.get("il") or "Belirsiz" for k in kayitli_liste)))
+kayitli_iller = sorted(list(set(k.get("il") or "Diğer" for k in kayitli_liste)))
 for il_adi in kayitli_iller:
-    il_firmalari = [k for k in kayitli_liste if (k.get("il") or "Belirsiz") == il_adi]
+    il_firmalari = [k for k in kayitli_liste if (k.get("il") or "Diğer") == il_adi]
     acik_mi = (st.session_state["aktif_ekran"] == "Kaydedildi" and st.session_state["secili_il"] == il_adi)
     with st.sidebar.expander(f"🏙️ {il_adi} ({len(il_firmalari)})", expanded=acik_mi):
         if st.button(f"📂 Tüm {il_adi} ({len(il_firmalari)})", key=f"kay_il_{il_adi}", use_container_width=True):
@@ -234,9 +272,9 @@ if st.sidebar.button(f"🤝 Görüşülen Firmalar ({len(gorusulen_liste)})", us
     st.session_state["secili_ilce"] = "Tümü"
     st.rerun()
 
-gorusulen_iller = sorted(list(set(k.get("il") or "Belirsiz" for k in gorusulen_liste)))
+gorusulen_iller = sorted(list(set(k.get("il") or "Diğer" for k in gorusulen_liste)))
 for il_adi in gorusulen_iller:
-    il_firmalari = [k for k in gorusulen_liste if (k.get("il") or "Belirsiz") == il_adi]
+    il_firmalari = [k for k in gorusulen_liste if (k.get("il") or "Diğer") == il_adi]
     acik_mi = (st.session_state["aktif_ekran"] == "Görüşüldü" and st.session_state["secili_il"] == il_adi)
     with st.sidebar.expander(f"🏙️ {il_adi} ({len(il_firmalari)})", expanded=acik_mi):
         if st.button(f"📂 Tüm {il_adi} ({len(il_firmalari)})", key=f"gor_il_{il_adi}", use_container_width=True):
@@ -260,14 +298,11 @@ if st.session_state["aktif_ekran"] == "arama":
     
     c1, c2, c3 = st.columns([2, 2, 2])
     with c1:
-        girilen_il = st.text_input("1. Şehir (İl) Girin:", placeholder="Örn: İstanbul, Gaziantep, Kocaeli")
+        tum_iller_listesi = ["Şehir Seçin..."] + sorted(list(TR_SEHIRLER.keys()))
+        secilen_il_kutu = st.selectbox("1. Şehir (81 İl):", tum_iller_listesi)
+        girilen_il = "" if secilen_il_kutu == "Şehir Seçin..." else secilen_il_kutu
     with c2:
-        if girilen_il:
-            if st.session_state.get("son_il") != girilen_il.strip().lower():
-                with st.spinner(f"{girilen_il} ilçeleri getiriliyor..."):
-                    st.session_state["ilce_listesi"] = ilceleri_getir(girilen_il)
-                    st.session_state["son_il"] = girilen_il.strip().lower()
-        ilce_secenekleri = ["Tüm İlçeler (Otomatik Ayır)"] + st.session_state.get("ilce_listesi", [])
+        ilce_secenekleri = ["Tüm İlçeler (Otomatik Ayır)"] + (TR_SEHIRLER.get(girilen_il, []) if girilen_il else [])
         secilen_ilce = st.selectbox("2. İlçe Seçin:", ilce_secenekleri)
     with c3:
         hazir_sektorler = ["Tümü (Genel)", "Tekstil", "Plastik", "Makine", "Metal & Çelik", "Lojistik", "Otomotiv", "Gıda", "Kimya", "İnşaat", "Yazılım", "Diğer (Manuel Yaz)"]
@@ -275,7 +310,7 @@ if st.session_state["aktif_ekran"] == "arama":
         if secilen_sektor == "Diğer (Manuel Yaz)":
             secilen_sektor = st.text_input("Sektör Adını Yazın:", placeholder="Örn: Ambalaj, Mobilya")
 
-    hedef_bolge = girilen_il.strip() if secilen_ilce.startswith("Tüm İlçeler") else f"{secilen_ilce} {girilen_il.strip()}"
+    hedef_bolge = girilen_il if secilen_ilce.startswith("Tüm İlçeler") else f"{secilen_ilce} {girilen_il}"
     
     if girilen_il:
         if st.button("🤖 Bölgedeki OSB ve Sanayi Sitelerini Öner"):
@@ -288,8 +323,8 @@ if st.session_state["aktif_ekran"] == "arama":
         secilen_sanayi = st.radio("4. Sanayi Bölgesi / Alt Filtre Seçin:", ["Tümü"] + oneriler, horizontal=True)
 
     if st.button("🚀 Firmaları Ara ve E-postaları Tara", type="primary"):
-        if not girilen_il.strip():
-            st.warning("Lütfen en azından bir Şehir (İl) adı girin.")
+        if not girilen_il:
+            st.warning("Lütfen listeden bir Şehir (İl) seçin.")
         else:
             sektor_sorgu = "" if secilen_sektor == "Tümü (Genel)" else secilen_sektor
             sanayi_sorgu = "" if secilen_sanayi in ("", "Tümü") else secilen_sanayi
@@ -312,9 +347,8 @@ if st.session_state["aktif_ekran"] == "arama":
                     if osb_mi and "(OSB)" not in firma_adi:
                         firma_adi = f"{firma_adi} (OSB)"
                     
-                    varsayilan_il = tr_capitalize(girilen_il)
-                    varsayilan_ilce = "Merkez" if secilen_ilce.startswith("Tüm İlçeler") else tr_capitalize(secilen_ilce)
-                    tespit_il, tespit_ilce = adresten_il_ilce_ayikla(adres, varsayilan_il, varsayilan_ilce)
+                    varsayilan_ilce = "Merkez" if secilen_ilce.startswith("Tüm İlçeler") else secilen_ilce
+                    tespit_il, tespit_ilce = adresten_il_ilce_ayikla(adres, girilen_il, varsayilan_ilce)
                     
                     islenmis_liste.append({
                         "Durum": durum_etiketi,
@@ -378,33 +412,11 @@ else:
     havuz = kayitli_liste if aktif_durum == "Kaydedildi" else gorusulen_liste
     filtrelenmis = [
         k for k in havuz 
-        if (sec_il == "Tümü" or (k.get("il") or "Belirsiz") == sec_il)
+        if (sec_il == "Tümü" or (k.get("il") or "Diğer") == sec_il)
         and (sec_ilce == "Tümü" or (k.get("ilce") or "Merkez") == sec_ilce)
     ]
     
     st.title(f"{baslik_ikon} | {konum_yolu} ({len(filtrelenmis)} Firma)")
-
-    belirsiz_kayitlar = [k for k in tum_kayitlar if not k.get("il") or k.get("il") in ("Belirsiz", "")]
-    if belirsiz_kayitlar:
-        if st.button(f"🗂️ Belirsiz {len(belirsiz_kayitlar)} Kaydı Otomatik İl/İlçe Klasörlerine Dağıt", type="primary"):
-            with st.spinner("Firmaların adresleri analiz edilip klasörlere ayrılıyor..."):
-                guncellenen = 0
-                for bk in belirsiz_kayitlar:
-                    adres_metni = bk.get("adres", "")
-                    t_il, t_ilce = adresten_il_ilce_ayikla(adres_metni, "Belirsiz", "Merkez")
-                    
-                    if t_il == "Belirsiz" and bk.get("kategori_basligi"):
-                        t_il, t_ilce = adresten_il_ilce_ayikla(bk.get("kategori_basligi", ""), tr_capitalize(bk.get("kategori_basligi")), "Merkez")
-                    
-                    if t_il != "Belirsiz":
-                        supabase.table("firmalar").update({"il": t_il, "ilce": t_ilce}).eq("id", bk["id"]).execute()
-                        guncellenen += 1
-                
-                if guncellenen > 0:
-                    st.success(f"Harika! {guncellenen} firma başarıyla İl ve İlçe klasörlerine dağıtıldı!")
-                    st.rerun()
-                else:
-                    st.error(f"Ayrıştırma yapılamadı. Örnek adres formatı: {belirsiz_kayitlar[0].get('adres')}")
 
     if not filtrelenmis:
         st.info("Bu klasörde henüz firma bulunmuyor.")
