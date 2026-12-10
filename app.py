@@ -1102,16 +1102,7 @@ else:
     if not filtrelenmis:
         st.info("Bu aramaya veya klasöre uygun firma bulunamadı.")
     else:
-        col_ust1, col_ust2, col_ust3, col_ust4 = st.columns([2, 2, 2, 2])
-        with col_ust1:
-            lokasyon_sirala = st.checkbox("📍 Lokasyona Göre Listele (3 km)", value=False)
-        with col_ust2:
-            benzer_goster = st.checkbox("👯 Benzer / Aynı Firmaları Göster", value=False)
-        with col_ust3:
-            klasor_tasi_modu = st.checkbox("📂 Özel Klasöre Taşı", value=False)
-        with col_ust4:
-            toplu_sil_modu = st.checkbox("🗑️ Toplu Silme Modu", value=False)
-
+        benzer_goster = st.checkbox("👯 Sadece Benzer / Mükerrer Kayıtları Göster", value=False)
         if benzer_goster:
             benzer_liste = []
             for i in range(len(filtrelenmis)):
@@ -1131,47 +1122,167 @@ else:
                 if eslesme_var:
                     benzer_liste.append(f1)
             filtrelenmis = sorted(benzer_liste, key=lambda x: ascii_normalize(x.get("firma_adi", "")))
-            st.warning(f"👯 Aynı telefon numarasına veya benzer isme sahip **{len(filtrelenmis)}** kayıt listelendi. Fazlalıkları 'Toplu Silme Modu' veya sağdaki 'Sil' butonuyla temizleyebilirsiniz.")
+            st.warning(f"👯 Benzer veya aynı olan **{len(filtrelenmis)}** kayıt süzüldü.")
 
+        tab_liste, tab_tasi, tab_sil, tab_rota = st.tabs([
+            f"📋 Firma Listesi ({len(filtrelenmis)})",
+            "📂 Özel Klasöre Taşı",
+            "🗑️ Toplu Silme Modu",
+            "🗺️ Akıllı Rota Haritası"
+        ])
 
-#######  14. asagıda #######
-        renk_paleti = ["#FF4B4B", "#1E90FF", "#2ECC71", "#F39C12", "#9B59B6", "#00CED1", "#E91E63", "#FF7F50"]
-        gruplar = yakin_firmalari_kumele(filtrelenmis, max_km=3.0) if lokasyon_sirala else [[f] for f in filtrelenmis]
-        renk_idx = 0
-        
-        for grup in gruplar:
-            yakin_grup_mu = lokasyon_sirala and len(grup) > 1
-            bar_rengi = renk_paleti[renk_idx % len(renk_paleti)] if yakin_grup_mu else "#CCCCCC"
-            if yakin_grup_mu:
-                renk_idx += 1
+        # --- SEKME 2: ÖZEL KLASÖRE TAŞIMA ---
+        with tab_tasi:
+            st.info("Özel bir alt klasöre taşımak istediğiniz firmaları işaretleyin:")
+            tasi_col1, tasi_col2 = st.columns([2, 2])
+            mevcut_ak_list = sorted(list(set((k.get("alt_klasor") or "Genel").strip() for k in tum_kayitlar)))
+            sec_ak_hedef = tasi_col1.selectbox("Hedef Klasör Seç:", ["Yeni Klasör Oluştur..."] + mevcut_ak_list, key="tasi_ak_sec")
+            if sec_ak_hedef == "Yeni Klasör Oluştur...":
+                yeni_ak_isim = tasi_col2.text_input("Yeni Klasör Adı Yazın:", placeholder="Örn: Kiçiköy, Tekstil Firmaları", key="tasi_ak_yeni")
+            else:
+                yeni_ak_isim = sec_ak_hedef
 
-            for firma in grup:
-                yakinlik_notu = ""
-                if yakin_grup_mu:
-                    digerleri = []
-                    for diger in grup:
-                        if diger["id"] != firma["id"]:
-                            km = mesafe_hesapla_km(firma.get("enlem"), firma.get("boylam"), diger.get("enlem"), diger.get("boylam"))
-                            if km <= 3.0:
-                                digerleri.append(f"{diger['firma_adi']} ({km:.1f} km)")
-                    yakinlik_notu = "🔗 Yakın Rota Grubu: " + (" | ".join(digerleri) if digerleri else "Aynı 3 km Zincirinde")
+            def tasi_hepsini_degistir():
+                durum = st.session_state["tasi_tumunu_sec"]
+                for item in filtrelenmis:
+                    st.session_state[f"tasi_chk_{item['id']}"] = durum
 
+            st.checkbox(f"☑️ Tümünü Seç ({len(filtrelenmis)} Firma)", key="tasi_tumunu_sec", on_change=tasi_hepsini_degistir)
+            tasinacak_idler = []
+            for f in filtrelenmis:
+                mevcut_etiket = f.get("alt_klasor") or "Genel"
+                if st.checkbox(f"{f['firma_adi']} [Mevcut: {mevcut_etiket}]", key=f"tasi_chk_{f['id']}"):
+                    tasinacak_idler.append(f["id"])
+
+            if tasinacak_idler:
+                if not yeni_ak_isim.strip():
+                    st.warning("Lütfen sağ kutuya hedef klasör adını yazın.")
+                elif st.button(f"📂 Seçili {len(tasinacak_idler)} Firmayı '{yeni_ak_isim.strip()}' Klasörüne Taşı", type="primary"):
+                    for t_id in tasinacak_idler:
+                        supabase.table("firmalar").update({"alt_klasor": yeni_ak_isim.strip()}).eq("id", t_id).execute()
+                    st.success(f"{len(tasinacak_idler)} firma '{yeni_ak_isim.strip()}' klasörüne taşındı!")
+                    time.sleep(0.8)
+                    st.rerun()
+
+        # --- SEKME 3: TOPLU SİLME MODU ---
+        with tab_sil:
+            st.warning("Kalıcı olarak silmek istediğiniz firmaları aşağıdan işaretleyin:")
+
+            def sil_hepsini_degistir():
+                durum = st.session_state["sil_tumunu_sec"]
+                for item in filtrelenmis:
+                    st.session_state[f"sil_chk_{item['id']}"] = durum
+
+            st.checkbox(f"☑️ Tümünü Seç ({len(filtrelenmis)} Firma)", key="sil_tumunu_sec", on_change=sil_hepsini_degistir)
+            secilen_idler = []
+            for f in filtrelenmis:
+                etiket = f"{f['firma_adi']} ({f.get('il', '')}/{f.get('ilce', '')}) - {f.get('adres', '')}"
+                if st.checkbox(etiket, key=f"sil_chk_{f['id']}"):
+                    secilen_idler.append(f["id"])
+
+            if secilen_idler:
+                if st.button(f"🚨 Seçili {len(secilen_idler)} Firmayı Sil", type="primary"):
+                    silme_onay_penceresi(secilen_idler, f"Seçtiğiniz {len(secilen_idler)} adet firma")
+        # --- SEKME 4: AKILLI ROTA HARİTASI ---
+        with tab_rota:
+            st.info("Ziyaret etmek istediğiniz firmaları işaretleyin; en kısa rota harita üzerinde çizilsin:")
+            secilen_rota_firmalari = []
+            r_cols = st.columns(2)
+            for idx_r, f in enumerate(filtrelenmis):
+                if r_cols[idx_r % 2].checkbox(f"📍 {f['firma_adi']} ({f.get('ilce', '')})", key=f"rota_chk_{f['id']}"):
+                    secilen_rota_firmalari.append(f)
+
+            if len(secilen_rota_firmalari) >= 2:
+                koordinatli_duraklar = []
+                for rf in secilen_rota_firmalari:
+                    lat, lon = rf.get("enlem"), rf.get("boylam")
+                    if lat is None or lon is None:
+                        bul = tekil_harita_sorgusu(f"{rf['firma_adi']} {rf.get('adres', '')}")
+                        if bul and bul[0].get("latitude"):
+                            lat, lon = bul[0].get("latitude"), bul[0].get("longitude")
+                            supabase.table("firmalar").update({"enlem": lat, "boylam": lon}).eq("id", rf["id"]).execute()
+                    if lat is not None and lon is not None:
+                        rf_kopya = dict(rf)
+                        rf_kopya["enlem"] = float(lat)
+                        rf_kopya["boylam"] = float(lon)
+                        koordinatli_duraklar.append(rf_kopya)
+
+                if len(koordinatli_duraklar) >= 2:
+                    sirali_rota = [koordinatli_duraklar[0]]
+                    kalanlar = koordinatli_duraklar[1:]
+                    toplam_km = 0.0
+                    while kalanlar:
+                        son = sirali_rota[-1]
+                        en_yakin = min(kalanlar, key=lambda x: mesafe_hesapla_km(son["enlem"], son["boylam"], x["enlem"], x["boylam"]))
+                        toplam_km += mesafe_hesapla_km(son["enlem"], son["boylam"], en_yakin["enlem"], en_yakin["boylam"])
+                        sirali_rota.append(en_yakin)
+                        kalanlar.remove(en_yakin)
+
+                    st.success(f"🧭 **En Kısa Ziyaret Sırası** (Toplam Mesafe: **{toplam_km:.1f} km**)")
+                    durak_metinleri = [f"**{i}.** {d['firma_adi']}" for i, d in enumerate(sirali_rota, 1)]
+                    gmaps_noktalar = [f"{d['enlem']},{d['boylam']}" for d in sirali_rota]
+                    st.markdown(" ➡️ ".join(durak_metinleri))
+                    gmaps_url = "https://www.google." + "com/maps/dir/" + "/".join(gmaps_noktalar)
+                    st.link_button("📱 Rotayı Google Haritalar Navigasyonda Aç", gmaps_url, type="primary")
+
+                    import pydeck as pdk
+                    nokta_verisi = [{"lat": d["enlem"], "lon": d["boylam"], "ad": f"{i+1}. {d['firma_adi']}", "adres": d.get("adres", "")} for i, d in enumerate(sirali_rota)]
+                    cizgi_verisi = [{"start": [sirali_rota[i]["boylam"], sirali_rota[i]["enlem"]], "end": [sirali_rota[i+1]["boylam"], sirali_rota[i+1]["enlem"]]} for i in range(len(sirali_rota) - 1)]
+                    orta_lat = sum(d["enlem"] for d in sirali_rota) / len(sirali_rota)
+                    orta_lon = sum(d["boylam"] for d in sirali_rota) / len(sirali_rota)
+
+                    st.pydeck_chart(pdk.Deck(
+                        map_style=None,
+                        initial_view_state=pdk.ViewState(latitude=orta_lat, longitude=orta_lon, zoom=12, pitch=0),
+                        layers=[
+                            pdk.Layer("LineLayer", data=cizgi_verisi, get_source_position="start", get_target_position="end", get_color=[30, 144, 255, 220], get_width=5),
+                            pdk.Layer("ScatterplotLayer", data=nokta_verisi, get_position="[lon, lat]", get_color=[255, 75, 75, 230], get_radius=180, pickable=True),
+                            pdk.Layer("TextLayer", data=nokta_verisi, get_position="[lon, lat]", get_text="ad", get_size=15, get_color=[0, 0, 0, 255], get_alignment_baseline="'bottom'")
+                        ],
+                        tooltip={"text": "{ad}\n{adres}"}
+                    ))
+                else:
+                    st.warning("Seçilen firmaların harita koordinatları bulunamadı.")
+            elif len(secilen_rota_firmalari) == 1:
+                st.warning("Rota çizmek için en az **2 firma** işaretleyin.")
+
+        # --- SEKME 1: NORMAL FİRMA LİSTESİ VE AI ÖZET ---
+        with tab_liste:
+            for firma in filtrelenmis:
                 ak_rozet = f" | 🏷️ {firma.get('alt_klasor') or 'Genel'}"
+                web_bilgi = f" &nbsp;|&nbsp; 🌐 <a href='{firma['web_sitesi']}' target='_blank'>Web Sitesi</a>" if firma.get("web_sitesi") else ""
                 st.markdown(
                     f"""
-                    <div style="border-left: 8px solid {bar_rengi}; padding: 12px 15px; background-color: rgba(128, 128, 128, 0.08); border-radius: 6px; margin-bottom: 6px;">
+                    <div style="border-left: 6px solid #1E90FF; padding: 12px 15px; background-color: rgba(128, 128, 128, 0.08); border-radius: 6px; margin-bottom: 6px;">
                         <h4 style="margin:0 0 5px 0;">{firma['firma_adi']} <span style="font-size:13px; color:gray;">({firma.get('il', '')} / {firma.get('ilce', '')}{ak_rozet})</span></h4>
                         <p style="margin:0; font-size: 14px;">📍 <b>Adres:</b> {firma['adres']}</p>
-                        <p style="margin:4px 0 0 0; font-size: 14px;">📞 <b>Tel:</b> {firma['telefon']} &nbsp;|&nbsp; ✉️ <b>Email:</b> {firma['email']}</p>
-                        <p style="margin:6px 0 0 0; color:{bar_rengi}; font-weight:600; font-size:13px;">{yakinlik_notu}</p>
+                        <p style="margin:4px 0 0 0; font-size: 14px;">📞 <b>Tel:</b> {firma['telefon']} &nbsp;|&nbsp; ✉️ <b>Email:</b> {firma['email']}{web_bilgi}</p>
                     </div>
                     """,
                     unsafe_allow_html=True
                 )
                 
-                c_not, c_btn1, c_btn2, c_btn3 = st.columns([4, 1, 1, 0.8])
+                c_not, c_ai, c_btn1, c_btn2, c_btn3 = st.columns([3.5, 1, 1, 1, 0.8])
                 yeni_not = c_not.text_input("Not:", value=firma.get("notlar") or "", key=f"not_{firma['id']}", label_visibility="collapsed", placeholder="Görüşme veya firma notu...")
                 
+                if c_ai.button("🤖 AI Özet", key=f"btn_ai_{firma['id']}", use_container_width=True):
+                    with st.spinner("Yapay zeka firmayı analiz ediyor..."):
+                        web_metin = ""
+                        if firma.get("web_sitesi"):
+                            try:
+                                w_url = firma["web_sitesi"] if firma["web_sitesi"].startswith("http") else "http://" + firma["web_sitesi"]
+                                r_web = requests.get(w_url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=5)
+                                web_metin = re.sub(r"<[^>]+>", " ", r_web.text)
+                                web_metin = re.sub(r"\s+", " ", web_metin)[:2500]
+                            except Exception:
+                                pass
+                        ai_prompt = f"Türk işletmesi analizi yap. Firma: {firma['firma_adi']}, Konum: {firma.get('il', '')}/{firma.get('ilce', '')}, Web: {web_metin or 'Yok'}. Sadece 3 kısa madde yaz: 1. Ne İş Yapar, 2. Ölçeği, 3. İlk Görüşme Cümlesi."
+                        try:
+                            ai_yanit = gemini_client.models.generate_content(model='gemini-2.0-flash', contents=ai_prompt)
+                            st.session_state[f"ai_ozet_{firma['id']}"] = ai_yanit.text
+                        except Exception:
+                            st.session_state[f"ai_ozet_{firma['id']}"] = "AI analizi şu an oluşturulamadı."
+
                 if c_btn1.button("💾 Kaydet", key=f"btn_not_{firma['id']}", use_container_width=True):
                     supabase.table("firmalar").update({"notlar": yeni_not}).eq("id", firma["id"]).execute()
                     st.toast("Not güncellendi!")
@@ -1187,3 +1298,6 @@ else:
                 
                 if c_btn3.button("🗑️ Sil", key=f"btn_sil_{firma['id']}", use_container_width=True):
                     silme_onay_penceresi([firma["id"]], f"'{firma['firma_adi']}' adlı firma")
+
+                if st.session_state.get(f"ai_ozet_{firma['id']}"):
+                    st.info(st.session_state[f"ai_ozet_{firma['id']}"])
