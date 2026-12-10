@@ -14,7 +14,8 @@ import pandas as pd
 SUPABASE_URL = st.secrets["SUPABASE_URL"]
 SUPABASE_KEY = st.secrets["SUPABASE_KEY"]
 GEMINI_API_KEY = st.secrets["GEMINI_API_KEY"]
-SERPER_API_KEY = st.secrets["SERPER_API_KEY"]
+SERPER_KEYS_RAW = st.secrets["SERPER_API_KEY"]
+SERPER_KEYS = [k.strip() for k in SERPER_KEYS_RAW.split(",") if k.strip()]
 GIRIS_SIFRESI = "123456"
 
 st.set_page_config(page_title="AI Firma Bulucu & CRM", layout="wide", page_icon="🏢")
@@ -160,10 +161,8 @@ def yakin_firmalari_kumele(firmalar, max_km=3.0):
     return gruplar
 
 def adresten_il_ilce_ayikla(adres, hedef_il, hedef_ilce="Merkez"):
-    """Adres sonundaki resmi İlçe/İl kısmına güvenli şekilde bakar."""
     if not adres or adres == "Yok":
         return hedef_il, hedef_ilce
-    
     eslesme = re.search(r"([a-zA-ZçğıöşüÇĞİÖŞÜ\s]+)\s*/\s*([a-zA-ZçğıöşüÇĞİÖŞÜ]+)\s*(?:,\s*Türkiye)?$", adres.strip())
     if eslesme:
         kelimeler = eslesme.group(1).strip().split()
@@ -199,33 +198,122 @@ def web_sitesinden_email_bul(url):
         return ", ".join(list(gecerli)[:2]) if gecerli else "Bulunamadı"
     except Exception:
         return "Erişilemedi"
-
-def tekil_harita_sorgusu(sorgu, sayfa=1):
+def tekil_harita_sorgusu(sorgu, sayfa=1, key_idx=0):
     url = "https://google." + "serper.dev/places"
     payload = {"q": sorgu, "gl": "tr", "hl": "tr", "num": 20, "page": sayfa}
-    headers = {'X-API-KEY': SERPER_API_KEY, 'Content-Type': 'application/json'}
-    for deneme in range(2):
+    secili_key = SERPER_KEYS[key_idx % len(SERPER_KEYS)]
+    headers = {'X-API-KEY': secili_key, 'Content-Type': 'application/json'}
+    for deneme in range(3):
         try:
-            response = requests.post(url, headers=headers, json=payload, timeout=12)
+            response = requests.post(url, headers=headers, json=payload, timeout=15)
             if response.status_code == 200:
                 return response.json().get("places", [])
-            elif response.status_code == 429:
-                time.sleep(1.5)
+            elif response.status_code in (429, 403):
+                secili_key = SERPER_KEYS[(key_idx + deneme + 1) % len(SERPER_KEYS)]
+                headers['X-API-KEY'] = secili_key
+                time.sleep(2.5)
         except Exception:
-            time.sleep(0.5)
+            time.sleep(1.0)
     return []
+
+def openstreetmap_firma_ara(il_adi, ilce_adi, semt_adi=""):
+    try:
+        aranacak = f"{semt_adi}, {ilce_adi}, {il_adi}, Türkiye" if semt_adi else f"{ilce_adi}, {il_adi}, Türkiye"
+        nom_url = "https://nominatim." + "openstreetmap.org/search"
+        nom_resp = requests.get(nom_url, params={"q": aranacak, "format": "json", "limit": 1}, headers={"User-Agent": "FirmaCRM/1.0"}, timeout=10)
+        if nom_resp.status_code != 200 or not nom_resp.json():
+            return []
+        bbox = nom_resp.json()[0]["boundingbox"]
+        s, n, w, e = bbox[0], bbox[1], bbox[2], bbox[3]
+
+        overpass_url = "https://overpass-api." + "de/api/interpreter"
+        query = f"""
+        [out:json][timeout:25];
+        (
+          node["industrial"]({s},{w},{n},{e});
+          way["industrial"]({s},{w},{n},{e});
+          node["craft"]({s},{w},{n},{e});
+          way["craft"]({s},{w},{n},{e});
+          node["office"]({s},{w},{n},{e});
+          way["office"]({s},{w},{n},{e});
+          node["man_made"="works"]({s},{w},{n},{e});
+          way["man_made"="works"]({s},{w},{n},{e});
+        );
+        out center;
+        """
+        ov_resp = requests.post(overpass_url, data={"data": query}, timeout=25)
+        if ov_resp.status_code != 200:
+            return []
+
+        osm_sonuclar = []
+        for el in ov_resp.json().get("elements", []):
+            tags = el.get("tags", {})
+            ad = tags.get("name")
+            if not ad:
+                continue
+            lat = el.get("lat") or el.get("center", {}).get("lat")
+            lon = el.get("lon") or el.get("center", {}).get("lon")
+            sokak = tags.get("addr:street", "")
+            no = tags.get("addr:housenumber", "")
+            mah = tags.get("addr:suburb", semt_adi)
+            tam_adres = f"{mah} {sokak} {no} {ilce_adi}/{il_adi}".strip()
+            osm_sonuclar.append({
+                "cid": f"osm_{el.get('id')}",
+                "title": f"{ad} [OSM]",
+                "address": tam_adres,
+                "phoneNumber": tags.get("phone") or tags.get("contact:phone") or "Yok",
+                "website": tags.get("website") or tags.get("contact:website") or "",
+                "latitude": lat,
+                "longitude": lon
+            })
+        return osm_sonuclar
+    except Exception:
+        return []
+def web_rehber_firma_ara(hedef_yer, sektor_sorgu, key_idx=0):
+    url = "https://google." + "serper.dev/search"
+    secili_key = SERPER_KEYS[key_idx % len(SERPER_KEYS)]
+    headers = {'X-API-KEY': secili_key, 'Content-Type': 'application/json'}
+    rehber_sorgular = [
+        f'site:bulurum.com "{hedef_yer}" {sektor_sorgu}',
+        f'site:yellowpages.com.tr "{hedef_yer}" {sektor_sorgu}',
+        f'site:firmasec.com "{hedef_yer}" {sektor_sorgu}'
+    ]
+    bulunan_web_firmalar = []
+    for qs in rehber_sorgular:
+        try:
+            resp = requests.post(url, headers=headers, json={"q": qs.strip(), "gl": "tr", "hl": "tr", "num": 20}, timeout=10)
+            if resp.status_code == 200:
+                for item in resp.json().get("organic", []):
+                    baslik = item.get("title", "").split("-")[0].split("|")[0].strip()
+                    ozet = item.get("snippet", "")
+                    tel_eslesme = re.search(r"(0\s*\(?\d{3}\)?\s*\d{3}\s*\d{2}\s*\d{2})", ozet)
+                    tel = tel_eslesme.group(1) if tel_eslesme else "Yok"
+                    if len(baslik) > 3 and hedef_yer.split()[0].lower() in ascii_normalize(baslik + " " + ozet):
+                        bulunan_web_firmalar.append({
+                            "cid": f"web_{ascii_normalize(baslik)[:25]}",
+                            "title": f"{baslik} [Rehber]",
+                            "address": f"{hedef_yer} ({ozet[:70]}...)",
+                            "phoneNumber": tel,
+                            "website": item.get("link", ""),
+                            "latitude": None,
+                            "longitude": None
+                        })
+            time.sleep(0.8)
+        except Exception:
+            pass
+    return bulunan_web_firmalar
 
 def bolge_ic_noktalarini_getir(hedef_yer):
     try:
-        prompt = f"Türkiye '{hedef_yer}' içindeki en önemli sanayi caddelerini, bulvarları, sanayi sitelerini ve iş merkezlerini (en fazla 15 adet) sadece virgülle ayırarak yaz. Başka kelime yazma."
+        prompt = f"Türkiye '{hedef_yer}' içindeki en önemli sanayi caddelerini, bulvarları, sokakları, sanayi sitelerini ve iş merkezlerini (en fazla 25 adet) sadece virgülle ayırarak yaz. Başka kelime yazma."
         res = gemini_client.models.generate_content(model='gemini-2.0-flash', contents=prompt)
-        return [x.strip() for x in res.text.split(",") if x.strip()][:15]
+        return [x.strip() for x in res.text.split(",") if x.strip()][:25]
     except Exception:
         return []
 
-def derin_firma_ara(hedef_yer, sektor_sorgu, arama_modu="Derin Arama", alt_semtler=None, ilerleme_cubugu=None):
+def derin_firma_ara(hedef_yer, sektor_sorgu, arama_modu="Süper Derin", alt_semtler=None, ilerleme_cubugu=None, il_adi="", ilce_adi="", semt_adi=""):
     sorgular = []
-    kapsamli_sektorler = [
+    dev_sektor_havuzu = [
         "sanayi ticaret ltd şti", "a.ş.", "fabrika", "üretim imalat", "atölye",
         "makine", "metal", "çelik", "plastik", "kalıp", "tekstil", "konfeksiyon",
         "otomotiv", "yedek parça", "lojistik", "nakliye", "gıda", "ambalaj",
@@ -233,29 +321,30 @@ def derin_firma_ara(hedef_yer, sektor_sorgu, arama_modu="Derin Arama", alt_semtl
         "elektronik", "otomasyon", "yazılım", "mobilya", "ahşap", "cam",
         "mermer", "medikal", "kozmetik", "soğutma", "havalandırma", "vinç",
         "hırdavat", "demir", "alüminyum", "döküm", "kaynak", "cnc torna",
-        "lazer kesim", "paketleme", "depolama", "mühendislik"
+        "lazer kesim", "paketleme", "depolama", "mühendislik", "kauçuk",
+        "izolasyon", "asansör", "jeneratör", "pompa", "vana", "boru",
+        "kablo", "aydınlatma", "güvenlik sistemleri", "temizlik ürünleri",
+        "kağıt", "karton", "etiket", "baskı", "reklam tabela", "paslanmaz",
+        "galvaniz", "kaplama", "hidrolik", "pnömatik", "rulman", "civata",
+        "merdane", "kompresör", "forklift", "raf sistemleri", "palet",
+        "tekstil boya", "iplik", "dokuma", "örme", "deri", "ayakkabı",
+        "unlu mamuller", "et ürünleri", "süt ürünleri", "içecek", "tarım"
     ]
 
     if "Hızlı" in arama_modu:
-        if sektor_sorgu:
-            sorgular = [f"{hedef_yer} {sektor_sorgu} firmaları", f"{hedef_yer} {sektor_sorgu} fabrikaları"]
-        else:
-            sorgular = [f"{hedef_yer} fabrikalar", f"{hedef_yer} sanayi firmaları", f"{hedef_yer} ltd şti a.ş."]
+        sorgular = [f"{hedef_yer} {sektor_sorgu} firmaları", f"{hedef_yer} {sektor_sorgu} fabrikaları"] if sektor_sorgu else [f"{hedef_yer} fabrikalar", f"{hedef_yer} sanayi firmaları", f"{hedef_yer} ltd şti a.ş."]
         max_sayfa = 2
-
+        bot_sayisi = 3
+        gecikme = 0.2
     elif "Yavaş" in arama_modu:
         if sektor_sorgu:
-            sorgular = [
-                f"{hedef_yer} {sektor_sorgu} firmaları", 
-                f"{hedef_yer} {sektor_sorgu} fabrikaları",
-                f"{hedef_yer} {sektor_sorgu} sanayi üretim",
-                f"{hedef_yer} {sektor_sorgu} ltd şti"
-            ]
+            sorgular = [f"{hedef_yer} {sektor_sorgu} firmaları", f"{hedef_yer} {sektor_sorgu} fabrikaları", f"{hedef_yer} {sektor_sorgu} sanayi üretim", f"{hedef_yer} {sektor_sorgu} ltd şti"]
         else:
-            for anahtar in kapsamli_sektorler[:15]:
+            for anahtar in dev_sektor_havuzu[:20]:
                 sorgular.append(f"{hedef_yer} {anahtar}")
         max_sayfa = 3
-
+        bot_sayisi = 3
+        gecikme = 0.4
     else:
         ic_caddeler = bolge_ic_noktalarini_getir(hedef_yer)
         if sektor_sorgu:
@@ -264,41 +353,50 @@ def derin_firma_ara(hedef_yer, sektor_sorgu, arama_modu="Derin Arama", alt_semtl
                 f"{hedef_yer} {sektor_sorgu} fabrikaları",
                 f"{hedef_yer} {sektor_sorgu} sanayi imalat",
                 f"{hedef_yer} {sektor_sorgu} ltd şti a.ş.",
-                f"{hedef_yer} {sektor_sorgu} üretim atölye"
+                f"{hedef_yer} {sektor_sorgu} üretim atölye",
+                f"{hedef_yer} {sektor_sorgu} toptan satış"
             ])
             for cad in ic_caddeler:
                 sorgular.append(f"{cad} {hedef_yer} {sektor_sorgu}")
             if alt_semtler:
-                for sm in alt_semtler[:30]:
+                for sm in alt_semtler[:35]:
                     sorgular.append(f"{sm} {hedef_yer} {sektor_sorgu}")
         else:
-            for anahtar in kapsamli_sektorler:
+            for anahtar in dev_sektor_havuzu:
                 sorgular.append(f"{hedef_yer} {anahtar}")
             for cad in ic_caddeler:
                 sorgular.append(f"{cad} {hedef_yer} sanayi ticaret")
                 sorgular.append(f"{cad} {hedef_yer} fabrika atölye")
             if alt_semtler:
-                for sm in alt_semtler[:30]:
+                for sm in alt_semtler[:35]:
                     sorgular.append(f"{sm} {hedef_yer} sanayi ticaret")
                     sorgular.append(f"{sm} {hedef_yer} fabrika imalat")
         max_sayfa = 3
+        bot_sayisi = 2
+        gecikme = 0.6
 
     benzersiz_sorgular = list(set(sorgular))
-    gorevler = [(s, p) for s in benzersiz_sorgular for p in range(1, max_sayfa + 1)]
-    toplam_gorev = len(gorevler)
+    gorevler = [(s, p, idx) for idx, s in enumerate(benzersiz_sorgular) for p in range(1, max_sayfa + 1)]
+    toplam_gorev = len(gorevler) + 2
     tamamlanan = 0
 
     tum_yerler = []
     gorulen_idler = set()
     yasakli_kelimeler = ["bölge müdürlüğü", "osb müdürlüğü", "yönetim kurulu", "sanayi sitesi yönetimi", "sosyal tesis"]
 
-    with ThreadPoolExecutor(max_workers=6) as executor:
-        gelecek_sonuclar = {executor.submit(tekil_harita_sorgusu, s, p): (s, p) for s, p in gorevler}
+    def calistir_ve_bekle(s, p, k_idx):
+        res = tekil_harita_sorgusu(s, p, k_idx)
+        if gecikme > 0:
+            time.sleep(gecikme)
+        return res
+
+    with ThreadPoolExecutor(max_workers=bot_sayisi) as executor:
+        gelecek_sonuclar = {executor.submit(calistir_ve_bekle, s, p, k_idx): (s, p) for s, p, k_idx in gorevler}
         for future in as_completed(gelecek_sonuclar):
             tamamlanan += 1
-            if ilerleme_cubugu is not None and toplam_gorev > 0:
-                ilerleme_cubugu.progress(min(tamamlanan / toplam_gorev, 1.0), text=f"Taranıyor: {tamamlanan}/{toplam_gorev} sorgu tamamlandı...")
-            
+            if ilerleme_cubugu is not None:
+                ilerleme_cubugu.progress(min(tamamlanan / toplam_gorev, 0.95), text=f"Google Haritalar Taranıyor: {tamamlanan}/{len(gorevler)} sorgu | Bulunan ham kayıt: {len(tum_yerler)}")
+
             sonuclar = future.result()
             for yer in sonuclar:
                 baslik_kucuk = ascii_normalize(yer.get("title", ""))
@@ -311,6 +409,23 @@ def derin_firma_ara(hedef_yer, sektor_sorgu, arama_modu="Derin Arama", alt_semtl
                 if p_id not in gorulen_idler:
                     gorulen_idler.add(p_id)
                     tum_yerler.append(yer)
+
+    if "Süper Derin" in arama_modu:
+        if ilerleme_cubugu is not None:
+            ilerleme_cubugu.progress(0.96, text="OpenStreetMap (Açık Harita Veritabanı) taranıyor...")
+        for yer in openstreetmap_firma_ara(il_adi, ilce_adi, semt_adi):
+            p_id = str(yer.get("cid"))
+            if p_id not in gorulen_idler:
+                gorulen_idler.add(p_id)
+                tum_yerler.append(yer)
+
+        if ilerleme_cubugu is not None:
+            ilerleme_cubugu.progress(0.98, text="Türk Firma Rehberleri (Bulurum, YellowPages, Firmasec) taranıyor...")
+        for yer in web_rehber_firma_ara(hedef_yer, sektor_sorgu, 0):
+            p_id = str(yer.get("cid"))
+            if p_id not in gorulen_idler:
+                gorulen_idler.add(p_id)
+                tum_yerler.append(yer)
 
     return tum_yerler
 # ==========================================
@@ -396,13 +511,13 @@ if st.session_state["aktif_ekran"] == "arama":
     with col_opt1:
         arama_modu = st.radio(
             "⚙️ Arama Modu Seçin:",
-            ["⚡ Hızlı Arama", "🐢 Yavaş Arama (Dengeli)", "🚀 Derin Arama (45+ Sektör & Cadde Taraması)"],
+            ["⚡ Hızlı Arama", "🐢 Yavaş Arama (Dengeli)", "🚀 Süper Derin (100+ Sorgu + OSM + Rehberler)"],
             index=2,
             horizontal=True
         )
     with col_opt2:
         st.write("")
-        email_tara = st.checkbox("✉️ Web Sitelerinden E-posta Tara (Derin aramada kapalı tutulması önerilir)", value=False)
+        email_tara = st.checkbox("✉️ Web Sitelerinden E-posta Tara", value=False)
 
     if girilen_il:
         if st.button("🤖 Bölgedeki OSB ve Sanayi Sitelerini Öner"):
@@ -426,8 +541,17 @@ if st.session_state["aktif_ekran"] == "arama":
             aranacak_yer = sanayi_sorgu if sanayi_sorgu else hedef_bolge
             alt_semtler_havuzu = semt_listesi if (secilen_semt == "Tüm Semtler" and not sanayi_sorgu) else []
             
-            ilerleme = st.progress(0.0, text=f"'{aranacak_yer}' için detaylı tarama hazırlanıyor...")
-            bulunanlar = derin_firma_ara(aranacak_yer, sektor_sorgu, arama_modu=arama_modu, alt_semtler=alt_semtler_havuzu, ilerleme_cubugu=ilerleme)
+            ilerleme = st.progress(0.0, text=f"'{aranacak_yer}' için çok kaynaklı derin tarama başlatıldı...")
+            bulunanlar = derin_firma_ara(
+                aranacak_yer, 
+                sektor_sorgu, 
+                arama_modu=arama_modu, 
+                alt_semtler=alt_semtler_havuzu, 
+                ilerleme_cubugu=ilerleme,
+                il_adi=girilen_il,
+                ilce_adi="" if secilen_ilce.startswith("Tüm İlçeler") else secilen_ilce,
+                semt_adi="" if secilen_semt == "Tüm Semtler" else secilen_semt
+            )
             ilerleme.empty()
 
             kayitli_idler = {item["place_id"] for item in supabase.table("firmalar").select("place_id").execute().data}
@@ -551,7 +675,6 @@ if st.session_state["aktif_ekran"] == "arama":
                     st.rerun()
                 except Exception:
                     st.error("Kayıt sırasında geçici bir bağlantı hatası oluştu, sonuçlarınız korundu. Tekrar deneyebilirsiniz.")
-
     st.divider()
 
     # ==========================================
