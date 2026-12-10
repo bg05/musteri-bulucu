@@ -267,6 +267,9 @@ def tekil_harita_sorgusu(sorgu, sayfa=1, key_idx=0, gps_ll=""):
                     secili_key = SERPER_KEYS[(key_idx + deneme + 1) % len(SERPER_KEYS)]
                     headers['X-API-KEY'] = secili_key
                     time.sleep(2.0)
+                else:
+                    st.session_state["son_api_durumu"] = f"Hata Kodu: {response.status_code} | Mesaj: {response.text[:160]}"
+
             except Exception:
                 time.sleep(0.5)
     return sonuclar
@@ -872,6 +875,9 @@ if st.session_state["aktif_ekran"] == "arama":
     with sonuc_konteyneri.container():
         if st.session_state.get("arama_yapildi_mi") and not st.session_state.get("arama_sonuclari"):
             st.error("❌ **0 Sonuç Bulundu:** Seçtiğiniz kriterlere uygun bir işletme tespit edilemedi. Özel anahtar kelimeyi kısaltarak veya semti 'Tüm Semtler' seçerek tekrar deneyebilirsiniz.")
+            api_notu = st.session_state.get("son_api_durumu", "")
+            if api_notu and api_notu != "OK":
+                st.warning(f"⚠️ **API Teşhis Raporu:** {api_notu}")
 
         elif st.session_state.get("arama_sonuclari"):
             tum_sonuclar = st.session_state["arama_sonuclari"]
