@@ -1641,16 +1641,20 @@ else:
                                     pass
                             kendi_isim = mevcut_hizmet_metni if mevcut_hizmet_metni else "B2B kurumsal ürün ve hizmet tedariği"
                             ai_prompt = (
-                                f"Sen bir B2B satış danışmanısın. Benim firmamın sunduğu hizmet/ürün şu: '{kendi_isim}'.\n"
-                                f"Aşağıdaki hedef müşteriyi incele ve bana satış odaklı 3 maddelik kısa özet çıkar:\n"
-                                f"Hedef Firma Adı: {firma['firma_adi']}\n"
+                                f"Sen üst düzey bir endüstriyel B2B satış stratejistisin.\n"
+                                f"BENİM FİRMAM VE HİZMET DETAYLARIM:\n{kendi_isim}\n"
+                                f"EK YETKİNLİĞİMİZ: Bakım ve onarım hizmetlerimizin yanı sıra, yeni otomasyon çözümleri ve özel otomasyon projeleri de geliştiriyoruz; bu özelliğimizle işletmelerin üretim ve faaliyetlerinin kesintisiz devam etmesini destekliyoruz.\n\n"
+                                f"HEDEF MÜŞTERİ BİLGİLERİ:\n"
+                                f"Firma Adı: {firma['firma_adi']}\n"
                                 f"Konum: {firma.get('il', '')} / {firma.get('ilce', '')} - {firma.get('adres', '')}\n"
-                                f"Web Sitesi Metni: {web_metin if web_metin else 'Web sitesi yok, firma adı ve konumundan analiz et.'}\n\n"
-                                f"Kurallar:\n"
-                                f"1. Ne İş Yapar / Üretir: Hedef firmanın faaliyet alanını 1-2 cümleyle özetle.\n"
-                                f"2. İşletme Ölçeği ve Profili: Firmanın büyüklüğünü ve müşteri profilini belirt.\n"
-                                f"3. İlk Görüşme / Tanışma Cümlesi: Doğrudan BENİM ağzımdan (telefonda veya yüz yüze konuşurken okuyacağım şekilde), karşı firmanın yaptığı işe atıfta bulunup benim hizmetimi ('{kendi_isim}') teklif eden doğal, samimi ve ikna edici tek bir giriş cümlesi yaz. Asla karşı firmanın reklamını yapar gibi yazma."
+                                f"Web Sitesi İçeriği: {web_metin if web_metin else 'Web sitesi yok, firma adı ve sektöründen analiz et.'}\n\n"
+                                f"GÖREVİN:\n"
+                                f"Benim firma bilgilerimdeki TÜM teknik yetkinlikleri (isim, firma adı, bakım-onarım, tamir edilen cihaz türleri, yedekleme/kurtarma ve YENİ OTOMASYON PROJELERİ geliştirme gücümüzü) detaylıca incele. Hedef müşterinin sektörüne ve kullandığı olası makinelere göre en kritik eşleşmeyi kurarak şu 3 başlığı hazırla:\n\n"
+                                f"1. Ne İş Yapar / Üretir: Hedef firmanın faaliyet alanını ve üretim yapısını 1-2 cümleyle özetle.\n"
+                                f"2. İşletme Ölçeği ve Teknik İhtiyacı: Firmanın büyüklüğünü ve hem arıza/bakım (PLC, servo, sürücü, panel) hem de yeni otomasyon projeleri açısından ihtiyaçlarını belirt.\n"
+                                f"3. Bülent Bey İçin Hazır Satış & Tanışma Konuşması: Doğrudan benim ağzımdan (telefonda veya yüz yüze görüşmede okuyacağım şekilde); ismimi ve firma adımı kullanarak başlayan, hem bakım-onarım hem de yeni otomasyon çözümleriyle üretimlerinin kesintisiz devam etmesini sağladığımızı vurgulayan, hedef firmanın işine özel, ikna edici ve çarpıcı 2-3 cümlelik akıcı bir konuşma metni yaz."
                             )
+
 
                             basarili_ai, ai_cevap = gemini_ile_yanit_uret(ai_prompt)
                             if basarili_ai:
