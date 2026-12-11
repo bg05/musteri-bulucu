@@ -47,6 +47,37 @@ try:
 except Exception:
     st.error("API anahtarlarını kontrol edin! Bağlantı kurulamadı.")
     st.stop()
+def gemini_ile_yanit_uret(prompt_metni):
+    anahtar = GEMINI_API_KEY.strip()
+    taban_1 = "https://generativelanguage.googleapis." + "com/v1beta/models"
+    taban_2 = "https://aiplatform.googleapis." + "com/v1/publishers/google/models"
+    uc_noktalar = [
+        f"{taban_1}/gemini-2.5-flash:generateContent?key={anahtar}",
+        f"{taban_1}/gemini-2.0-flash:generateContent?key={anahtar}",
+        f"{taban_2}/gemini-2.5-flash:generateContent?key={anahtar}",
+        f"{taban_2}/gemini-2.0-flash:generateContent?key={anahtar}"
+    ]
+    son_hata = ""
+    for url in uc_noktalar:
+        try:
+            resp = requests.post(
+                url,
+                headers={"Content-Type": "application/json"},
+                json={"contents": [{"role": "user", "parts": [{"text": prompt_metni}]}]},
+                timeout=20
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                adaylar = data.get("candidates", [])
+                if adaylar:
+                    parcalar = adaylar[0].get("content", {}).get("parts", [])
+                    if parcalar and parcalar[0].get("text"):
+                        return True, parcalar[0]["text"]
+            else:
+                son_hata = f"Kod {resp.status_code}: {resp.text[:150]}"
+        except Exception as e:
+            son_hata = str(e)[:150]
+    return False, son_hata
 
 ##########   2. parca   #########
 # ==========================================
@@ -1555,19 +1586,12 @@ else:
                                 f"2. İşletme Ölçeği ve Profili:\n"
                                 f"3. İlk Görüşme / Tanışma Cümlesi:"
                             )
-                            basarili_ai = False
-                            son_hata = ""
-                            for model_adi in ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-lite"]:
-                                try:
-                                    ai_yanit = gemini_client.models.generate_content(model=model_adi, contents=ai_prompt)
-                                    if ai_yanit and ai_yanit.text:
-                                        st.session_state[f"ai_ozet_{firma['id']}"] = ai_yanit.text
-                                        basarili_ai = True
-                                        break
-                                except Exception as e:
-                                    son_hata = str(e)
-                            if not basarili_ai:
-                                st.session_state[f"ai_ozet_{firma['id']}"] = f"⚠️ AI analizi alınamadı. Teknik detay: {son_hata[:180]}"
+                            basarili_ai, ai_cevap = gemini_ile_yanit_uret(ai_prompt)
+                            if basarili_ai:
+                                st.session_state[f"ai_ozet_{firma['id']}"] = ai_cevap
+                            else:
+                                st.session_state[f"ai_ozet_{firma['id']}"] = f"⚠️ AI analizi alınamadı. Teknik detay: {ai_cevap}"
+
 
                     if st.button("🗑️ Firmayı Sil", key=f"btn_sil_{firma['id']}", use_container_width=True):
                         silme_onay_penceresi([firma["id"]], f"'{firma['firma_adi']}' adlı firma")
