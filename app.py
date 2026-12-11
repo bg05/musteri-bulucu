@@ -48,22 +48,39 @@ except Exception:
     st.error("API anahtarlarını kontrol edin! Bağlantı kurulamadı.")
     st.stop()
 def gemini_ile_yanit_uret(prompt_metni):
-    """Güncel Gemini 2.5 modelleriyle AQ.Ab8... ve AIza... anahtarlarını doğrudan çalıştırır."""
+    """Hesabınıza tanımlı aktif Gemini modellerini otomatik tespit eder ve en güncel Flash modeliyle yanıt üretir."""
     anahtar = GEMINI_API_KEY.strip().replace('"', '').replace("'", "")
-    t_vertex = "https://aiplatform.googleapis." + "com/v1/publishers/google/models"
-    t_gemini = "https://generativelanguage.googleapis." + "com/v1beta/models"
-    uc_noktalar = [
-        f"{t_vertex}/gemini-2.5-flash:generateContent",
-        f"{t_vertex}/gemini-2.5-flash-lite:generateContent",
-        f"{t_gemini}/gemini-2.5-flash:generateContent",
-        f"{t_gemini}/gemini-2.5-flash-lite:generateContent"
-    ]
     basliklar = {
         "Content-Type": "application/json",
         "x-goog-api-key": anahtar
     }
+    t_gemini = "https://generativelanguage.googleapis." + "com/v1beta/models"
+    t_vertex = "https://aiplatform.googleapis." + "com/v1/publishers/google/models"
+
+    aktif_modeller = []
+    # 1. Google'dan bu anahtara açık olan güncel modelleri otomatik çek
+    try:
+        liste_resp = requests.get(t_gemini, headers=basliklar, timeout=10)
+        if liste_resp.status_code == 200:
+            for m in liste_resp.json().get("models", []):
+                m_ad = m.get("name", "").replace("models/", "")
+                if "generateContent" in m.get("supportedGenerationMethods", []) and "flash" in m_ad.lower():
+                    aktif_modeller.append(f"{t_gemini}/{m_ad}:generateContent")
+    except Exception:
+        pass
+
+    # 2. Yedek güncel uç noktalar (Gemini 3 ve Gemini 2.5 serisi)
+    yedekler = [
+        f"{t_gemini}/gemini-3-flash:generateContent",
+        f"{t_gemini}/gemini-3-flash-preview:generateContent",
+        f"{t_gemini}/gemini-2.5-flash:generateContent",
+        f"{t_vertex}/gemini-3-flash:generateContent",
+        f"{t_vertex}/gemini-2.5-flash:generateContent"
+    ]
+    tum_uc_noktalar = list(dict.fromkeys(aktif_modeller + yedekler))
+
     son_hata = ""
-    for url in uc_noktalar:
+    for url in tum_uc_noktalar:
         try:
             resp = requests.post(
                 url,
@@ -79,7 +96,7 @@ def gemini_ile_yanit_uret(prompt_metni):
                     if parcalar and parcalar[0].get("text"):
                         return True, parcalar[0]["text"]
             else:
-                son_hata = f"Kod {resp.status_code} ({url.split('/')[2]}): {resp.text[:140]}"
+                son_hata = f"Kod {resp.status_code} ({url.split('/')[-1]}): {resp.text[:140]}"
         except Exception as e:
             son_hata = str(e)[:140]
     return False, son_hata
