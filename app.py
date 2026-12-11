@@ -760,6 +760,44 @@ def yan_menu_agaci(liste, durum_kodu, baslik_ikon, baslik_adi):
 yan_menu_agaci(kayitli_liste, "Kaydedildi", "📁", "Kayıtlı Firmalar")
 yan_menu_agaci(gorusulen_liste, "Görüşüldü", "🤝", "Görüşülen Firmalar")
 
+st.sidebar.divider()
+kendi_hizmet_kaydi = next((k for k in tum_kayitlar if k.get("place_id") == "sabit_kendi_hizmetim"), None)
+mevcut_hizmet_metni = kendi_hizmet_kaydi.get("notlar", "") if kendi_hizmet_kaydi else ""
+
+with st.sidebar.expander("💼 Kendi Firma / Hizmet Bilgim", expanded=(not bool(mevcut_hizmet_metni))):
+    st.caption("AI Özet'in size özel satış cümlesi kurması için yaptığınız işi kısaca yazın:")
+    girilen_hizmet = st.text_area(
+        "Sunduğunuz Ürün / Hizmet:",
+        value=mevcut_hizmet_metni,
+        height=90,
+        placeholder="Örn: Endüstriyel yedek parça ve otomasyon malzemeleri tedarik ediyoruz. Aynı gün kargo ve uygun fiyat avantajımız var.",
+        label_visibility="collapsed"
+    )
+    if st.button("💾 Hizmet Bilgimi Kaydet", use_container_width=True):
+        veri_h = {
+            "place_id": "sabit_kendi_hizmetim",
+            "firma_adi": "SABİT - KENDİ HİZMETİM",
+            "kategori_basligi": "Sabit",
+            "bolge": "Sabit",
+            "il": "Sabit",
+            "ilce": "Sabit",
+            "alt_klasor": "Sabit",
+            "telefon": "Yok",
+            "email": "Yok",
+            "adres": "Sabit",
+            "web_sitesi": "",
+            "enlem": None,
+            "boylam": None,
+            "durum": "SabitKonum",
+            "notlar": girilen_hizmet.strip()
+        }
+        supabase.table("firmalar").upsert([veri_h], on_conflict="place_id").execute()
+        st.success("Hizmet bilginiz kaydedildi!")
+        time.sleep(0.6)
+        st.rerun()
+
+
+
 ########### 9. asagıda #######
 # ==========================================
 # 4. SAĞ EKRAN: AKILLI ARAMA SAYFASI
@@ -1601,16 +1639,19 @@ else:
                                     web_metin = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", r_web.text))[:3000]
                                 except Exception:
                                     pass
+                            kendi_isim = mevcut_hizmet_metni if mevcut_hizmet_metni else "B2B kurumsal ürün ve hizmet tedariği"
                             ai_prompt = (
-                                f"Aşağıdaki Türk işletmesi hakkında satış odaklı kısa bir özet çıkar:\n"
-                                f"Firma Adı: {firma['firma_adi']}\n"
+                                f"Sen bir B2B satış danışmanısın. Benim firmamın sunduğu hizmet/ürün şu: '{kendi_isim}'.\n"
+                                f"Aşağıdaki hedef müşteriyi incele ve bana satış odaklı 3 maddelik kısa özet çıkar:\n"
+                                f"Hedef Firma Adı: {firma['firma_adi']}\n"
                                 f"Konum: {firma.get('il', '')} / {firma.get('ilce', '')} - {firma.get('adres', '')}\n"
                                 f"Web Sitesi Metni: {web_metin if web_metin else 'Web sitesi yok, firma adı ve konumundan analiz et.'}\n\n"
-                                f"Lütfen sadece şu 3 maddeyi kısa ve net yaz:\n"
-                                f"1. Ne İş Yapar / Üretir:\n"
-                                f"2. İşletme Ölçeği ve Profili:\n"
-                                f"3. İlk Görüşme / Tanışma Cümlesi:"
+                                f"Kurallar:\n"
+                                f"1. Ne İş Yapar / Üretir: Hedef firmanın faaliyet alanını 1-2 cümleyle özetle.\n"
+                                f"2. İşletme Ölçeği ve Profili: Firmanın büyüklüğünü ve müşteri profilini belirt.\n"
+                                f"3. İlk Görüşme / Tanışma Cümlesi: Doğrudan BENİM ağzımdan (telefonda veya yüz yüze konuşurken okuyacağım şekilde), karşı firmanın yaptığı işe atıfta bulunup benim hizmetimi ('{kendi_isim}') teklif eden doğal, samimi ve ikna edici tek bir giriş cümlesi yaz. Asla karşı firmanın reklamını yapar gibi yazma."
                             )
+
                             basarili_ai, ai_cevap = gemini_ile_yanit_uret(ai_prompt)
                             if basarili_ai:
                                 st.session_state[f"ai_ozet_{firma['id']}"] = ai_cevap
