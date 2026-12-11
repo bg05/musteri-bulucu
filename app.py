@@ -1427,36 +1427,24 @@ else:
                                 st.rerun()
                 else:
                     st.warning("Rota çizmek için en az 2 nokta seçilmelidir.")
-        # --- SEKME 1: NORMAL FİRMA LİSTESİ (YEŞİL ONAY ROZETİ + ÖZEL FONTLU NOT DEFTERİ) ---
+        # --- SEKME 1: NORMAL FİRMA LİSTESİ (KIRMIZI / YEŞİL GÖRÜŞÜLDÜ KUTUSU VE SADE NOT DEFTERİ) ---
         with tab_liste:
             if "rota_havuzu_idleri" not in st.session_state:
                 st.session_state["rota_havuzu_idleri"] = set()
 
-            renk_haritasi = {
-                "Siyah (Standart)": "#222222",
-                "Kırmızı (Acil / Önemli)": "#D90429",
-                "Mavi (Bilgi)": "#0077B6",
-                "Yeşil (Olumlu)": "#2B9348",
-                "Turuncu (Takip)": "#E85D04"
-            }
-            boyut_haritasi = {
-                "Normal (14px)": "14px",
-                "Büyük (18px)": "18px",
-                "Çok Büyük (22px)": "22px"
-            }
-            font_haritasi = {
-                "Standart": "sans-serif",
-                "El Yazısı / Modern": "Georgia, serif",
-                "Daktilo / Net": "monospace"
-            }
-
             for firma in filtrelenmis:
                 ak_rozet = f" | 🏷️ {firma.get('alt_klasor') or 'Genel'}"
                 web_bilgi = f" &nbsp;|&nbsp; 🌐 <a href='{firma['web_sitesi']}' target='_blank'>Web Sitesi</a>" if firma.get("web_sitesi") else ""
-                durum_rozeti = "<span style='background-color:#2ECC71; color:white; padding:2px 8px; border-radius:4px; font-size:12px; font-weight:bold; margin-left:8px;'>✅ GÖRÜŞÜLDÜ</span>" if firma.get("durum") == "Görüşüldü" else ""
-                kart_kenar_rengi = "#2ECC71" if firma.get("durum") == "Görüşüldü" else "#1E90FF"
+                gorusuldu_mu = (firma.get("durum") == "Görüşüldü")
 
-                ust_kart_col1, ust_kart_col2 = st.columns((5.5, 1.2))
+                if gorusuldu_mu:
+                    durum_rozeti = "<span style='background-color:#2ECC71; color:white; padding:2px 8px; border-radius:4px; font-size:12px; font-weight:bold; margin-left:8px;'>✅ GÖRÜŞÜLDÜ</span>"
+                    kart_kenar_rengi = "#2ECC71"
+                else:
+                    durum_rozeti = "<span style='background-color:#E74C3C; color:white; padding:2px 8px; border-radius:4px; font-size:12px; font-weight:bold; margin-left:8px;'>🔴 GÖRÜŞÜLMEDİ</span>"
+                    kart_kenar_rengi = "#E74C3C"
+
+                ust_kart_col1, ust_kart_col2 = st.columns((5.2, 1.5))
                 with ust_kart_col1:
                     st.markdown(
                         f"""
@@ -1469,7 +1457,6 @@ else:
                         unsafe_allow_html=True
                     )
                 with ust_kart_col2:
-                    st.write("")
                     ana_key = f"ana_rota_chk_{firma['id']}"
                     if ana_key not in st.session_state:
                         st.session_state[ana_key] = (firma["id"] in st.session_state["rota_havuzu_idleri"])
@@ -1478,30 +1465,18 @@ else:
                     else:
                         st.session_state["rota_havuzu_idleri"].discard(firma["id"])
 
+                    gor_etiket = "✅ Görüşüldü" if gorusuldu_mu else "🔴 Görüşüldü İşaretle"
+                    yeni_gor_durum = st.checkbox(gor_etiket, value=gorusuldu_mu, key=f"gor_chk_{firma['id']}")
+                    if yeni_gor_durum != gorusuldu_mu:
+                        hedef_durum = "Görüşüldü" if yeni_gor_durum else "Kaydedildi"
+                        supabase.table("firmalar").update({"durum": hedef_durum}).eq("id", firma["id"]).execute()
+                        st.rerun()
+
+                # Eski kayıtlı notta [STIL:...] etiketi kaldıysa temizle
                 ham_not = firma.get("notlar") or ""
-                varsayilan_renk = "Siyah (Standart)"
-                varsayilan_boyut = "Normal (14px)"
-                varsayilan_font = "Standart"
-                varsayilan_kalin = False
-                temiz_not_metni = ham_not
+                temiz_not_metni = re.sub(r"^\[STIL:.*?\]\n?", "", ham_not, flags=re.DOTALL)
 
-                stil_eslesme = re.match(r"^\[STIL:(.*?)\|(.*?)\|(.*?)\|(.*?)\]\n?(.*)", ham_not, flags=re.DOTALL)
-                if stil_eslesme:
-                    if stil_eslesme.group(1) in renk_haritasi:
-                        varsayilan_renk = stil_eslesme.group(1)
-                    if stil_eslesme.group(2) in boyut_haritasi:
-                        varsayilan_boyut = stil_eslesme.group(2)
-                    if stil_eslesme.group(3) in font_haritasi:
-                        varsayilan_font = stil_eslesme.group(3)
-                    varsayilan_kalin = (stil_eslesme.group(4) == "True")
-                    temiz_not_metni = stil_eslesme.group(5)
-
-                st_c1, st_c2, st_c3, st_c4 = st.columns((1.5, 1.3, 1.3, 0.8))
-                sec_renk = st_c1.selectbox("Renk", list(renk_haritasi.keys()), index=list(renk_haritasi.keys()).index(varsayilan_renk), key=f"n_renk_{firma['id']}", label_visibility="collapsed")
-                sec_boyut = st_c2.selectbox("Boyut", list(boyut_haritasi.keys()), index=list(boyut_haritasi.keys()).index(varsayilan_boyut), key=f"n_boy_{firma['id']}", label_visibility="collapsed")
-                sec_font = st_c3.selectbox("Font", list(font_haritasi.keys()), index=list(font_haritasi.keys()).index(varsayilan_font), key=f"n_font_{firma['id']}", label_visibility="collapsed")
-                sec_kalin = st_c4.checkbox("Kalın", value=varsayilan_kalin, key=f"n_kalin_{firma['id']}")
-                c_not, c_aksiyon = st.columns((4.2, 2.5))
+                c_not, c_aksiyon = st.columns((4.5, 2.2))
                 with c_not:
                     yeni_not = st.text_area(
                         "Firma / Görüşme Notu:",
@@ -1511,26 +1486,12 @@ else:
                         label_visibility="collapsed",
                         placeholder="Görüşme notu yazın (Enter ile alt satıra geçebilir, sağ alt köşeden aşağı çekip büyütebilirsiniz)..."
                     )
-                    if yeni_not.strip():
-                        css_renk = renk_haritasi[sec_renk]
-                        css_boyut = boyut_haritasi[sec_boyut]
-                        css_font = font_haritasi[sec_font]
-                        css_kalin = "bold" if sec_kalin else "normal"
-                        html_not = yeni_not.replace("\n", "<br>")
-                        st.markdown(
-                            f"<div style='padding:8px 12px; background-color:rgba(255,255,255,0.6); border-left:4px solid {css_renk}; border-radius:4px; color:{css_renk}; font-size:{css_boyut}; font-family:{css_font}; font-weight:{css_kalin};'>{html_not}</div>",
-                            unsafe_allow_html=True
-                        )
-
-                kaydedilecek_tam_not = f"[STIL:{sec_renk}|{sec_boyut}|{sec_font}|{sec_kalin}]\n{yeni_not}" if yeni_not.strip() else ""
 
                 with c_aksiyon:
                     b_col1, b_col2 = st.columns(2)
                     if b_col1.button("💾 Not Kaydet", key=f"btn_not_{firma['id']}", use_container_width=True):
-                        supabase.table("firmalar").update({"notlar": kaydedilecek_tam_not}).eq("id", firma["id"]).execute()
-                        st.toast("✅ Not ve stil kaydedildi!")
-                        time.sleep(0.4)
-                        st.rerun()
+                        supabase.table("firmalar").update({"notlar": yeni_not}).eq("id", firma["id"]).execute()
+                        st.toast("✅ Not kaydedildi!")
 
                     if b_col2.button("🤖 AI Özet", key=f"btn_ai_{firma['id']}", use_container_width=True):
                         with st.spinner("Analiz ediliyor..."):
@@ -1549,21 +1510,7 @@ else:
                             except Exception:
                                 st.session_state[f"ai_ozet_{firma['id']}"] = "AI analizi oluşturulamadı."
 
-                    b_col3, b_col4 = st.columns(2)
-                    if aktif_durum == "Kaydedildi":
-                        if b_col3.button("✅ Görüşüldü", key=f"btn_gor_{firma['id']}", use_container_width=True):
-                            supabase.table("firmalar").update({"durum": "Görüşüldü", "notlar": kaydedilecek_tam_not}).eq("id", firma["id"]).execute()
-                            st.success(f"✅ '{firma['firma_adi']}' Görüşülen Firmalar klasörüne taşındı!")
-                            time.sleep(0.8)
-                            st.rerun()
-                    else:
-                        if b_col3.button("↩️ Geri Al", key=f"btn_geri_{firma['id']}", use_container_width=True):
-                            supabase.table("firmalar").update({"durum": "Kaydedildi", "notlar": kaydedilecek_tam_not}).eq("id", firma["id"]).execute()
-                            st.info(f"↩️ '{firma['firma_adi']}' Kayıtlı Firmalar klasörüne geri alındı.")
-                            time.sleep(0.8)
-                            st.rerun()
-
-                    if b_col4.button("🗑️ Sil", key=f"btn_sil_{firma['id']}", use_container_width=True):
+                    if st.button("🗑️ Firmayı Sil", key=f"btn_sil_{firma['id']}", use_container_width=True):
                         silme_onay_penceresi([firma["id"]], f"'{firma['firma_adi']}' adlı firma")
 
                 with st.expander("✏️ Firma Bilgilerini / Adresini Düzenle", expanded=False):
@@ -1581,7 +1528,7 @@ else:
                         if ed_adr.strip() != firma.get("adres", "").strip():
                             bul_u = tekil_harita_sorgusu(f"{ed_ad.strip()} {ed_adr.strip()}") or tekil_harita_sorgusu(ed_adr.strip())
                             if bul_u and bul_u.get("latitude"):
-                                u_lat, u_lon = bul_u[0].get("latitude"), bul_u[0].get("longitude")
+                                u_lat, u_lon = bul_u.get("latitude"), bul_u.get("longitude")
                         supabase.table("firmalar").update({
                             "firma_adi": ed_ad.strip(),
                             "il": ed_il.strip(),
