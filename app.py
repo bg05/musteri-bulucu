@@ -1639,20 +1639,22 @@ else:
                                     web_metin = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", r_web.text))[:3000]
                                 except Exception:
                                     pass
-                            kendi_isim = mevcut_hizmet_metni if mevcut_hizmet_metni else "B2B kurumsal ürün ve hizmet tedariği"
+                            kendi_isim = mevcut_hizmet_metni if mevcut_hizmet_metni else "Buluş Otomasyon - Endüstriyel Elektronik Tamiri, PLC Programlama/Yedekleme ve Yeni Otomasyon Projeleri"
                             ai_prompt = (
-                                f"Sen üst düzey bir endüstriyel B2B satış stratejistisin.\n"
+                                f"Sen üst düzey bir endüstriyel B2B satış ve saha mühendisliği stratejistisin.\n"
                                 f"BENİM FİRMAM VE HİZMET DETAYLARIM:\n{kendi_isim}\n"
                                 f"EK YETKİNLİĞİMİZ: Bakım ve onarım hizmetlerimizin yanı sıra, yeni otomasyon çözümleri ve özel otomasyon projeleri de geliştiriyoruz; bu özelliğimizle işletmelerin üretim ve faaliyetlerinin kesintisiz devam etmesini destekliyoruz.\n\n"
                                 f"HEDEF MÜŞTERİ BİLGİLERİ:\n"
                                 f"Firma Adı: {firma['firma_adi']}\n"
                                 f"Konum: {firma.get('il', '')} / {firma.get('ilce', '')} - {firma.get('adres', '')}\n"
-                                f"Web Sitesi İçeriği: {web_metin if web_metin else 'Web sitesi yok, firma adı ve sektöründen analiz et.'}\n\n"
+                                f"Web Sitesi İçeriği: {web_metin if web_metin else 'Web sitesi yok, firma adı, konumu ve sanayi/ticaret yapısından analiz et.'}\n\n"
                                 f"GÖREVİN:\n"
-                                f"Benim firma bilgilerimdeki TÜM teknik yetkinlikleri (isim, firma adı, bakım-onarım, tamir edilen cihaz türleri, yedekleme/kurtarma ve YENİ OTOMASYON PROJELERİ geliştirme gücümüzü) detaylıca incele. Hedef müşterinin sektörüne ve kullandığı olası makinelere göre en kritik eşleşmeyi kurarak şu 3 başlığı hazırla:\n\n"
-                                f"1. Ne İş Yapar / Üretir: Hedef firmanın faaliyet alanını ve üretim yapısını 1-2 cümleyle özetle.\n"
-                                f"2. İşletme Ölçeği ve Teknik İhtiyacı: Firmanın büyüklüğünü ve hem arıza/bakım (PLC, servo, sürücü, panel) hem de yeni otomasyon projeleri açısından ihtiyaçlarını belirt.\n"
-                                f"3. Bülent Bey İçin Hazır Satış & Tanışma Konuşması: Doğrudan benim ağzımdan (telefonda veya yüz yüze görüşmede okuyacağım şekilde); ismimi ve firma adımı kullanarak başlayan, hem bakım-onarım hem de yeni otomasyon çözümleriyle üretimlerinin kesintisiz devam etmesini sağladığımızı vurgulayan, hedef firmanın işine özel, ikna edici ve çarpıcı 2-3 cümlelik akıcı bir konuşma metni yaz."
+                                f"Önce bu işletmenin bünyesinde üretim bandı, endüstriyel makine, motor sürücü (servo/asenkron/DC), PLC, soft starter veya operatör paneli olup olmadığını değerlendir. Market, mağaza, kafe veya sıradan hizmet ofisi gibi yerlerle zaman kaybetmemeliyiz.\n"
+                                f"Lütfen yanıtını şu 4 net başlık altında hazırla:\n\n"
+                                f"1. 🎯 Müşteri Uygunluk Kararı (Ön Eleme): İşletme üretim/makine/otomasyon kullanan bir yer mi yoksa market/ofis/perakende gibi zaman kaybı mı? Net karar ver (✅ UYGUN HEDEF veya ❌ UYGUN DEĞİL - ZAMAN KAYBETMEYİN) ve nedenini 1 cümleyle açıkla.\n"
+                                f"2. 🏭 Ne İş Yapar ve Olası Makine Parkuru: Firmanın faaliyet alanını ve içeride bulunabilecek otomasyon/elektronik cihazları özetle.\n"
+                                f"3. 🗣️ Bülent Bey İçin Hazır Satış & Tanışma Konuşması: Doğrudan benim ağzımdan (telefonda veya yüz yüze görüşmede okuyacağım şekilde); ismimi (Bülent) ve firma adımı (Buluş Otomasyon) kullanarak başlayan, hem arıza/bakım-onarım hem de yeni otomasyon projeleriyle üretimlerinin kesintisiz devam etmesini sağladığımızı vurgulayan, ikna edici ve çarpıcı 2-3 cümlelik akıcı konuşma metni yaz.\n"
+                                f"4. ❓ Bülent Bey'e Özel Keşif & İhtiyaç Belirleme Soruları (5-6 Adet): Müşteriyi sıkmadan sohbet havasında sorabileceğim; içeride üretim bandı, PLC, operatör paneli, motor sürücü olup olmadığını anlayan, arıza/duruş süresi ve program yedekleme yarasına parmak basan ve 'biz bu sorunlarda hızlı müdahale ve çözüm için hizmetinizdeyiz' güvenini veren 5 veya 6 adet nokta atışı soru listele."
                             )
 
 
