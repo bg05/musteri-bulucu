@@ -35,10 +35,12 @@ if not st.session_state["giris_yapildi"]:
     st.stop()
 
 @st.cache_resource
+@st.cache_resource
 def init_clients():
     sb: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
-    ai_client = genai.Client(api_key=GEMINI_API_KEY)
+    ai_client = genai.Client(api_key=GEMINI_API_KEY, vertexai=True)
     return sb, ai_client
+
 
 try:
     supabase, gemini_client = init_clients()
