@@ -48,13 +48,15 @@ except Exception:
     st.error("API anahtarlarını kontrol edin! Bağlantı kurulamadı.")
     st.stop()
 def gemini_ile_yanit_uret(prompt_metni):
-    """Yeni nesil (AQ.Ab8...) ve standart (AIza...) Google AI Studio anahtarlarını x-goog-api-key başlığı ile çalıştırır."""
-    anahtar = GEMINI_API_KEY.strip()
-    taban = "https://generativelanguage.googleapis." + "com/v1beta/models"
+    """Güncel Gemini 2.5 modelleriyle AQ.Ab8... ve AIza... anahtarlarını doğrudan çalıştırır."""
+    anahtar = GEMINI_API_KEY.strip().replace('"', '').replace("'", "")
+    t_vertex = "https://aiplatform.googleapis." + "com/v1/publishers/google/models"
+    t_gemini = "https://generativelanguage.googleapis." + "com/v1beta/models"
     uc_noktalar = [
-        f"{taban}/gemini-2.5-flash:generateContent",
-        f"{taban}/gemini-2.0-flash:generateContent",
-        f"{taban}/gemini-2.0-flash-lite:generateContent"
+        f"{t_vertex}/gemini-2.5-flash:generateContent",
+        f"{t_vertex}/gemini-2.5-flash-lite:generateContent",
+        f"{t_gemini}/gemini-2.5-flash:generateContent",
+        f"{t_gemini}/gemini-2.5-flash-lite:generateContent"
     ]
     basliklar = {
         "Content-Type": "application/json",
@@ -77,10 +79,11 @@ def gemini_ile_yanit_uret(prompt_metni):
                     if parcalar and parcalar[0].get("text"):
                         return True, parcalar[0]["text"]
             else:
-                son_hata = f"Kod {resp.status_code}: {resp.text[:150]}"
+                son_hata = f"Kod {resp.status_code} ({url.split('/')[2]}): {resp.text[:140]}"
         except Exception as e:
-            son_hata = str(e)[:150]
+            son_hata = str(e)[:140]
     return False, son_hata
+
 
 
 ##########   2. parca   #########
