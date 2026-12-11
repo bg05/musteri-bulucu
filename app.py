@@ -1271,7 +1271,13 @@ else:
                     import pydeck as pdk
                     nokta_verisi = []
                     for i, d in enumerate(sirali_rota):
-                        renk = [46, 204, 113, 240] if i == 0 else ([30, 144, 255, 240] if i == len(sirali_rota) - 1 else)
+                        if i == 0:
+                            renk = list((46, 204, 113, 240))
+                        elif i == len(sirali_rota) - 1:
+                            renk = list((30, 144, 255, 240))
+                        else:
+                            renk = list((255, 75, 75, 240))
+  
                         nokta_verisi.append({
                             "lat": d["enlem"],
                             "lon": d["boylam"],
