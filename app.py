@@ -1428,7 +1428,49 @@ else:
                 else:
                     st.warning("Rota çizmek için en az 2 nokta seçilmelidir.")
         # --- SEKME 1: NORMAL FİRMA LİSTESİ (KIRMIZI / YEŞİL GÖRÜŞÜLDÜ KUTUSU VE SADE NOT DEFTERİ) ---
+        # --- SEKME 1: NORMAL FİRMA LİSTESİ ---
         with tab_liste:
+            # Sağ tarafta sabit duran Yukarı Çık / Aşağı İn ok butonları
+            st.markdown(
+                """
+                <style>
+                .hizli-yon-kutu {
+                    position: fixed;
+                    right: 18px;
+                    bottom: 85px;
+                    z-index: 99999;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 8px;
+                }
+                .hizli-yon-btn {
+                    background-color: #1E90FF;
+                    color: white !important;
+                    text-decoration: none !important;
+                    width: 40px;
+                    height: 40px;
+                    border-radius: 50%;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 18px;
+                    font-weight: bold;
+                    box-shadow: 0 3px 8px rgba(0,0,0,0.3);
+                    cursor: pointer;
+                }
+                .hizli-yon-btn:hover {
+                    background-color: #0b66c3;
+                }
+                </style>
+                <div id="sayfa-en-ust"></div>
+                <div class="hizli-yon-kutu">
+                    <a class="hizli-yon-btn" href="#sayfa-en-ust" title="En Üste Çık">⬆️</a>
+                    <a class="hizli-yon-btn" href="#sayfa-en-alt" title="En Alta İn">⬇️</a>
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
+
             if "rota_havuzu_idleri" not in st.session_state:
                 st.session_state["rota_havuzu_idleri"] = set()
 
@@ -1441,7 +1483,7 @@ else:
                     durum_rozeti = "<span style='background-color:#2ECC71; color:white; padding:2px 8px; border-radius:4px; font-size:12px; font-weight:bold; margin-left:8px;'>✅ GÖRÜŞÜLDÜ</span>"
                     kart_kenar_rengi = "#2ECC71"
                 else:
-                    durum_rozeti = "<span style='background-color:#E74C3C; color:white; padding:2px 8px; border-radius:4px; font-size:12px; font-weight:bold; margin-left:8px;'>🔴 GÖRÜŞÜLMEDİ</span>"
+                    durum_rozeti = ""
                     kart_kenar_rengi = "#E74C3C"
 
                 ust_kart_col1, ust_kart_col2 = st.columns((5.2, 1.5))
@@ -1465,17 +1507,15 @@ else:
                     else:
                         st.session_state["rota_havuzu_idleri"].discard(firma["id"])
 
-                    gor_etiket = "✅ Görüşüldü" if gorusuldu_mu else "🔴 Görüşüldü İşaretle"
+                    gor_etiket = "✅ Görüşüldü" if gorusuldu_mu else "Görüşüldü İşaretle"
                     yeni_gor_durum = st.checkbox(gor_etiket, value=gorusuldu_mu, key=f"gor_chk_{firma['id']}")
                     if yeni_gor_durum != gorusuldu_mu:
                         hedef_durum = "Görüşüldü" if yeni_gor_durum else "Kaydedildi"
                         supabase.table("firmalar").update({"durum": hedef_durum}).eq("id", firma["id"]).execute()
                         st.rerun()
 
-                # Eski kayıtlı notta [STIL:...] etiketi kaldıysa temizle
                 ham_not = firma.get("notlar") or ""
                 temiz_not_metni = re.sub(r"^\[STIL:.*?\]\n?", "", ham_not, flags=re.DOTALL)
-
                 c_not, c_aksiyon = st.columns((4.5, 2.2))
                 with c_not:
                     yeni_not = st.text_area(
@@ -1494,21 +1534,38 @@ else:
                         st.toast("✅ Not kaydedildi!")
 
                     if b_col2.button("🤖 AI Özet", key=f"btn_ai_{firma['id']}", use_container_width=True):
-                        with st.spinner("Analiz ediliyor..."):
+                        with st.spinner("Yapay zeka firmayı inceliyor..."):
                             web_metin = ""
                             if firma.get("web_sitesi"):
                                 try:
                                     w_url = firma["web_sitesi"] if firma["web_sitesi"].startswith("http") else "http://" + firma["web_sitesi"]
-                                    r_web = requests.get(w_url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=5)
-                                    web_metin = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", r_web.text))[:2500]
+                                    r_web = requests.get(w_url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=6)
+                                    web_metin = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", r_web.text))[:3000]
                                 except Exception:
                                     pass
-                            ai_prompt = f"Türk işletmesi analizi yap. Firma: {firma['firma_adi']}, Konum: {firma.get('il', '')}/{firma.get('ilce', '')}, Web: {web_metin or 'Yok'}. Sadece 3 kısa madde yaz: 1. Ne İş Yapar, 2. Ölçeği, 3. İlk Görüşme Cümlesi."
-                            try:
-                                ai_yanit = gemini_client.models.generate_content(model='gemini-2.0-flash', contents=ai_prompt)
-                                st.session_state[f"ai_ozet_{firma['id']}"] = ai_yanit.text
-                            except Exception:
-                                st.session_state[f"ai_ozet_{firma['id']}"] = "AI analizi oluşturulamadı."
+                            ai_prompt = (
+                                f"Aşağıdaki Türk işletmesi hakkında satış odaklı kısa bir özet çıkar:\n"
+                                f"Firma Adı: {firma['firma_adi']}\n"
+                                f"Konum: {firma.get('il', '')} / {firma.get('ilce', '')} - {firma.get('adres', '')}\n"
+                                f"Web Sitesi Metni: {web_metin if web_metin else 'Web sitesi yok, firma adı ve konumundan analiz et.'}\n\n"
+                                f"Lütfen sadece şu 3 maddeyi kısa ve net yaz:\n"
+                                f"1. Ne İş Yapar / Üretir:\n"
+                                f"2. İşletme Ölçeği ve Profili:\n"
+                                f"3. İlk Görüşme / Tanışma Cümlesi:"
+                            )
+                            basarili_ai = False
+                            son_hata = ""
+                            for model_adi in ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-lite"]:
+                                try:
+                                    ai_yanit = gemini_client.models.generate_content(model=model_adi, contents=ai_prompt)
+                                    if ai_yanit and ai_yanit.text:
+                                        st.session_state[f"ai_ozet_{firma['id']}"] = ai_yanit.text
+                                        basarili_ai = True
+                                        break
+                                except Exception as e:
+                                    son_hata = str(e)
+                            if not basarili_ai:
+                                st.session_state[f"ai_ozet_{firma['id']}"] = f"⚠️ AI analizi alınamadı. Teknik detay: {son_hata[:180]}"
 
                     if st.button("🗑️ Firmayı Sil", key=f"btn_sil_{firma['id']}", use_container_width=True):
                         silme_onay_penceresi([firma["id"]], f"'{firma['firma_adi']}' adlı firma")
@@ -1527,8 +1584,8 @@ else:
                         u_lat, u_lon = firma.get("enlem"), firma.get("boylam")
                         if ed_adr.strip() != firma.get("adres", "").strip():
                             bul_u = tekil_harita_sorgusu(f"{ed_ad.strip()} {ed_adr.strip()}") or tekil_harita_sorgusu(ed_adr.strip())
-                            if bul_u and bul_u.get("latitude"):
-                                u_lat, u_lon = bul_u.get("latitude"), bul_u.get("longitude")
+                            if bul_u and bul_u[0].get("latitude"):
+                                u_lat, u_lon = bul_u[0].get("latitude"), bul_u[0].get("longitude")
                         supabase.table("firmalar").update({
                             "firma_adi": ed_ad.strip(),
                             "il": ed_il.strip(),
@@ -1546,3 +1603,6 @@ else:
                 if st.session_state.get(f"ai_ozet_{firma['id']}"):
                     st.info(st.session_state[f"ai_ozet_{firma['id']}"])
                 st.divider()
+
+            # Sayfanın en alt noktası (Aşağı ok butonu buraya kaydırır)
+            st.markdown("<div id='sayfa-en-alt'></div>", unsafe_allow_html=True)
