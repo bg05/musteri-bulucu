@@ -48,7 +48,7 @@ except Exception:
     st.error("API anahtarlarını kontrol edin! Bağlantı kurulamadı.")
     st.stop()
 def gemini_ile_yanit_uret(prompt_metni):
-    """Hesabınıza tanımlı aktif Gemini modellerini otomatik tespit eder ve en güncel Flash modeliyle yanıt üretir."""
+    """Hesabınıza tanımlı aktif Gemini modellerini otomatik tespit eder ve tam yanıt üretir."""
     anahtar = GEMINI_API_KEY.strip().replace('"', '').replace("'", "")
     basliklar = {
         "Content-Type": "application/json",
@@ -58,18 +58,16 @@ def gemini_ile_yanit_uret(prompt_metni):
     t_vertex = "https://aiplatform.googleapis." + "com/v1/publishers/google/models"
 
     aktif_modeller = []
-    # 1. Google'dan bu anahtara açık olan güncel modelleri otomatik çek
     try:
         liste_resp = requests.get(t_gemini, headers=basliklar, timeout=10)
         if liste_resp.status_code == 200:
             for m in liste_resp.json().get("models", []):
                 m_ad = m.get("name", "").replace("models/", "")
-                if "generateContent" in m.get("supportedGenerationMethods", []) and "flash" in m_ad.lower():
+                if "generateContent" in m.get("supportedGenerationMethods", []) and "flash" in m_ad.lower() and "lite" not in m_ad.lower():
                     aktif_modeller.append(f"{t_gemini}/{m_ad}:generateContent")
     except Exception:
         pass
 
-    # 2. Yedek güncel uç noktalar (Gemini 3 ve Gemini 2.5 serisi)
     yedekler = [
         f"{t_gemini}/gemini-3-flash:generateContent",
         f"{t_gemini}/gemini-3-flash-preview:generateContent",
@@ -79,29 +77,32 @@ def gemini_ile_yanit_uret(prompt_metni):
     ]
     tum_uc_noktalar = list(dict.fromkeys(aktif_modeller + yedekler))
 
+    istek_govdesi = {
+        "contents": [{"role": "user", "parts": [{"text": prompt_metni}]}],
+        "generationConfig": {
+            "maxOutputTokens": 1500,
+            "temperature": 0.4,
+            "thinkingConfig": {"thinkingBudget": 0}
+        }
+    }
+
     son_hata = ""
     for url in tum_uc_noktalar:
         try:
-            resp = requests.post(
-                url,
-                headers=basliklar,
-                json={"contents": [{"role": "user", "parts": [{"text": prompt_metni}]}]},
-                timeout=20
-            )
+            resp = requests.post(url, headers=basliklar, json=istek_govdesi, timeout=25)
             if resp.status_code == 200:
                 data = resp.json()
                 adaylar = data.get("candidates", [])
                 if adaylar:
                     parcalar = adaylar[0].get("content", {}).get("parts", [])
-                    if parcalar and parcalar[0].get("text"):
-                        return True, parcalar[0]["text"]
+                    tam_yazi = "".join([p.get("text", "") for p in parcalar if not p.get("thought")]).strip()
+                    if len(tam_yazi) > 10:
+                        return True, tam_yazi
             else:
                 son_hata = f"Kod {resp.status_code} ({url.split('/')[-1]}): {resp.text[:140]}"
         except Exception as e:
             son_hata = str(e)[:140]
     return False, son_hata
-
-
 
 ##########   2. parca   #########
 # ==========================================
