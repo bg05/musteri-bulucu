@@ -48,21 +48,24 @@ except Exception:
     st.error("API anahtarlarını kontrol edin! Bağlantı kurulamadı.")
     st.stop()
 def gemini_ile_yanit_uret(prompt_metni):
+    """Yeni nesil (AQ.Ab8...) ve standart (AIza...) Google AI Studio anahtarlarını x-goog-api-key başlığı ile çalıştırır."""
     anahtar = GEMINI_API_KEY.strip()
-    taban_1 = "https://generativelanguage.googleapis." + "com/v1beta/models"
-    taban_2 = "https://aiplatform.googleapis." + "com/v1/publishers/google/models"
+    taban = "https://generativelanguage.googleapis." + "com/v1beta/models"
     uc_noktalar = [
-        f"{taban_1}/gemini-2.5-flash:generateContent?key={anahtar}",
-        f"{taban_1}/gemini-2.0-flash:generateContent?key={anahtar}",
-        f"{taban_2}/gemini-2.5-flash:generateContent?key={anahtar}",
-        f"{taban_2}/gemini-2.0-flash:generateContent?key={anahtar}"
+        f"{taban}/gemini-2.5-flash:generateContent",
+        f"{taban}/gemini-2.0-flash:generateContent",
+        f"{taban}/gemini-2.0-flash-lite:generateContent"
     ]
+    basliklar = {
+        "Content-Type": "application/json",
+        "x-goog-api-key": anahtar
+    }
     son_hata = ""
     for url in uc_noktalar:
         try:
             resp = requests.post(
                 url,
-                headers={"Content-Type": "application/json"},
+                headers=basliklar,
                 json={"contents": [{"role": "user", "parts": [{"text": prompt_metni}]}]},
                 timeout=20
             )
@@ -78,6 +81,7 @@ def gemini_ile_yanit_uret(prompt_metni):
         except Exception as e:
             son_hata = str(e)[:150]
     return False, son_hata
+
 
 ##########   2. parca   #########
 # ==========================================
