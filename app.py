@@ -1184,9 +1184,47 @@ else:
                 if st.button(f"🚨 Seçili {len(secilen_idler)} Firmayı Sil", type="primary"):
                     silme_onay_penceresi(secilen_idler, f"Seçtiğiniz {len(secilen_idler)} adet firma")
 
-        # --- SEKME 4: AKILLI ROTA HARİTASI (GERÇEK YOL GÜZERGAHI) ---
+                # --- SEKME 4: AKILLI ROTA HARİTASI (EV / İŞ YERİ BAŞLANGIÇ & DÖNÜŞ DESTEKLİ) ---
         with tab_rota:
-            st.info("Ziyaret etmek istediğiniz 2 veya daha fazla firmayı işaretleyin; sistem gerçek yol ağından en kısa rotayı çizsin:")
+            ev_kayit = next((k for k in tum_kayitlar if k.get("place_id") == "sabit_konum_ev"), None)
+            is_kayit = next((k for k in tum_kayitlar if k.get("place_id") == "sabit_konum_is"), None)
+
+            with st.expander("⚙️ Sabit Ev ve İş Yeri Adreslerimi Ayarla / Güncelle", expanded=(not ev_kayit and not is_kayit)):
+                st.caption("Buraya kaydettiğiniz adresler veritabanında kalıcı olarak saklanır ve rota planlarken doğrudan seçilebilir.")
+                ay_col1, ay_col2 = st.columns(2)
+                yeni_ev_adr = ay_col1.text_input("🏠 Ev Adresim:", value=ev_kayit.get("adres", "") if ev_kayit else "", placeholder="Örn: Küçükyalı Mah. Bağdat Cad. No:10 Maltepe/İstanbul")
+                yeni_is_adr = ay_col2.text_input("🏢 İş Yeri Adresim:", value=is_kayit.get("adres", "") if is_kayit else "", placeholder="Örn: İmes Sanayi Sitesi B Blok Ümraniye/İstanbul")
+
+                if st.button("💾 Ev ve İş Yeri Adreslerini Kalıcı Kaydet", key="btn_sabit_konum_kaydet"):
+                    for kod_id, ad_etiket, girilen_adr in [("sabit_konum_ev", "Evim", yeni_ev_adr), ("sabit_konum_is", "İş Yerim", yeni_is_adr)]:
+                        if girilen_adr.strip():
+                            lat_k, lon_k = None, None
+                            bul_k = tekil_harita_sorgusu(girilen_adr.strip())
+                            if bul_k and bul_k[0].get("latitude"):
+                                lat_k, lon_k = bul_k[0].get("latitude"), bul_k[0].get("longitude")
+                            veri_k = {
+                                "place_id": kod_id,
+                                "firma_adi": f"SABİT KONUM - {ad_etiket}",
+                                "kategori_basligi": "Sabit",
+                                "bolge": "Sabit",
+                                "il": "Sabit",
+                                "ilce": "Sabit",
+                                "alt_klasor": "Sabit",
+                                "telefon": "Yok",
+                                "email": "Yok",
+                                "adres": girilen_adr.strip(),
+                                "web_sitesi": "",
+                                "enlem": lat_k,
+                                "boylam": lon_k,
+                                "durum": "SabitKonum",
+                                "notlar": ""
+                            }
+                            supabase.table("firmalar").upsert([veri_k], on_conflict="place_id").execute()
+                    st.success("Ev ve İş Yeri adresleriniz kalıcı olarak kaydedildi!")
+                    time.sleep(0.8)
+                    st.rerun()
+
+            st.info("Ziyaret etmek istediğiniz firmaları işaretleyin; başlangıç ve dönüş noktanızı seçerek rotanızı oluşturun:")
             secilen_rota_firmalari = []
             r_cols = st.columns(2)
             for idx_r, f in enumerate(filtrelenmis):
@@ -1194,9 +1232,25 @@ else:
                 if r_cols[idx_r % 2].checkbox(etiket_r, key=f"rota_chk_{f['id']}"):
                     secilen_rota_firmalari.append(f)
 
-            if len(secilen_rota_firmalari) >= 2:
-                baslangic_secenekleri = ["Otomatik (En Uygun Sıra)"] + [f["firma_adi"] for f in secilen_rota_firmalari]
-                secilen_baslangic = st.selectbox("🚩 İlk Ziyaret Edilecek (Başlangıç) Firma:", baslangic_secenekleri)
+            if len(secilen_rota_firmalari) >= 1:
+                baslangic_secenekleri = ["Otomatik (Seçili İlk Firma)"]
+                if ev_kayit and ev_kayit.get("enlem"):
+                    baslangic_secenekleri.append("🏠 Evim")
+                if is_kayit and is_kayit.get("enlem"):
+                    baslangic_secenekleri.append("🏢 İş Yerim")
+                baslangic_secenekleri.extend([f["firma_adi"] for f in secilen_rota_firmalari])
+
+                donus_secenekleri = ["Dönüş Yok (Son Firmada Bitir)"]
+                if ev_kayit and ev_kayit.get("enlem"):
+                    donus_secenekleri.append("🏠 Evime Dön")
+                if is_kayit and is_kayit.get("enlem"):
+                    donus_secenekleri.append("🏢 İş Yerime Dön")
+
+                r_sec_col1, r_sec_col2 = st.columns(2)
+                with r_sec_col1:
+                    secilen_baslangic = st.selectbox("🚩 Başlangıç Noktası:", baslangic_secenekleri)
+                with r_sec_col2:
+                    secilen_donus = st.selectbox("🏁 Dönüş / Bitiş Noktası:", donus_secenekleri)
 
                 koordinatli_duraklar = []
                 for rf in secilen_rota_firmalari:
@@ -1211,22 +1265,41 @@ else:
                         rf_kopya["enlem"] = float(lat)
                         rf_kopya["boylam"] = float(lon)
                         koordinatli_duraklar.append(rf_kopya)
+                        baslangic_noktasi = None
+                if secilen_baslangic == "🏠 Evim" and ev_kayit:
+                    baslangic_noktasi = {"id": "ev_bas", "firma_adi": "🏠 Evim (Başlangıç)", "adres": ev_kayit["adres"], "enlem": float(ev_kayit["enlem"]), "boylam": float(ev_kayit["boylam"])}
+                elif secilen_baslangic == "🏢 İş Yerim" and is_kayit:
+                    baslangic_noktasi = {"id": "is_bas", "firma_adi": "🏢 İş Yerim (Başlangıç)", "adres": is_kayit["adres"], "enlem": float(is_kayit["enlem"]), "boylam": float(is_kayit["boylam"])}
 
-                if len(koordinatli_duraklar) >= 2:
-                    if secilen_baslangic != "Otomatik (En Uygun Sıra)":
-                        ilk_durak = next((d for d in koordinatli_duraklar if d["firma_adi"] == secilen_baslangic), koordinatli_duraklar[0])
+                donus_noktasi = None
+                if secilen_donus == "🏠 Evime Dön" and ev_kayit:
+                    donus_noktasi = {"id": "ev_bit", "firma_adi": "🏠 Evim (Dönüş)", "adres": ev_kayit["adres"], "enlem": float(ev_kayit["enlem"]), "boylam": float(ev_kayit["boylam"])}
+                elif secilen_donus == "🏢 İş Yerime Dön" and is_kayit:
+                    donus_noktasi = {"id": "is_bit", "firma_adi": "🏢 İş Yerim (Dönüş)", "adres": is_kayit["adres"], "enlem": float(is_kayit["enlem"]), "boylam": float(is_kayit["boylam"])}
+
+                toplam_nokta_sayisi = len(koordinatli_duraklar) + (1 if baslangic_noktasi else 0) + (1 if donus_noktasi else 0)
+
+                if toplam_nokta_sayisi >= 2 and len(koordinatli_duraklar) >= 1:
+                    if baslangic_noktasi:
+                        sirali_rota = [baslangic_noktasi]
+                        kalanlar = list(koordinatli_duraklar)
                     else:
-                        ilk_durak = koordinatli_duraklar[0]
+                        if secilen_baslangic != "Otomatik (Seçili İlk Firma)":
+                            ilk_durak = next((d for d in koordinatli_duraklar if d["firma_adi"] == secilen_baslangic), koordinatli_duraklar[0])
+                        else:
+                            ilk_durak = koordinatli_duraklar[0]
+                        sirali_rota = [ilk_durak]
+                        kalanlar = [d for d in koordinatli_duraklar if d["id"] != ilk_durak["id"]]
 
-                    sirali_rota = [ilk_durak]
-                    kalanlar = [d for d in koordinatli_duraklar if d["id"] != ilk_durak["id"]]
                     while kalanlar:
                         son = sirali_rota[-1]
                         en_yakin = min(kalanlar, key=lambda x: mesafe_hesapla_km(son["enlem"], son["boylam"], x["enlem"], x["boylam"]))
                         sirali_rota.append(en_yakin)
                         kalanlar.remove(en_yakin)
 
-                    # OSRM ile Gerçek Yol Geometrisi, Mesafe (km) ve Süre (dk) Hesapla
+                    if donus_noktasi:
+                        sirali_rota.append(donus_noktasi)
+
                     yol_koordinatlari = []
                     toplam_yol_km = 0.0
                     toplam_sure_dk = 0
@@ -1234,7 +1307,7 @@ else:
 
                     try:
                         koordinat_str = ";".join([f"{d['boylam']},{d['enlem']}" for d in sirali_rota])
-                        osrm_url = f"http://project-osrm.org{koordinat_str}?overview=full&geometries=geojson"
+                        osrm_url = "http://router." + f"project-osrm.org/route/v1/driving/{koordinat_str}?overview=full&geometries=geojson"
                         osrm_resp = requests.get(osrm_url, timeout=8)
                         if osrm_resp.status_code == 200 and osrm_resp.json().get("routes"):
                             route_data = osrm_resp.json()["routes"][0]
@@ -1249,7 +1322,6 @@ else:
                     except Exception:
                         pass
 
-                    # OSRM yanıt vermezse kuş uçuşu yedek çizgi kullan
                     if not yol_koordinatlari:
                         yol_koordinatlari = [[d["boylam"], d["enlem"]] for d in sirali_rota]
                         for idx_l in range(len(sirali_rota) - 1):
@@ -1277,7 +1349,6 @@ else:
                             renk = list((30, 144, 255, 240))
                         else:
                             renk = list((255, 75, 75, 240))
-  
                         nokta_verisi.append({
                             "lat": d["enlem"],
                             "lon": d["boylam"],
@@ -1292,14 +1363,14 @@ else:
                     orta_lon = sum(d["boylam"] for d in sirali_rota) / len(sirali_rota)
 
                     st.pydeck_chart(pdk.Deck(
-                        map_style="https://cartocdn.com",
+                        map_style="https://basemaps." + "https://cartocdn.com",
                         initial_view_state=pdk.ViewState(latitude=orta_lat, longitude=orta_lon, zoom=12, pitch=0),
                         layers=[
                             pdk.Layer(
                                 "PathLayer",
                                 data=yol_katmani_verisi,
                                 get_path="path",
-                                get_color=[0, 102, 255, 220],
+                                get_color=list((0, 102, 255, 220)),
                                 width_scale=10,
                                 width_min_pixels=4,
                             ),
@@ -1318,17 +1389,16 @@ else:
                                 get_position="[lon, lat]",
                                 get_text="numara",
                                 get_size=14,
-                                get_color=[255, 255, 255, 255],
+                                get_color=list((255, 255, 255, 255)),
                                 get_alignment_baseline="'center'",
                             )
                         ],
                         tooltip={"text": "{ad}\n{adres}"}
                     ))
-                    st.caption("🟢 Yeşil: Başlangıç (1. Durak) | 🔴 Kırmızı: Ara Duraklar | 🔵 Mavi: Son Durak")
+                    st.caption("🟢 Yeşil: Başlangıç (1. Durak) | 🔴 Kırmızı: Ara Duraklar | 🔵 Mavi: Son / Dönüş Durağı")
                 else:
-                    st.warning("Seçilen firmaların harita koordinatları bulunamadı.")
-            elif len(secilen_rota_firmalari) == 1:
-                st.warning("Rota çizmek için en az **2 firma** işaretleyin.")
+                    st.warning("Rota çizmek için en az 2 nokta (örneğin Ev/İş Yeri + 1 Firma veya en az 2 Firma) seçilmelidir.")
+
 
         # --- SEKME 1: NORMAL FİRMA LİSTESİ VE AI ÖZET ---
         with tab_liste:
