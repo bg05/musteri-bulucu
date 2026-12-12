@@ -513,7 +513,10 @@ def ai_ile_derin_firma_kesfet(il_adi, ilce_adi, semt_adi, sektor_adi, ozel_kelim
     if ozel_kelime:
         odak_listesi.append(f"{hedef_yer} - {ozel_kelime}")
     if sektor_adi and sektor_adi != "Tümü (Genel)":
-        odak_listesi.extend([f"{hedef_yer} - {sektor_adi} fabrikaları ve üreticileri", f"{hedef_yer} - {sektor_adi} atölyeleri ve imalathaneleri"])
+        odak_listesi.extend([
+            f"{hedef_yer} - {sektor_adi} fabrikaları ve üreticileri",
+            f"{hedef_yer} - {sektor_adi} atölyeleri ve imalathaneleri"
+        ])
     else:
         endustriyel_kollar = [
             "Makine İmalat ve CNC Torna Atölyeleri",
@@ -537,6 +540,7 @@ def ai_ile_derin_firma_kesfet(il_adi, ilce_adi, semt_adi, sektor_adi, ozel_kelim
     bulunan_ham_yerler = []
     gorulen_isimler = set()
     toplam_adim = len(odak_listesi)
+    st.session_state["son_api_durumu"] = "OK"
 
     for idx, odak in enumerate(odak_listesi):
         if ilerleme_cubugu is not None:
@@ -547,18 +551,22 @@ def ai_ile_derin_firma_kesfet(il_adi, ilce_adi, semt_adi, sektor_adi, ozel_kelim
             f"BENİM FİRMAMIN HİZMETLERİ:\n{kendi_hizmeti}\n\n"
             f"HEDEF ARAMA ODAĞI: {odak}\n\n"
             f"Bu bölgede ve bu alanda gerçekten faaliyet gösteren, benim firmamın hizmetlerine ihtiyaç duyabilecek gerçek işletmeleri listele. Asla hayali firma uydurma.\n"
-            f"Her işletmeyi SADECE şu formatta, satır satır yaz:\n"
-            f"FİRMA ADI | AÇIK ADRES | TELEFON (Biliyorsan yoksa Yok) | WEB SİTESİ (Biliyorsan yoksa Yok)\n"
+            f"Her işletmeyi SADECE şu formatta, satır satır yaz (başka açıklama veya tablo çizgisi koyma):\n"
+            f"FİRMA ADI | AÇIK ADRES ({ilce_adi} / {il_adi}) | TELEFON (Biliyorsan yoksa Yok) | WEB SİTESİ (Biliyorsan yoksa Yok)\n"
         )
         ok_ai, cevap_ai = coklu_ai_yanit_uret(kesif_prompt, secilen_ai_model)
-        if ok_ai:
+        if not ok_ai:
+            st.session_state["son_api_durumu"] = cevap_ai
+        else:
             for satir in cevap_ai.split("\n"):
-                if "|" not in satir:
+                if "|" not in satir or "---" in satir:
                     continue
                 parcalar = [p.strip().lstrip("-*0123456789. ") for p in satir.split("|")]
-                if len(parcalar) >= 2 and len(parcalar[0]) > 3:
+                if len(parcalar) >= 2 and len(parcalar[0]) > 3 and "FİRMA ADI" not in parcalar[0].upper():
                     f_ad = parcalar[0]
                     f_adr = parcalar[1]
+                    if ascii_normalize(il_adi) not in ascii_normalize(f_adr):
+                        f_adr = f"{f_adr} - {ilce_adi}/{il_adi}".strip(" -/")
                     f_tel = parcalar[2] if len(parcalar) > 2 else "Yok"
                     f_web = parcalar[3] if len(parcalar) > 3 and "http" in parcalar[3].lower() else ""
                     norm_key = ascii_normalize(f_ad)[:25]
@@ -577,6 +585,7 @@ def ai_ile_derin_firma_kesfet(il_adi, ilce_adi, semt_adi, sektor_adi, ozel_kelim
         time.sleep(0.5)
 
     return bulunan_ham_yerler
+
 # 9. PARÇA
 tum_kayitlar_res = supabase.table("firmalar").select("*").order("olusturulma_tarihi", desc=True).execute()
 tum_kayitlar = tum_kayitlar_res.data
