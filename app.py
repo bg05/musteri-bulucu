@@ -43,8 +43,6 @@ try:
 except Exception:
     st.error("API anahtarlarını kontrol edin! Bağlantı kurulamadı.")
     st.stop()
-
-
 # 2. PARÇA
 def gemini_ile_yanit_uret(prompt_metni):
     anahtar = GEMINI_API_KEY.strip().replace('"', '').replace("'", "")
@@ -124,7 +122,6 @@ def coklu_ai_yanit_uret(prompt_metni, secilen_model="Google Gemini (Ücretsiz - 
         return False, f"OpenRouter Hata ({resp.status_code}): {resp.text[:140]}"
     except Exception as e:
         return False, str(e)[:140]
-
 # 3. PARÇA
 def ascii_normalize(metin):
     if not metin:
@@ -192,8 +189,6 @@ def ilce_semtlerini_getir(il_adi, ilce_adi):
     if ok_s:
         return sorted(list(set([tr_capitalize(x.strip().replace("Mahallesi", "").strip()) for x in cevap_s.split(",") if x.strip()])))
     return []
-
-
 # 4. PARÇA
 def mesafe_hesapla_km(lat1, lon1, lat2, lon2):
     if None in (lat1, lon1, lat2, lon2):
@@ -260,8 +255,6 @@ def web_sitesinden_email_bul(url):
         return ", ".join(list(gecerli)[:2]) if gecerli else "Bulunamadı"
     except Exception:
         return "Erişilemedi"
-
-
 # 5. PARÇA
 def bolge_koordinat_getir(yer_adi):
     try:
@@ -350,8 +343,6 @@ def google_bilgi_paneli_ara(ozel_kelime, il_adi, ilce_adi, semt_adi, key_idx=0):
         except Exception:
             pass
     return bulunan_kartlar
-
-
 # 6. PARÇA
 def yandex_ve_ek_kaynak_ara(hedef_yer, sektor_sorgu, key_idx=0):
     url = "https://google." + "serper.dev/search"
@@ -430,8 +421,6 @@ def bolge_ic_noktalarini_getir(hedef_yer):
     if ok_b:
         return [x.strip() for x in cevap_b.split(",") if x.strip()][:30]
     return []
-
-
 # 7. PARÇA
 def derin_firma_ara(hedef_yer, sektor_sorgu, arama_modu="Süper Derin", alt_semtler=None, ilerleme_cubugu=None, il_adi="", ilce_adi="", semt_adi="", ozel_kelime=""):
     sorgular = []
@@ -444,7 +433,7 @@ def derin_firma_ara(hedef_yer, sektor_sorgu, arama_modu="Süper Derin", alt_semt
 
     if ozel_kelime:
         for yer in google_bilgi_paneli_ara(ozel_kelime, il_adi, ilce_adi, semt_adi, 0):
-            p_id = str(yer.get("cid") or (yer.get("title") or "") + (yer.get("address") or ""))
+            p_id = str(yer.get("cid") or yer.get("title") + yer.get("address", ""))
             if p_id not in gorulen_idler:
                 gorulen_idler.add(p_id)
                 tum_yerler.append(yer)
@@ -494,7 +483,7 @@ def derin_firma_ara(hedef_yer, sektor_sorgu, arama_modu="Süper Derin", alt_semt
             if ilerleme_cubugu is not None:
                 ilerleme_cubugu.progress(min(tamamlanan / toplam_gorev, 0.90), text=f"Google Haritalar: {tamamlanan}/{len(gorevler)} sorgu | Bulunan: {len(tum_yerler)}")
             for yer in future.result():
-                p_id = str(yer.get("cid") or (yer.get("title") or "") + (yer.get("address") or ""))
+                p_id = str(yer.get("cid") or yer.get("title") + yer.get("address", ""))
                 if p_id not in gorulen_idler:
                     gorulen_idler.add(p_id)
                     tum_yerler.append(yer)
@@ -517,8 +506,6 @@ def derin_firma_ara(hedef_yer, sektor_sorgu, arama_modu="Süper Derin", alt_semt
                 tum_yerler.append(yer)
 
     return tum_yerler
-
-
 # 8. PARÇA
 def ai_ile_derin_firma_kesfet(il_adi, ilce_adi, semt_adi, sektor_adi, ozel_kelime, kendi_hizmeti, secilen_ai_model, derinlik_seviyesi, alt_semtler, ilerleme_cubugu):
     hedef_yer = f"{semt_adi} {ilce_adi} {il_adi}".strip() if semt_adi else (f"{ilce_adi} {il_adi}".strip() if ilce_adi else il_adi)
@@ -590,8 +577,6 @@ def ai_ile_derin_firma_kesfet(il_adi, ilce_adi, semt_adi, sektor_adi, ozel_kelim
         time.sleep(0.5)
 
     return bulunan_ham_yerler
-
-
 # 9. PARÇA
 tum_kayitlar_res = supabase.table("firmalar").select("*").order("olusturulma_tarihi", desc=True).execute()
 tum_kayitlar = tum_kayitlar_res.data
@@ -690,8 +675,6 @@ with st.sidebar.expander("💼 Kendi Firma / Hizmet Bilgim", expanded=(not bool(
         st.success("Kaydedildi!")
         time.sleep(0.6)
         st.rerun()
-
-
 # 10. PARÇA
 if st.session_state["aktif_ekran"] == "arama":
     st.title("🔍 Akıllı İl / İlçe / Semt ve Sektör Bazlı Firma Keşfi")
@@ -756,7 +739,6 @@ if st.session_state["aktif_ekran"] == "arama":
         ai_ara_tiklandi = st.button("🧠 AI ile Derin Ara (Serper Harcamaz)", type="secondary", use_container_width=True)
 
     sonuc_konteyneri = st.empty()
-
 # 11. PARÇA
     if ara_tiklandi or ai_ara_tiklandi:
         if not girilen_il:
@@ -833,8 +815,9 @@ if st.session_state["aktif_ekran"] == "arama":
                     "boylam": yer.get("longitude")
                 })
             st.session_state["arama_sonuclari"] = islenmis_liste
+            st.session_state["son_secilen_il"] = girilen_il
+            st.session_state["son_secilen_ilce"] = secilen_ilce if not secilen_ilce.startswith("Tüm İlçeler") else ""
             st.session_state["son_secilen_semt"] = secilen_semt if secilen_semt != "Tüm Semtler" else ""
-
 # 12. PARÇA
     with sonuc_konteyneri.container():
         if st.session_state.get("arama_yapildi_mi") and not st.session_state.get("arama_sonuclari"):
@@ -876,18 +859,50 @@ if st.session_state["aktif_ekran"] == "arama":
 
             yeni_sayisi = len([x for x in gosterilen_sonuclar if "YENİ" in x["Durum"]])
             st.info(f"Listelenen: **{len(gosterilen_sonuclar)}** / Toplam: **{len(tum_sonuclar)}** (**{yeni_sayisi}** yeni).")
-
 # 13. PARÇA
             if gosterilen_sonuclar:
                 df = pd.DataFrame(gosterilen_sonuclar)
                 duzenlenen_df = st.data_editor(df.drop(columns=["place_id", "enlem", "boylam"]), use_container_width=True, hide_index=True)
-                mevcut_klasorler = sorted(list(set((k.get("alt_klasor") or "Genel").strip() for k in tum_kayitlar)))
-                k_col1, k_col2 = st.columns(2)
-                secilen_mevcut_ak = k_col1.selectbox("Kayıt Edilecek Alt Klasör:", ["Yeni Klasör Adı Yaz..."] + mevcut_klasorler, key="arama_ak_sec")
-                hedef_alt_klasor = k_col2.text_input("Yeni Alt Klasör Adı:", value=st.session_state.get("son_secilen_semt", ""), key="arama_ak_yeni") if secilen_mevcut_ak == "Yeni Klasör Adı Yaz..." else secilen_mevcut_ak
+
+                # Sol menüde seçili il ve ilçe altında gerçekten kayıtlı olan alt klasörleri süz
+                aktif_arama_il = st.session_state.get("son_secilen_il", girilen_il)
+                aktif_arama_ilce = st.session_state.get("son_secilen_ilce", "")
+                sol_menu_alt_klasorler = sorted(list(set(
+                    (k.get("alt_klasor") or "Genel").strip()
+                    for k in tum_kayitlar
+                    if k.get("durum") == "Kaydedildi"
+                    and k.get("il") == aktif_arama_il
+                    and (not aktif_arama_ilce or k.get("ilce") == aktif_arama_ilce)
+                )))
+                if "Genel" not in sol_menu_alt_klasorler:
+                    sol_menu_alt_klasorler.insert(0, "Genel")
+
+                if "gecici_yeni_alt_klasorler" not in st.session_state:
+                    st.session_state["gecici_yeni_alt_klasorler"] = []
+                for ek_ak in st.session_state["gecici_yeni_alt_klasorler"]:
+                    if ek_ak not in sol_menu_alt_klasorler:
+                        sol_menu_alt_klasorler.append(ek_ak)
+
+                k_col1, k_col2, k_col3 = st.columns((2.2, 2, 1.3))
+                with k_col1:
+                    varsayilan_idx = 0
+                    if st.session_state.get("son_olusan_alt_klasor") in sol_menu_alt_klasorler:
+                        varsayilan_idx = sol_menu_alt_klasorler.index(st.session_state["son_olusan_alt_klasor"])
+                    secilen_hedef_klasor = st.selectbox("📂 Kaydedilecek Alt Klasör (Sol Menüdekiler):", sol_menu_alt_klasorler, index=varsayilan_idx, key="arama_ak_sec")
+                with k_col2:
+                    yeni_ak_girisi = st.text_input("Yeni Alt Klasör Adı Oluştur:", placeholder="Örn: Tuzla Otomasyoncular", key="arama_ak_yeni_inp")
+                with k_col3:
+                    st.write("")
+                    if st.button("➕ Alt Klasörü Ekle", use_container_width=True):
+                        if yeni_ak_girisi.strip():
+                            yeni_ad_temiz = yeni_ak_girisi.strip()
+                            if yeni_ad_temiz not in st.session_state["gecici_yeni_alt_klasorler"]:
+                                st.session_state["gecici_yeni_alt_klasorler"].append(yeni_ad_temiz)
+                            st.session_state["son_olusan_alt_klasor"] = yeni_ad_temiz
+                            st.rerun()
 
                 if st.button("💾 Seçili Yeni Firmaları Klasöre Kaydet", type="primary"):
-                    kayit_klasor_adi = hedef_alt_klasor.strip() or "Genel"
+                    kayit_klasor_adi = secilen_hedef_klasor.strip() or "Genel"
                     toplu_veriler = []
                     secili_indeksler = []
                     for tablo_idx, row in duzenlenen_df.iterrows():
@@ -920,6 +935,8 @@ if st.session_state["aktif_ekran"] == "arama":
                         st.success(f"{len(toplu_veriler)} firma '{kayit_klasor_adi}' klasörüne kaydedildi!")
                         time.sleep(0.8)
                         st.rerun()
+                    else:
+                        st.warning("Kaydedilecek seçili yeni firma bulunamadı.")
 
     st.divider()
     with st.expander("➕ Manuel Firma Ekle", expanded=False):
@@ -959,8 +976,6 @@ if st.session_state["aktif_ekran"] == "arama":
                 st.success("Eklendi!")
                 time.sleep(0.6)
                 st.rerun()
-
-
 # 14. PARÇA
 else:
     @st.dialog("⚠️ Silme Onayı")
@@ -1008,7 +1023,6 @@ else:
             "🗑️ Toplu Silme",
             "🗺️ Akıllı Rota Haritası"
         ])
-
 # 15. PARÇA
         with tab_ai_ele:
             hedef_eleme_klasoru = st.selectbox("Uygun Olmayan Firmalar Hangi Ana Klasöre Taşınsın?", ozel_ana_klasorler, key="ai_ele_hedef_kl")
@@ -1043,12 +1057,11 @@ else:
                 for e_id in secilen_elenen_idler:
                     supabase.table("firmalar").update({"durum": hedef_eleme_klasoru}).eq("id", e_id).execute()
                 st.rerun()
-
 # 16. PARÇA
         with tab_tasi:
             tasi_col1, tasi_col2 = st.columns(2)
             hedef_ana_kl = tasi_col1.selectbox("Hedef Ana Klasör:", ["Değiştirme", "Kaydedildi", "Görüşüldü"] + ozel_ana_klasorler, key="tasi_ana_kl_sec")
-            mevcut_ak_list = sorted(list(set((k.get("alt_klasor") or "Genel").strip() for k in tum_kayitlar)))
+            mevcut_ak_list = sorted(list(set((k.get("alt_klasor") or "Genel").strip() for k in tum_kayitlar if sec_il == "Tümü" or k.get("il") == sec_il)))
             sec_ak_hedef = tasi_col2.selectbox("Hedef Alt Klasör:", ["Değiştirme", "Yeni Alt Klasör Yaz..."] + mevcut_ak_list, key="tasi_ak_sec")
             yeni_ak_isim = st.text_input("Yeni Alt Klasör Adı:") if sec_ak_hedef == "Yeni Alt Klasör Yaz..." else ""
 
@@ -1080,7 +1093,6 @@ else:
             secilen_idler = [f["id"] for f in filtrelenmis if st.checkbox(f"{f['firma_adi']} - {f.get('adres', '')}", key=f"sil_chk_{f['id']}")]
             if secilen_idler and st.button(f"🚨 Seçili {len(secilen_idler)} Firmayı Sil", type="primary"):
                 silme_onay_penceresi(secilen_idler, f"{len(secilen_idler)} adet firma")
-
 # 17. PARÇA
         with tab_rota:
             ev_kayit = next((k for k in tum_kayitlar if k.get("place_id") == "sabit_konum_ev"), None)
@@ -1127,7 +1139,6 @@ else:
                 for idx_r, hf in enumerate(havuz_firmalari):
                     if r_cols[idx_r % 2].checkbox(f"✅ {hf['firma_adi']} ({hf.get('ilce', '')})", value=True, key=f"alt_rota_chk_{hf['id']}"):
                         secilen_rota_firmalari.append(hf)
-
 # 18. PARÇA
             if len(secilen_rota_firmalari) >= 1:
                 baslangic_secenekleri = ["Otomatik (Seçili İlk Firma)"]
@@ -1222,7 +1233,7 @@ else:
                         nokta_verisi.append({"lat": d["enlem"], "lon": d["boylam"], "numara": str(i + 1), "ad": f"{i+1}. {d['firma_adi']}", "adres": d.get("adres", ""), "renk": renk})
 
                     st.pydeck_chart(pdk.Deck(
-                        map_style="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+                        map_style="https://basemaps." + "https://cartocdn.com",
                         initial_view_state=pdk.ViewState(latitude=sum(d["enlem"] for d in sirali_rota)/len(sirali_rota), longitude=sum(d["boylam"] for d in sirali_rota)/len(sirali_rota), zoom=12, pitch=0),
                         layers=[
                             pdk.Layer("PathLayer", data=[{"path": yol_koordinatlari}], get_path="path", get_color=list((0, 102, 255, 220)), width_scale=10, width_min_pixels=4),
@@ -1245,7 +1256,6 @@ else:
                                     n_lat, n_lon = bul_yeni[0].get("latitude"), bul_yeni[0].get("longitude")
                                 supabase.table("firmalar").update({"adres": yeni_r_adr.strip(), "ilce": yeni_r_ilce.strip(), "bolge": yeni_r_ilce.strip(), "enlem": n_lat, "boylam": n_lon}).eq("id", rf_duz["id"]).execute()
                                 st.rerun()
-
 # 19. PARÇA
         with tab_liste:
             st.markdown(
@@ -1298,7 +1308,6 @@ else:
                     if yeni_gor_durum != gorusuldu_mu:
                         supabase.table("firmalar").update({"durum": "Görüşüldü" if yeni_gor_durum else "Kaydedildi"}).eq("id", firma["id"]).execute()
                         st.rerun()
-
 # 20. PARÇA
                 temiz_not_metni = re.sub(r"^\[STIL:.*?\]\n?", "", firma.get("notlar") or "", flags=re.DOTALL)
                 c_not, c_aksiyon = st.columns((4.5, 2.2))
