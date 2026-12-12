@@ -65,6 +65,9 @@ def gemini_ile_yanit_uret(prompt_metni):
         f"{t_gemini}/gemini-3-flash-preview:generateContent",
         f"{t_gemini}/gemini-2.0-flash:generateContent"
     ]
+
+
+
     tum_uc_noktalar = list(dict.fromkeys(aktif_modeller + yedekler))
 
     istek_govdesi = {
