@@ -84,44 +84,42 @@ def gemini_ile_yanit_uret(prompt_metni):
             if not son_hata:
                 son_hata = str(e)[:160]
     return False, son_hata
-
-
-
-
-
-
-
-
-
 def coklu_ai_yanit_uret(prompt_metni, secilen_model="Google Gemini (Ücretsiz - Mevcut Anahtar)"):
     if "Gemini" in secilen_model:
         return gemini_ile_yanit_uret(prompt_metni)
     if not OPENROUTER_API_KEY:
-        return False, "Bu model için Streamlit Secrets bölümüne ücretsiz 'OPENROUTER_API_KEY' eklemelisiniz (veya Google Gemini seçin)."
+        return False, "Bu model için Streamlit Secrets bölümüne ücretsiz 'OPENROUTER_API_KEY' eklemelisiniz."
 
     model_haritasi = {
-        "DeepSeek (Ücretsiz - OpenRouter)": "deepseek/deepseek-chat:free",
-        "Meta Llama 3.3 70B (Ücretsiz - OpenRouter)": "meta-llama/llama-3.3-70b-instruct:free",
-        "Qwen 2.5 72B (Ücretsiz - OpenRouter)": "qwen/qwen-2.5-72b-instruct:free",
-        "Kimi / Moonshot (Ücretsiz - OpenRouter)": "moonshotai/moonlight-16b-a3b-instruct:free"
+        "DeepSeek (Ücretsiz - OpenRouter)": ["deepseek/deepseek-r1-0528:free", "deepseek/deepseek-r1:free", "openrouter/free"],
+        "Meta Llama 3.3 70B (Ücretsiz - OpenRouter)": ["meta-llama/llama-3.3-70b-instruct:free", "openrouter/free"],
+        "Qwen 2.5 72B (Ücretsiz - OpenRouter)": ["qwen/qwen3-32b:free", "qwen/qwen-2.5-72b-instruct:free", "openrouter/free"],
+        "Kimi / Moonshot (Ücretsiz - OpenRouter)": ["openrouter/free", "google/gemma-3-27b-it:free"]
     }
-    or_model_kodu = model_haritasi.get(secilen_model, "deepseek/deepseek-chat:free")
+    denenecek_modeller = model_haritasi.get(secilen_model, ["openrouter/free"])
 
-    try:
-        or_url = "https://openrouter." + "ai/api/v1/chat/completions"
-        resp = requests.post(
-            or_url,
-            headers={"Authorization": f"Bearer {OPENROUTER_API_KEY}", "Content-Type": "application/json"},
-            json={"model": or_model_kodu, "messages": [{"role": "user", "content": prompt_metni}], "temperature": 0.3},
-            timeout=30
-        )
-        if resp.status_code == 200:
-            icerik = resp.json().get("choices", [{}])[0].get("message", {}).get("content", "")
-            if icerik.strip():
-                return True, icerik.strip()
-        return False, f"OpenRouter Hata ({resp.status_code}): {resp.text[:140]}"
-    except Exception as e:
-        return False, str(e)[:140]
+    son_hata = ""
+    or_url = "https://openrouter." + "ai/api/v1/chat/completions"
+    for or_model_kodu in denenecek_modeller:
+        try:
+            resp = requests.post(
+                or_url,
+                headers={"Authorization": f"Bearer {OPENROUTER_API_KEY}", "Content-Type": "application/json"},
+                json={"model": or_model_kodu, "messages": [{"role": "user", "content": prompt_metni}], "temperature": 0.3},
+                timeout=35
+            )
+            if resp.status_code == 200:
+                icerik = resp.json().get("choices", [{}])[0].get("message", {}).get("content", "")
+                if icerik and icerik.strip():
+                    return True, icerik.strip()
+            else:
+                son_hata = f"OpenRouter Hata ({resp.status_code}): {resp.text[:140]}"
+        except Exception as e:
+            son_hata = str(e)[:140]
+    return False, son_hata
+
+
+
 # 3. PARÇA
 def ascii_normalize(metin):
     if not metin:
