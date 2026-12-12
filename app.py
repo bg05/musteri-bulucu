@@ -1059,30 +1059,114 @@ else:
                 st.rerun()
 # 16. PARÇA
         with tab_tasi:
-            tasi_col1, tasi_col2 = st.columns(2)
-            hedef_ana_kl = tasi_col1.selectbox("Hedef Ana Klasör:", ["Değiştirme", "Kaydedildi", "Görüşüldü"] + ozel_ana_klasorler, key="tasi_ana_kl_sec")
-            mevcut_ak_list = sorted(list(set((k.get("alt_klasor") or "Genel").strip() for k in tum_kayitlar if sec_il == "Tümü" or k.get("il") == sec_il)))
-            sec_ak_hedef = tasi_col2.selectbox("Hedef Alt Klasör:", ["Değiştirme", "Yeni Alt Klasör Yaz..."] + mevcut_ak_list, key="tasi_ak_sec")
-            yeni_ak_isim = st.text_input("Yeni Alt Klasör Adı:") if sec_ak_hedef == "Yeni Alt Klasör Yaz..." else ""
+            st.info("Seçtiğiniz firmaları isterseniz sol menüdeki bir **Üst Klasöre (Ana Klasör)** isterseniz bir **Alt Klasöre** taşıyabilir, aynı ekrandan yeni klasör oluşturabilirsiniz:")
+            
+            tasi_tur = st.radio(
+                "🎯 Taşıma Hedefi Seçin:",
+                ["📂 Üst Klasöre Taşı (Ana Klasör)", "🏷️ Alt Klasöre Taşı (Semt / Etiket)"],
+                horizontal=True,
+                key="tasi_hedef_turu_radio"
+            )
+
+            if "gecici_alt_klasorler_tasi" not in st.session_state:
+                st.session_state["gecici_alt_klasorler_tasi"] = []
+
+            t_col1, t_col2, t_col3 = st.columns((2.2, 2, 1.3))
+
+            if tasi_tur == "📂 Üst Klasöre Taşı (Ana Klasör)":
+                ust_klasor_etiketleri = {
+                    "Kaydedildi": "📁 Kayıtlı Firmalar",
+                    "Görüşüldü": "🤝 Görüşülen Firmalar"
+                }
+                for okl in ozel_ana_klasorler:
+                    ust_klasor_etiketleri[okl] = f"🗂️ {okl}"
+
+                ust_kod_listesi = list(ust_klasor_etiketleri.keys())
+                varsayilan_ust_idx = 0
+                if st.session_state.get("son_olusan_ust_kl") in ust_kod_listesi:
+                    varsayilan_ust_idx = ust_kod_listesi.index(st.session_state["son_olusan_ust_kl"])
+
+                with t_col1:
+                    secilen_hedef_kod = st.selectbox(
+                        "Hedef Üst Klasör:",
+                        ust_kod_listesi,
+                        index=varsayilan_ust_idx,
+                        format_func=lambda x: ust_klasor_etiketleri.get(x, x),
+                        key="tasi_ust_sec_box"
+                    )
+                with t_col2:
+                    yeni_ust_girisi = st.text_input("Yeni Üst Klasör Adı:", placeholder="Örn: Teklif Verilenler, VIP, Önemsiz", key="tasi_yeni_ust_inp")
+                with t_col3:
+                    st.write("")
+                    if st.button("➕ Üst Klasör Oluştur", use_container_width=True, key="btn_tasi_ust_ekle"):
+                        y_ust = yeni_ust_girisi.strip()
+                        if y_ust and y_ust not in ("Kaydedildi", "Görüşüldü", "SabitKonum"):
+                            if y_ust not in ozel_ana_klasorler:
+                                ozel_ana_klasorler.append(y_ust)
+                                ana_klasorleri_kaydet(ozel_ana_klasorler)
+                            st.session_state["son_olusan_ust_kl"] = y_ust
+                            st.success(f"'{y_ust}' üst klasörü oluşturuldu!")
+                            time.sleep(0.5)
+                            st.rerun()
+            else:
+                alt_kl_listesi = sorted(list(set(
+                    (k.get("alt_klasor") or "Genel").strip()
+                    for k in tum_kayitlar
+                    if (sec_il == "Tümü" or k.get("il") == sec_il)
+                    and (sec_ilce == "Tümü" or k.get("ilce") == sec_ilce)
+                )))
+                if "Genel" not in alt_kl_listesi:
+                    alt_kl_listesi.insert(0, "Genel")
+                for gak in st.session_state["gecici_alt_klasorler_tasi"]:
+                    if gak not in alt_kl_listesi:
+                        alt_kl_listesi.append(gak)
+
+                varsayilan_alt_idx = 0
+                if st.session_state.get("son_olusan_alt_kl_tasi") in alt_kl_listesi:
+                    varsayilan_alt_idx = alt_kl_listesi.index(st.session_state["son_olusan_alt_kl_tasi"])
+
+                with t_col1:
+                    secilen_hedef_kod = st.selectbox(
+                        "Hedef Alt Klasör:",
+                        alt_kl_listesi,
+                        index=varsayilan_alt_idx,
+                        key="tasi_alt_sec_box"
+                    )
+                with t_col2:
+                    yeni_alt_girisi = st.text_input("Yeni Alt Klasör Adı:", placeholder="Örn: İmes Sanayi, Tuzla OSB", key="tasi_yeni_alt_inp")
+                with t_col3:
+                    st.write("")
+                    if st.button("➕ Alt Klasör Oluştur", use_container_width=True, key="btn_tasi_alt_ekle"):
+                        y_alt = yeni_alt_girisi.strip()
+                        if y_alt:
+                            if y_alt not in st.session_state["gecici_alt_klasorler_tasi"]:
+                                st.session_state["gecici_alt_klasorler_tasi"].append(y_alt)
+                            st.session_state["son_olusan_alt_kl_tasi"] = y_alt
+                            st.success(f"'{y_alt}' alt klasörü oluşturuldu!")
+                            time.sleep(0.5)
+                            st.rerun()
 
             def tasi_hepsini_degistir():
                 for item in filtrelenmis:
                     st.session_state[f"tasi_chk_{item['id']}"] = st.session_state["tasi_tumunu_sec"]
 
-            st.checkbox(f"☑️ Tümünü Seç ({len(filtrelenmis)})", key="tasi_tumunu_sec", on_change=tasi_hepsini_degistir)
-            tasinacak_idler = [f["id"] for f in filtrelenmis if st.checkbox(f"{f['firma_adi']} [{f.get('durum')} > {f.get('alt_klasor') or 'Genel'}]", key=f"tasi_chk_{f['id']}")]
-            if tasinacak_idler and st.button(f"📂 Seçili {len(tasinacak_idler)} Firmayı Taşı", type="primary"):
-                guncelleme = {}
-                if hedef_ana_kl != "Değiştirme":
-                    guncelleme["durum"] = hedef_ana_kl
-                if sec_ak_hedef == "Yeni Alt Klasör Yaz..." and yeni_ak_isim.strip():
-                    guncelleme["alt_klasor"] = yeni_ak_isim.strip()
-                elif sec_ak_hedef not in ("Değiştirme", "Yeni Alt Klasör Yaz..."):
-                    guncelleme["alt_klasor"] = sec_ak_hedef
-                if guncelleme:
+            st.checkbox(f"☑️ Tümünü Seç ({len(filtrelenmis)} Firma)", key="tasi_tumunu_sec", on_change=tasi_hepsini_degistir)
+            tasinacak_idler = []
+            for f in filtrelenmis:
+                mevcut_durum_ad = "Kayıtlı Firmalar" if f.get("durum") == "Kaydedildi" else ("Görüşülen Firmalar" if f.get("durum") == "Görüşüldü" else f.get("durum"))
+                if st.checkbox(f"{f['firma_adi']} [{mevcut_durum_ad} > {f.get('alt_klasor') or 'Genel'}]", key=f"tasi_chk_{f['id']}"):
+                    tasinacak_idler.append(f["id"])
+
+            if tasinacak_idler:
+                hedef_gosterim = ust_klasor_etiketleri.get(secilen_hedef_kod, secilen_hedef_kod) if tasi_tur == "📂 Üst Klasöre Taşı (Ana Klasör)" else secilen_hedef_kod
+                if st.button(f"📂 Seçili {len(tasinacak_idler)} Firmayı '{hedef_gosterim}' Klasörüne Taşı", type="primary"):
+                    guncelleme = {"durum": secilen_hedef_kod} if tasi_tur == "📂 Üst Klasöre Taşı (Ana Klasör)" else {"alt_klasor": secilen_hedef_kod}
                     for t_id in tasinacak_idler:
                         supabase.table("firmalar").update(guncelleme).eq("id", t_id).execute()
+                    st.success(f"{len(tasinacak_idler)} firma '{hedef_gosterim}' klasörüne taşındı!")
+                    time.sleep(0.7)
                     st.rerun()
+        
 
         with tab_sil:
             def sil_hepsini_degistir():
