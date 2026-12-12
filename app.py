@@ -505,6 +505,9 @@ def derin_firma_ara(hedef_yer, sektor_sorgu, arama_modu="Süper Derin", alt_semt
 
     return tum_yerler
 # 8. PARÇA
+
+
+
 def ai_ile_derin_firma_kesfet(il_adi, ilce_adi, semt_adi, sektor_adi, ozel_kelime, kendi_hizmeti, secilen_ai_model, derinlik_seviyesi, alt_semtler, ilerleme_cubugu):
     hedef_yer = f"{semt_adi} {ilce_adi} {il_adi}".strip() if semt_adi else (f"{ilce_adi} {il_adi}".strip() if ilce_adi else il_adi)
     odak_listesi = []
@@ -545,30 +548,38 @@ def ai_ile_derin_firma_kesfet(il_adi, ilce_adi, semt_adi, sektor_adi, ozel_kelim
             ilerleme_cubugu.progress((idx + 1) / toplam_adim, text=f"🧠 {secilen_ai_model} tarıyor ({idx+1}/{toplam_adim}): {odak} | Bulunan: {len(bulunan_ham_yerler)}")
 
         kesif_prompt = (
-            f"Sen Türkiye sanayi ve ticaret veritabanına hakim uzman bir B2B araştırma asistanısın.\n"
-            f"BENİM FİRMAMIN HİZMETLERİ:\n{kendi_hizmeti}\n\n"
-            f"HEDEF ARAMA ODAĞI: {odak}\n\n"
-            f"Bu bölgede ve bu alanda gerçekten faaliyet gösteren, benim firmamın hizmetlerine ihtiyaç duyabilecek gerçek işletmeleri listele. Asla hayali firma uydurma.\n"
-            f"Her işletmeyi SADECE şu formatta, satır satır yaz (başka açıklama veya tablo çizgisi koyma):\n"
-            f"FİRMA ADI | AÇIK ADRES ({ilce_adi} / {il_adi}) | TELEFON (Biliyorsan yoksa Yok) | WEB SİTESİ (Biliyorsan yoksa Yok)\n"
+            f"Türkiye sanayi rehberi uzmanı olarak şu bölgedeki gerçek işletmeleri listele: {odak}\n"
+            f"SADECE aşağıdaki formatta, her satıra bir firma yaz. Başka hiçbir açıklama, başlık veya giriş cümlesi yazma:\n"
+            f"FİRMA ADI | ADRES ({ilce_adi}/{il_adi}) | TELEFON | WEB SİTESİ\n"
+            f"Örnek:\n"
+            f"ABC Makina San. Tic. Ltd. Şti. | İmes Sanayi Sitesi A Blok {ilce_adi}/{il_adi} | 0216 000 00 00 | Yok"
         )
         ok_ai, cevap_ai = coklu_ai_yanit_uret(kesif_prompt, secilen_ai_model)
         if not ok_ai:
             st.session_state["son_api_durumu"] = cevap_ai
         else:
-            for satir in cevap_ai.split("\n"):
-                if "|" not in satir or "---" in satir:
+            # DeepSeek <think> bloklarını temizle
+            temiz_cevap = re.sub(r"<think>.*?</think>", "", cevap_ai, flags=re.DOTALL).strip()
+            for satir in temiz_cevap.split("\n"):
+                satir = satir.strip()
+                if not satir or "---" in satir or "FİRMA ADI" in satir.upper() or "ÖRNEK" in satir.upper():
                     continue
-                parcalar = [p.strip().lstrip("-*0123456789. ") for p in satir.split("|")]
-                if len(parcalar) >= 2 and len(parcalar[0]) > 3 and "FİRMA ADI" not in parcalar[0].upper():
+                if "|" in satir:
+                    parcalar = [p.strip().lstrip("-*•0123456789. ") for p in satir.split("|") if p.strip()]
+                elif " - " in satir:
+                    parcalar = [p.strip().lstrip("-*•0123456789. ") for p in satir.split(" - ") if p.strip()]
+                else:
+                    continue
+
+                if len(parcalar) >= 1 and len(parcalar[0]) > 3:
                     f_ad = parcalar[0]
-                    f_adr = parcalar[1]
+                    f_adr = parcalar[1] if len(parcalar) > 1 else f"{ilce_adi}/{il_adi}"
                     if ascii_normalize(il_adi) not in ascii_normalize(f_adr):
                         f_adr = f"{f_adr} - {ilce_adi}/{il_adi}".strip(" -/")
                     f_tel = parcalar[2] if len(parcalar) > 2 else "Yok"
                     f_web = parcalar[3] if len(parcalar) > 3 and "http" in parcalar[3].lower() else ""
                     norm_key = ascii_normalize(f_ad)[:25]
-                    if norm_key not in gorulen_isimler:
+                    if norm_key and norm_key not in gorulen_isimler:
                         gorulen_isimler.add(norm_key)
                         bulunan_ham_yerler.append({
                             "cid": f"ai_{norm_key}_{ascii_normalize(ilce_adi or il_adi)}",
@@ -580,9 +591,14 @@ def ai_ile_derin_firma_kesfet(il_adi, ilce_adi, semt_adi, sektor_adi, ozel_kelim
                             "longitude": None,
                             "ozel_eslesme": True
                         })
-        time.sleep(0.5)
+        time.sleep(0.4)
 
     return bulunan_ham_yerler
+
+
+
+
+
 
 # 9. PARÇA
 tum_kayitlar_res = supabase.table("firmalar").select("*").order("olusturulma_tarihi", desc=True).execute()
