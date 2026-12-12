@@ -1341,14 +1341,16 @@ else:
                 with st.spinner("Yapay zeka firmaları kriterlerinize göre değerlendiriyor..."):
                     satirlar = [f"{idx}: {f['firma_adi']} | {f.get('adres', '')}" for idx, f in enumerate(filtrelenmis)]
                     toplu_metin = "\n".join(satirlar[:150])
+                    kendi_tanitim = mevcut_hizmet_metni if mevcut_hizmet_metni else "Endüstriyel otomasyon, makine ve elektronik bakım onarım hizmetleri."
                     eleme_prompt = (
-                        "Sen Buluş Otomasyon (endüstriyel makine, PLC, motor sürücü tamiri ve otomasyon projeleri) için müşteri elemesi yapıyorsun.\n"
-                        "Aşağıdaki işletmeleri SADECE firma adı ve adres metnine bakarak incele.\n"
-                        "Üretim, imalat, fabrika, atölye, makine, sanayi, teknik servis olanları TUT.\n"
-                        "Market, kafe, restoran, berber, mağaza, emlak, sıradan ofis gibi otomasyon/makine ihtiyacı olmayanları ELE.\n"
-                        "Sadece ELENMESİ gereken satır numaralarını virgülle ayırarak yaz (Örn: 1, 4, 7). Hiçbiri elenmeyecekse YOK yaz.\n\n"
+                        f"Aşağıda BENİM FİRMAMIN sunduğu ürün ve hizmetlerin tanıtımı yer almaktadır:\n"
+                        f"--- BENİM FİRMAM ---\n{kendi_tanitim}\n---------------------\n\n"
+                        f"GÖREVİN:\n"
+                        f"Aşağıdaki işletme listesini incele. Benim firmamın yukarıdaki hizmetlerine ve çözümlerine ticari olarak ihtiyacı olma ihtimali BULUNMAYAN, faaliyet alanı benim işimle alakasız olan işletmeleri kendi muhakemenle tespit et ve ele.\n"
+                        f"Sadece ELENMESİ gereken satırların başındaki numaraları virgülle ayırarak yaz (Örn: 1, 4, 7). Hiçbiri elenmeyecekse YOK yaz.\n\n"
                         f"{toplu_metin}"
                     )
+
                     ok_el, cevap_el = gemini_ile_yanit_uret(eleme_prompt)
                     if ok_el:
                         elenen_indeksler = set(int(s) for s in re.findall(r"\d+", cevap_el))
