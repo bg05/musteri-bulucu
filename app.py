@@ -799,9 +799,18 @@ if st.session_state["aktif_ekran"] == "arama":
                 norm_adr = ascii_normalize(adres)
                 ozel_eslesme_mi = yer.get("ozel_eslesme", False)
 
-                gecerli_mi, tespit_ilce = esnek_bolge_dogrula(adres, firma_adi, girilen_il, secilen_ilce, secilen_semt, semt_listesi, ozel_eslesme=ozel_eslesme_mi)
+                
+                if ai_ara_tiklandi:
+                    gecerli_mi = True
+                    tespit_ilce = secilen_ilce if not secilen_ilce.startswith("Tüm İlçeler") else "Merkez"
+                else:
+                    gecerli_mi, tespit_ilce = esnek_bolge_dogrula(adres, firma_adi, girilen_il, secilen_ilce, secilen_semt, semt_listesi, ozel_eslesme=ozel_eslesme_mi)
                 if not gecerli_mi:
                     continue
+
+
+
+
                 if semt_adres_sarti and secilen_semt != "Tüm Semtler" and ascii_normalize(secilen_semt) not in norm_adr:
                     continue
 
