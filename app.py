@@ -1358,6 +1358,13 @@ else:
                     else:
                         st.error(f"AI analizi yapılamadı: {cevap_el}")
 
+            def ai_ele_hepsini_degistir():
+                durum = st.session_state["ai_ele_tumunu_sec"]
+                for item in filtrelenmis:
+                    st.session_state[f"ai_ele_chk_{item['id']}"] = durum
+
+            st.checkbox(f"☑️ Tümünü Seç / Kaldır ({len(filtrelenmis)} Firma)", key="ai_ele_tumunu_sec", on_change=ai_ele_hepsini_degistir)
+
             secilen_elenen_idler = []
             for f in filtrelenmis:
                 chk_e_key = f"ai_ele_chk_{f['id']}"
@@ -1373,6 +1380,7 @@ else:
                     st.success(f"{len(secilen_elenen_idler)} firma '{hedef_eleme_klasoru}' klasörüne taşındı!")
                     time.sleep(0.8)
                     st.rerun()
+
 
         # --- GÜNCELLENMİŞ KLASÖRE TAŞIMA SEKMESİ (ANA KLASÖR + ALT KLASÖR DESTEKLİ) ---
         with tab_tasi:
