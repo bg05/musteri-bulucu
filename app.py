@@ -1332,33 +1332,47 @@ else:
             "🗺️ Akıllı Rota Haritası"
         ])
 
-        # --- YENİ SEKME: TOPLU AI SÜZGECİ VE OTOMATİK KLASÖRE TAŞIMA ---
+                # --- YENİ SEKME: TOPLU AI SÜZGECİ VE OTOMATİK KLASÖRE TAŞIMA (TÜM LİSTEYİ OTONOM TARAR) ---
         with tab_ai_ele:
-            st.info("Bu klasördeki firmaları Web'e girmeden sadece isim ve adres metinlerinden analiz ederek Buluş Otomasyon kriterlerine uymayanları (market, ofis, perakende vb.) seçtiğiniz klasöre taşıyabilirsiniz.")
+            st.info("Bu klasördeki TÜM firmaları (sayı sınırı olmadan 50'şerli paketler halinde) analiz ederek, sol menüde tanımladığınız firma profilinize ihtiyacı olmayanları otomatik işaretler.")
             hedef_eleme_klasoru = st.selectbox("Uygun Olmayan Firmalar Hangi Ana Klasöre Taşınsın?", ozel_ana_klasorler, key="ai_ele_hedef_kl")
 
-            if st.button("🤖 Klasördeki Firmaları AI ile Analiz Et ve Uygun Olmayanları İşaretle", type="primary"):
-                with st.spinner("Yapay zeka firmaları kriterlerinize göre değerlendiriyor..."):
-                    satirlar = [f"{idx}: {f['firma_adi']} | {f.get('adres', '')}" for idx, f in enumerate(filtrelenmis)]
-                    toplu_metin = "\n".join(satirlar[:150])
-                    kendi_tanitim = mevcut_hizmet_metni if mevcut_hizmet_metni else "Endüstriyel otomasyon, makine ve elektronik bakım onarım hizmetleri."
+            if st.button("🤖 Klasördeki TÜM Firmaları AI ile Analiz Et ve Uygun Olmayanları İşaretle", type="primary"):
+                toplam_f = len(filtrelenmis)
+                paket_boyutu = 50
+                tum_elenen_indeksler = set()
+                ai_bar = st.progress(0.0, text=f"0 / {toplam_f} firma analiz ediliyor...")
+                kendi_tanitim = mevcut_hizmet_metni if mevcut_hizmet_metni else "Endüstriyel otomasyon, makine ve elektronik bakım onarım hizmetleri."
+
+                for baslangic in range(0, toplam_f, paket_boyutu):
+                    bitis = min(baslangic + paket_boyutu, toplam_f)
+                    paket_satirlar = [
+                        f"{idx}: {filtrelenmis[idx]['firma_adi']} | {filtrelenmis[idx].get('adres', '')}"
+                        for idx in range(baslangic, bitis)
+                    ]
+                    toplu_metin = "\n".join(paket_satirlar)
                     eleme_prompt = (
                         f"Aşağıda BENİM FİRMAMIN sunduğu ürün ve hizmetlerin tanıtımı yer almaktadır:\n"
                         f"--- BENİM FİRMAM ---\n{kendi_tanitim}\n---------------------\n\n"
                         f"GÖREVİN:\n"
-                        f"Aşağıdaki işletme listesini incele. Benim firmamın yukarıdaki hizmetlerine ve çözümlerine ticari olarak ihtiyacı olma ihtimali BULUNMAYAN, faaliyet alanı benim işimle alakasız olan işletmeleri kendi muhakemenle tespit et ve ele.\n"
+                        f"Aşağıdaki işletme listesini SADECE firma adı ve adres metnine bakarak incele. Web araması yapma.\n"
+                        f"Benim firmamın yukarıdaki hizmetlerine ve çözümlerine ticari olarak ihtiyacı olma ihtimali BULUNMAYAN, faaliyet alanı benim işimle alakasız olan işletmeleri kendi muhakemenle tespit et ve ele.\n"
                         f"Sadece ELENMESİ gereken satırların başındaki numaraları virgülle ayırarak yaz (Örn: 1, 4, 7). Hiçbiri elenmeyecekse YOK yaz.\n\n"
                         f"{toplu_metin}"
                     )
-
                     ok_el, cevap_el = gemini_ile_yanit_uret(eleme_prompt)
                     if ok_el:
-                        elenen_indeksler = set(int(s) for s in re.findall(r"\d+", cevap_el))
-                        for idx, f in enumerate(filtrelenmis):
-                            st.session_state[f"ai_ele_chk_{f['id']}"] = (idx in elenen_indeksler)
-                        st.success(f"Analiz tamamlandı! Kriterlerinize uymayan **{len(elenen_indeksler)}** firma aşağıda otomatik işaretlendi.")
-                    else:
-                        st.error(f"AI analizi yapılamadı: {cevap_el}")
+                        for s in re.findall(r"\d+", cevap_el):
+                            num = int(s)
+                            if baslangic <= num < bitis:
+                                tum_elenen_indeksler.add(num)
+                    ai_bar.progress(bitis / toplam_f, text=f"{bitis} / {toplam_f} firma incelendi... (Şu ana kadar elenen: {len(tum_elenen_indeksler)})")
+                    time.sleep(0.5)
+
+                ai_bar.empty()
+                for idx, f in enumerate(filtrelenmis):
+                    st.session_state[f"ai_ele_chk_{f['id']}"] = (idx in tum_elenen_indeksler)
+                st.success(f"Tamamı tarandı! **{toplam_f}** firma içinden hizmetlerinize uygun olmayan **{len(tum_elenen_indeksler)}** firma otomatik işaretlendi.")
 
             def ai_ele_hepsini_degistir():
                 durum = st.session_state["ai_ele_tumunu_sec"]
@@ -1382,6 +1396,7 @@ else:
                     st.success(f"{len(secilen_elenen_idler)} firma '{hedef_eleme_klasoru}' klasörüne taşındı!")
                     time.sleep(0.8)
                     st.rerun()
+
 
 
         # --- GÜNCELLENMİŞ KLASÖRE TAŞIMA SEKMESİ (ANA KLASÖR + ALT KLASÖR DESTEKLİ) ---
