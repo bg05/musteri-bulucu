@@ -720,6 +720,39 @@ def derin_firma_ara(hedef_yer, sektor_sorgu, arama_modu="Süper Derin", alt_semt
 tum_kayitlar_res = supabase.table("firmalar").select("*").order("olusturulma_tarihi", desc=True).execute()
 tum_kayitlar = tum_kayitlar_res.data
 
+# ==========================================
+# 3. VERİLERİ ÇEKME VE DİNAMİK ANA KLASÖR AĞACI
+# ==========================================
+tum_kayitlar_res = supabase.table("firmalar").select("*").order("olusturulma_tarihi", desc=True).execute()
+tum_kayitlar = tum_kayitlar_res.data
+
+# Kullanıcının oluşturduğu özel ana klasörleri veritabanından oku
+ozel_klasor_kaydi = next((k for k in tum_kayitlar if k.get("place_id") == "sabit_ozel_ana_klasorler"), None)
+ozel_ana_klasorler = [x.strip() for x in (ozel_klasor_kaydi.get("notlar", "") if ozel_klasor_kaydi else "").split(",") if x.strip()]
+if "Önemsiz" not in ozel_ana_klasorler:
+    ozel_ana_klasorler.append("Önemsiz")
+
+def ana_klasorleri_kaydet(yeni_liste):
+    temiz = list(dict.fromkeys([x.strip() for x in yeni_liste if x.strip()]))
+    veri_kl = {
+        "place_id": "sabit_ozel_ana_klasorler",
+        "firma_adi": "SABİT - ANA KLASÖRLER",
+        "kategori_basligi": "Sabit",
+        "bolge": "Sabit",
+        "il": "Sabit",
+        "ilce": "Sabit",
+        "alt_klasor": "Sabit",
+        "telefon": "Yok",
+        "email": "Yok",
+        "adres": "Sabit",
+        "web_sitesi": "",
+        "enlem": None,
+        "boylam": None,
+        "durum": "SabitKonum",
+        "notlar": ", ".join(temiz)
+    }
+    supabase.table("firmalar").upsert([veri_kl], on_conflict="place_id").execute()
+
 kayitli_liste = [k for k in tum_kayitlar if k["durum"] == "Kaydedildi"]
 gorusulen_liste = [k for k in tum_kayitlar if k["durum"] == "Görüşüldü"]
 
@@ -759,6 +792,42 @@ def yan_menu_agaci(liste, durum_kodu, baslik_ikon, baslik_adi):
 
 yan_menu_agaci(kayitli_liste, "Kaydedildi", "📁", "Kayıtlı Firmalar")
 yan_menu_agaci(gorusulen_liste, "Görüşüldü", "🤝", "Görüşülen Firmalar")
+
+# Kullanıcının Oluşturduğu Özel Ana Klasörleri Sol Menüde Listele
+for ozel_kl in ozel_ana_klasorler:
+    ozel_kl_liste = [k for k in tum_kayitlar if k.get("durum") == ozel_kl]
+    yan_menu_agaci(ozel_kl_liste, ozel_kl, "🗂️", ozel_kl)
+
+# Sol Menüde Ana Klasör Oluşturma / Düzenleme / Silme Paneli
+st.sidebar.divider()
+with st.sidebar.expander("⚙️ Ana Klasör Ekle / Düzenle / Sil", expanded=False):
+    yeni_kl_adi = st.text_input("Yeni Ana Klasör Adı:", placeholder="Örn: Önemsiz, Teklif, VIP")
+    if st.button("➕ Ana Klasör Oluştur", use_container_width=True):
+        if yeni_kl_adi.strip() and yeni_kl_adi.strip() not in ("Kaydedildi", "Görüşüldü", "SabitKonum"):
+            ozel_ana_klasorler.append(yeni_kl_adi.strip())
+            ana_klasorleri_kaydet(ozel_ana_klasorler)
+            st.success(f"'{yeni_kl_adi.strip()}' klasörü eklendi!")
+            time.sleep(0.5)
+            st.rerun()
+
+    if ozel_ana_klasorler:
+        sec_duz_kl = st.selectbox("Düzenlenecek / Silinecek Klasör:", ozel_ana_klasorler)
+        degisen_kl_adi = st.text_input("Yeni Adı:", value=sec_duz_kl, key="kl_rename_inp")
+        k_b1, k_b2 = st.columns(2)
+        if k_b1.button("✏️ Adını Değiştir", use_container_width=True):
+            if degisen_kl_adi.strip() and degisen_kl_adi.strip() != sec_duz_kl:
+                supabase.table("firmalar").update({"durum": degisen_kl_adi.strip()}).eq("durum", sec_duz_kl).execute()
+                guncel_kl = [degisen_kl_adi.strip() if x == sec_duz_kl else x for x in ozel_ana_klasorler]
+                ana_klasorleri_kaydet(guncel_kl)
+                st.rerun()
+        if k_b2.button("🗑️ Klasörü Sil", use_container_width=True):
+            supabase.table("firmalar").update({"durum": "Kaydedildi"}).eq("durum", sec_duz_kl).execute()
+            guncel_kl = [x for x in ozel_ana_klasorler if x != sec_duz_kl]
+            ana_klasorleri_kaydet(guncel_kl)
+            if st.session_state["aktif_ekran"] == sec_duz_kl:
+                st.session_state["aktif_ekran"] = "Kaydedildi"
+            st.rerun()
+
 
 st.sidebar.divider()
 kendi_hizmet_kaydi = next((k for k in tum_kayitlar if k.get("place_id") == "sabit_kendi_hizmetim"), None)
@@ -998,6 +1067,34 @@ if st.session_state["aktif_ekran"] == "arama":
                 gosterilen_sonuclar = tum_sonuclar
 
             yeni_sayisi = len([x for x in gosterilen_sonuclar if "YENİ" in x["Durum"]])
+
+            if st.button("🤖 AI ile Buluş Otomasyon'a Uygun Olmayanları Ele (Kotadan Harcamaz)", type="secondary"):
+                with st.spinner("Yapay zeka sadece firma adı ve adreslerinden üretim/otomasyon uygunluğunu eliyor..."):
+                    satirlar = [f"{idx}: {x['Firma Adı']} | {x['Adres']}" for idx, x in enumerate(tum_sonuclar)]
+                    toplu_metin = "\n".join(satirlar[:150])
+                    eleme_prompt = (
+                        "Sen Buluş Otomasyon (endüstriyel makine, PLC, motor sürücü tamiri ve otomasyon projeleri) için ön eleme yapıyorsun.\n"
+                        "Aşağıdaki işletme listesini SADECE isim ve adres metnine bakarak incele. Web araması yapma.\n"
+                        "Bünyesinde üretim bandı, makine, fabrika, atölye, imalat, teknik servis olma ihtimali olanları TUT.\n"
+                        "Market, bakkal, kafe, restoran, berber, kuaför, emlak, giyim mağazası, sıradan ofis gibi perakende/hizmet yerlerini ELE.\n"
+                        "Sadece ELENMESİ gereken satırların başındaki numaraları virgülle ayırarak yaz (Örn: 0, 3, 5, 12). Hiçbiri elenmeyecekse YOK yaz.\n\n"
+                        f"{toplu_metin}"
+                    )
+                    basarili_el, elenen_cevap = gemini_ile_yanit_uret(eleme_prompt)
+                    if basarili_el:
+                        elenen_idler = [int(s) for s in re.findall(r"\d+", elenen_cevap)]
+                        elendi_sayac = 0
+                        for e_idx in elenen_idler:
+                            if 0 <= e_idx < len(st.session_state["arama_sonuclari"]):
+                                st.session_state["arama_sonuclari"][e_idx]["Kaydet"] = False
+                                st.session_state["arama_sonuclari"][e_idx]["Durum"] = "⚪ AI ELEDİ (Uygun Değil)"
+                                elendi_sayac += 1
+                        st.success(f"🤖 AI Ön Eleme Tamamlandı: **{elendi_sayac}** adet uygun olmayan (market/ofis/perakende) işletmenin kayıt tiki kaldırıldı!")
+                        time.sleep(0.8)
+                        st.rerun()
+                    else:
+                        st.warning(f"AI eleme şu an yapılamadı: {elenen_cevap}")
+
             st.info(f"Listelenen: **{len(gosterilen_sonuclar)}** / Toplam Bulunan: **{len(tum_sonuclar)}** işletme (**{yeni_sayisi}** tanesi yeni).")
             
             if gosterilen_sonuclar:
@@ -1166,10 +1263,17 @@ else:
     sec_ilce = st.session_state["secili_ilce"]
     sec_ak = st.session_state.get("secili_alt_klasor", "Tümü")
     
-    baslik_ikon = "📁 Kayıtlı Firmalar" if aktif_durum == "Kaydedildi" else "🤝 Görüşülen Firmalar"
+    if aktif_durum == "Kaydedildi":
+     baslik_ikon = "📁 Kayıtlı Firmalar"
+    elif aktif_durum == "Görüşüldü":
+     baslik_ikon = "🤝 Görüşülen Firmalar"
+    else:
+     baslik_ikon = f"🗂️ {aktif_durum}"
+
     konum_yolu = "Tüm Şehirler" if sec_il == "Tümü" else (f"{sec_il} > Tüm İlçeler" if sec_ilce == "Tümü" else (f"{sec_il} > {sec_ilce}" if sec_ak == "Tümü" else f"{sec_il} > {sec_ilce} > 🏷️ {sec_ak}"))
-    
-    havuz = kayitli_liste if aktif_durum == "Kaydedildi" else gorusulen_liste
+
+    havuz = [k for k in tum_kayitlar if k.get("durum") == aktif_durum]
+
     bolge_filtrelenmis = [
         k for k in havuz 
         if (sec_il == "Tümü" or (k.get("il") or "Diğer") == sec_il)
@@ -1220,23 +1324,66 @@ else:
             filtrelenmis = sorted(benzer_liste, key=lambda x: ascii_normalize(x.get("firma_adi", "")))
             st.warning(f"👯 Benzer veya aynı olan **{len(filtrelenmis)}** kayıt süzüldü.")
 
-        tab_liste, tab_tasi, tab_sil, tab_rota = st.tabs([
+        tab_liste, tab_ai_ele, tab_tasi, tab_sil, tab_rota = st.tabs([
             f"📋 Firma Listesi ({len(filtrelenmis)})",
-            "📂 Özel Klasöre Taşı",
-            "🗑️ Toplu Silme Modu",
+            "🤖 Toplu AI Süzgeci & Eleme",
+            "📂 Klasöre Taşı",
+            "🗑️ Toplu Silme",
             "🗺️ Akıllı Rota Haritası"
         ])
 
-        # --- SEKME 2: ÖZEL KLASÖRE TAŞIMA ---
+        # --- YENİ SEKME: TOPLU AI SÜZGECİ VE OTOMATİK KLASÖRE TAŞIMA ---
+        with tab_ai_ele:
+            st.info("Bu klasördeki firmaları Web'e girmeden sadece isim ve adres metinlerinden analiz ederek Buluş Otomasyon kriterlerine uymayanları (market, ofis, perakende vb.) seçtiğiniz klasöre taşıyabilirsiniz.")
+            hedef_eleme_klasoru = st.selectbox("Uygun Olmayan Firmalar Hangi Ana Klasöre Taşınsın?", ozel_ana_klasorler, key="ai_ele_hedef_kl")
+
+            if st.button("🤖 Klasördeki Firmaları AI ile Analiz Et ve Uygun Olmayanları İşaretle", type="primary"):
+                with st.spinner("Yapay zeka firmaları kriterlerinize göre değerlendiriyor..."):
+                    satirlar = [f"{idx}: {f['firma_adi']} | {f.get('adres', '')}" for idx, f in enumerate(filtrelenmis)]
+                    toplu_metin = "\n".join(satirlar[:150])
+                    eleme_prompt = (
+                        "Sen Buluş Otomasyon (endüstriyel makine, PLC, motor sürücü tamiri ve otomasyon projeleri) için müşteri elemesi yapıyorsun.\n"
+                        "Aşağıdaki işletmeleri SADECE firma adı ve adres metnine bakarak incele.\n"
+                        "Üretim, imalat, fabrika, atölye, makine, sanayi, teknik servis olanları TUT.\n"
+                        "Market, kafe, restoran, berber, mağaza, emlak, sıradan ofis gibi otomasyon/makine ihtiyacı olmayanları ELE.\n"
+                        "Sadece ELENMESİ gereken satır numaralarını virgülle ayırarak yaz (Örn: 1, 4, 7). Hiçbiri elenmeyecekse YOK yaz.\n\n"
+                        f"{toplu_metin}"
+                    )
+                    ok_el, cevap_el = gemini_ile_yanit_uret(eleme_prompt)
+                    if ok_el:
+                        elenen_indeksler = set(int(s) for s in re.findall(r"\d+", cevap_el))
+                        for idx, f in enumerate(filtrelenmis):
+                            st.session_state[f"ai_ele_chk_{f['id']}"] = (idx in elenen_indeksler)
+                        st.success(f"Analiz tamamlandı! Kriterlerinize uymayan **{len(elenen_indeksler)}** firma aşağıda otomatik işaretlendi.")
+                    else:
+                        st.error(f"AI analizi yapılamadı: {cevap_el}")
+
+            secilen_elenen_idler = []
+            for f in filtrelenmis:
+                chk_e_key = f"ai_ele_chk_{f['id']}"
+                if chk_e_key not in st.session_state:
+                    st.session_state[chk_e_key] = False
+                if st.checkbox(f"{f['firma_adi']} — ({f.get('adres', '')})", key=chk_e_key):
+                    secilen_elenen_idler.append(f["id"])
+
+            if secilen_elenen_idler:
+                if st.button(f"🗂️ İşaretli {len(secilen_elenen_idler)} Firmayı '{hedef_eleme_klasoru}' Klasörüne Taşı", type="primary"):
+                    for e_id in secilen_elenen_idler:
+                        supabase.table("firmalar").update({"durum": hedef_eleme_klasoru}).eq("id", e_id).execute()
+                    st.success(f"{len(secilen_elenen_idler)} firma '{hedef_eleme_klasoru}' klasörüne taşındı!")
+                    time.sleep(0.8)
+                    st.rerun()
+
+        # --- GÜNCELLENMİŞ KLASÖRE TAŞIMA SEKMESİ (ANA KLASÖR + ALT KLASÖR DESTEKLİ) ---
         with tab_tasi:
-            st.info("Özel bir alt klasöre taşımak istediğiniz firmaları işaretleyin:")
-            tasi_col1, tasi_col2 = st.columns([2, 2])
+            st.info("Seçtiğiniz firmaları hem başka bir **Ana Klasöre** (Önemsiz, Görüşüldü, Kayıtlı vb.) hem de **Alt Klasöre** taşıyabilirsiniz:")
+            tasi_col1, tasi_col2 = st.columns(2)
+            tum_ana_klasor_secenekleri = ["Değiştirme (Mevcut Kalsın)", "Kaydedildi", "Görüşüldü"] + ozel_ana_klasorler
+            hedef_ana_kl = tasi_col1.selectbox("Hedef Ana Klasör:", tum_ana_klasor_secenekleri, key="tasi_ana_kl_sec")
+
             mevcut_ak_list = sorted(list(set((k.get("alt_klasor") or "Genel").strip() for k in tum_kayitlar)))
-            sec_ak_hedef = tasi_col1.selectbox("Hedef Klasör Seç:", ["Yeni Klasör Oluştur..."] + mevcut_ak_list, key="tasi_ak_sec")
-            if sec_ak_hedef == "Yeni Klasör Oluştur...":
-                yeni_ak_isim = tasi_col2.text_input("Yeni Klasör Adı Yazın:", placeholder="Örn: Kiçiköy, Tekstil Firmaları", key="tasi_ak_yeni")
-            else:
-                yeni_ak_isim = sec_ak_hedef
+            sec_ak_hedef = tasi_col2.selectbox("Hedef Alt Klasör (Semt/Etiket):", ["Değiştirme (Mevcut Kalsın)", "Yeni Alt Klasör Yaz..."] + mevcut_ak_list, key="tasi_ak_sec")
+            yeni_ak_isim = st.text_input("Yeni Alt Klasör Adı:", placeholder="Örn: İmes, Tuzla OSB") if sec_ak_hedef == "Yeni Alt Klasör Yaz..." else ""
 
             def tasi_hepsini_degistir():
                 durum = st.session_state["tasi_tumunu_sec"]
@@ -1246,19 +1393,29 @@ else:
             st.checkbox(f"☑️ Tümünü Seç ({len(filtrelenmis)} Firma)", key="tasi_tumunu_sec", on_change=tasi_hepsini_degistir)
             tasinacak_idler = []
             for f in filtrelenmis:
-                mevcut_etiket = f.get("alt_klasor") or "Genel"
-                if st.checkbox(f"{f['firma_adi']} [Mevcut: {mevcut_etiket}]", key=f"tasi_chk_{f['id']}"):
+                mevcut_etiket = f"{f.get('durum')} > {f.get('alt_klasor') or 'Genel'}"
+                if st.checkbox(f"{f['firma_adi']} [{mevcut_etiket}]", key=f"tasi_chk_{f['id']}"):
                     tasinacak_idler.append(f["id"])
 
             if tasinacak_idler:
-                if not yeni_ak_isim.strip():
-                    st.warning("Lütfen sağ kutuya hedef klasör adını yazın.")
-                elif st.button(f"📂 Seçili {len(tasinacak_idler)} Firmayı '{yeni_ak_isim.strip()}' Klasörüne Taşı", type="primary"):
-                    for t_id in tasinacak_idler:
-                        supabase.table("firmalar").update({"alt_klasor": yeni_ak_isim.strip()}).eq("id", t_id).execute()
-                    st.success(f"{len(tasinacak_idler)} firma '{yeni_ak_isim.strip()}' klasörüne taşındı!")
-                    time.sleep(0.8)
-                    st.rerun()
+                if st.button(f"📂 Seçili {len(tasinacak_idler)} Firmayı Taşı", type="primary"):
+                    guncelleme_verisi = {}
+                    if hedef_ana_kl != "Değiştirme (Mevcut Kalsın)":
+                        guncelleme_verisi["durum"] = hedef_ana_kl
+                    if sec_ak_hedef == "Yeni Alt Klasör Yaz..." and yeni_ak_isim.strip():
+                        guncelleme_verisi["alt_klasor"] = yeni_ak_isim.strip()
+                    elif sec_ak_hedef not in ("Değiştirme (Mevcut Kalsın)", "Yeni Alt Klasör Yaz..."):
+                        guncelleme_verisi["alt_klasor"] = sec_ak_hedef
+
+                    if guncelleme_verisi:
+                        for t_id in tasinacak_idler:
+                            supabase.table("firmalar").update(guncelleme_verisi).eq("id", t_id).execute()
+                        st.success(f"{len(tasinacak_idler)} firma başarıyla taşındı!")
+                        time.sleep(0.8)
+                        st.rerun()
+                    else:
+                        st.warning("Lütfen en az bir hedef ana klasör veya alt klasör seçin.")
+
 
         # --- SEKME 3: TOPLU SİLME MODU ---
         with tab_sil:
