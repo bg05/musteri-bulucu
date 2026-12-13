@@ -1196,6 +1196,7 @@ if st.session_state["aktif_ekran"] == "home":
     ]
     font_idx = font_secenekleri.index(varsayilan_font) if varsayilan_font in font_secenekleri else 0
 
+    # 1. AYRI KUTU: Notu ve Görünüm Ayarlarını Düzenle
     with st.expander("✏️ Notu ve Görünüm Ayarlarını Düzenle", expanded=(not bool(temiz_defter_metni.strip()))):
         st_c1, st_c2, st_c3, st_c4, st_c5 = st.columns((2.2, 1.3, 1.2, 1.1, 1.1))
         sec_font = st_c1.selectbox("🔤 Font Çeşidi:", font_secenekleri, index=font_idx, key="nd_font")
@@ -1248,29 +1249,31 @@ if st.session_state["aktif_ekran"] == "home":
             time.sleep(0.5)
             st.rerun()
 
-    # Kayıtlı Not Kartı (Her zaman görünür, linkler tıklanabilir ve yan sekmede açılır)
+    # 2. AYRI KUTU: Kayıtlı Not Kartı (Bağımsız Açılır / Kapanır)
     if temiz_defter_metni.strip():
-        kacirilmis_metin = (
-            temiz_defter_metni
-            .replace("&", "&amp;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
-        )
-        linkli_html = re.sub(
-            r"(https?://[^\s<]+|www\.[^\s<]+)",
-            lambda m: f'<a href="{m.group(0) if m.group(0).startswith("http") else "http://" + m.group(0)}" target="_blank" style="color: #60a5fa; text-decoration: underline; font-weight: bold;">{m.group(0)}</a>',
-            kacirilmis_metin
-        ).replace("\n", "<br>")
+        with st.expander("📌 Kayıtlı Notumu Göster / Gizle", expanded=False):
+            kacirilmis_metin = (
+                temiz_defter_metni
+                .replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+            )
+            linkli_html = re.sub(
+                r"(https?://[^\s<]+|www\.[^\s<]+)",
+                lambda m: f'<a href="{m.group(0) if m.group(0).startswith("http") else "http://" + m.group(0)}" target="_blank" style="color: #60a5fa; text-decoration: underline; font-weight: bold;">{m.group(0)}</a>',
+                kacirilmis_metin
+            ).replace("\n", "<br>")
 
-        kalinlik_css = "bold" if varsayilan_kalin else "normal"
-        st.markdown(
-            f"""
-            <div style="background-color: {varsayilan_arka_renk}; color: {varsayilan_yazi_renk}; font-family: {varsayilan_font}; font-size: {varsayilan_boyut}px; font-weight: {kalinlik_css}; padding: 18px 20px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.15); line-height: 1.6; word-wrap: break-word;">
-                {linkli_html}
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+            kalinlik_css = "bold" if varsayilan_kalin else "normal"
+            st.markdown(
+                f"""
+                <div style="background-color: {varsayilan_arka_renk}; color: {varsayilan_yazi_renk}; font-family: {varsayilan_font}; font-size: {varsayilan_boyut}px; font-weight: {kalinlik_css}; padding: 18px 20px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.15); line-height: 1.6; word-wrap: break-word;">
+                    {linkli_html}
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
+
 
 
 
