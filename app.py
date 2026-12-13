@@ -627,13 +627,12 @@ def ai_ile_derin_firma_kesfet(il_adi, ilce_adi, semt_adi, sektor_adi, ozel_kelim
     for idx, odak in enumerate(odak_listesi):
         if ilerleme_cubugu is not None:
             ilerleme_cubugu.progress((idx + 1) / toplam_adim, text=f"🧠 {secilen_ai_model} tarıyor ({idx+1}/{toplam_adim}): {odak} | Bulunan: {len(bulunan_ham_yerler)}")
-
+# buradan
         kesif_prompt = (
-            f"Türkiye sanayi rehberi uzmanı olarak SADECE gerçekten var olduğundan %100 emin olduğun işletmeleri yaz: {odak}\n"
-            f"KURALLAR:\n"
-            f"- Bilmiyorsan asla açıklama yapma, 'üzgünüm' veya 'yöntem' yazma, sadece boş bırak.\n"
-            f"- Her satırda MUTLAKA '|' işareti kullan ve şu formatta yaz:\n"
-            f"GERÇEK FİRMA ADI | AÇIK ADRES ({ilce_adi}/{il_adi}) | TELEFON | WEB SİTESİ\n"
+            f"Türkiye sanayi rehberi uzmanı olarak {odak} bölgesindeki bilinen gerçek işletmeleri listele.\n"
+            f"Her satıra bir firma yaz ve bilgileri '|' işaretiyle ayır:\n"
+            f"FİRMA ADI | AÇIK ADRES ({ilce_adi}/{il_adi}) | TELEFON | WEB SİTESİ\n"
+            f"Not: Giriş veya açıklama cümlesi yazma, doğrudan firmaları sırala."
         )
         ok_ai, cevap_ai = coklu_ai_yanit_uret(kesif_prompt, secilen_ai_model)
         if not ok_ai:
@@ -642,12 +641,18 @@ def ai_ile_derin_firma_kesfet(il_adi, ilce_adi, semt_adi, sektor_adi, ozel_kelim
             temiz_cevap = re.sub(r"<think>.*?</think>", "", cevap_ai, flags=re.DOTALL).strip()
             for satir in temiz_cevap.split("\n"):
                 satir = re.sub(r"^[\d\-\*\•\.\)\s]+", "", satir).strip()
-                if "|" not in satir or len(satir) < 12:
+                if len(satir) < 8 or set(satir) <= {"-", "|", " ", ":"}:
                     continue
                 if any(yk in satir.lower() for yk in yasakli_ifadeler):
                     continue
 
-                parcalar = [p.strip().replace("**", "") for p in satir.split("|")]
+                if "|" in satir:
+                    parcalar = [p.strip().replace("**", "") for p in satir.split("|")]
+                elif " - " in satir:
+                    parcalar = [p.strip().replace("**", "") for p in satir.split(" - ")]
+                else:
+                    continue
+
                 f_ad = parcalar[0].strip()
                 if len(f_ad) < 4 or len(f_ad) > 75 or f_ad.endswith(":") or f_ad.endswith("."):
                     continue
@@ -671,6 +676,7 @@ def ai_ile_derin_firma_kesfet(il_adi, ilce_adi, semt_adi, sektor_adi, ozel_kelim
                         "longitude": None,
                         "ozel_eslesme": True
                     })
+
         time.sleep(0.4)
 
     return bulunan_ham_yerler
