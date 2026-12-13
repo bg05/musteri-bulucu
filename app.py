@@ -7,6 +7,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from supabase import create_client, Client
 from google import genai
 import pandas as pd
+from datetime import datetime, timedelta
+import streamlit.components.v1 as components
 
 SUPABASE_URL = st.secrets["SUPABASE_URL"]
 SUPABASE_KEY = st.secrets["SUPABASE_KEY"]
@@ -712,10 +714,109 @@ for k_adi, v_deg in [("aktif_ekran", "arama"), ("secili_il", "Tümü"), ("secili
     if k_adi not in st.session_state:
         st.session_state[k_adi] = v_deg
 
-st.sidebar.title("🧭 CRM Klasörleri")
+
+
+# Global Alarm ve Randevu Verilerini Oku
+alarm_kayitlari = [k for k in tum_kayitlar if k.get("durum") == "AlarmAjanda"]
+simdi_tr = datetime.utcnow() + timedelta(hours=3)
+simdi_str = simdi_tr.strftime("%Y-%m-%d %H:%M")
+
+# Her sayfada çalışan canlı alarm tetikleyicisi
+aktif_calan_alarmlar = []
+for al in alarm_kayitlari:
+    not_alani = al.get("notlar") or ""
+    if "[AKTIF]" in not_alani:
+        zaman_eslesme = re.search(r"\[ZAMAN:(.*?)\]", not_alani)
+        if zaman_eslesme and simdi_str >= zaman_eslesme.group(1):
+            aktif_calan_alarmlar.append(al)
+
+if aktif_calan_alarmlar:
+    st.markdown(
+        """
+        <style>
+        @keyframes kirmiziYanSon {
+            0% { background-color: #FF1E1E; box-shadow: 0 0 15px #FF1E1E; }
+            50% { background-color: #8B0000; box-shadow: 0 0 5px #8B0000; }
+            100% { background-color: #FF1E1E; box-shadow: 0 0 15px #FF1E1E; }
+        }
+        .alarm-uyari-kutusu {
+            animation: kirmiziYanSon 1s infinite;
+            color: white;
+            padding: 16px 20px;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 12px;
+            border: 2px solid #FFFFFF;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True
+    )
+    for calan in aktif_calan_alarmlar:
+        not_metni = calan.get("notlar") or ""
+        sessiz_mi = "[SESSIZ:True]" in not_metni
+        ses_susturuldu = st.session_state.get(f"ses_kapali_{calan['id']}", False)
+
+        st.markdown(
+            f"<div class='alarm-uyari-kutusu'>🚨 ALARM ÇALIYOR: {calan['firma_adi']} — ({calan.get('adres', '')})</div>",
+            unsafe_allow_html=True
+        )
+        if not sessiz_mi and not ses_susturuldu:
+            components.html(
+                """
+                <script>
+                try {
+                    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(880, ctx.currentTime);
+                    gain.gain.setValueAtTime(0.25, ctx.currentTime);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start();
+                    setTimeout(() => { osc.stop(); }, 1800);
+                } catch(e) {}
+                </script>
+                """,
+                height=0
+            )
+        al_c1, al_c2, al_c3 = st.columns(3)
+        if al_c1.button("🔕 Sesi Kapat", key=f"btn_sus_{calan['id']}", use_container_width=True):
+            st.session_state[f"ses_kapali_{calan['id']}"] = True
+            st.rerun()
+        if al_c2.button("💤 5 Dk Ertele", key=f"btn_ert_{calan['id']}", use_container_width=True):
+            yeni_zaman = (simdi_tr + timedelta(minutes=5)).strftime("%Y-%m-%d %H:%M")
+            guncel_not = re.sub(r"\[ZAMAN:.*?\]", f"[ZAMAN:{yeni_zaman}]", not_metni)
+            supabase.table("firmalar").update({"notlar": guncel_not}).eq("id", calan["id"]).execute()
+            st.session_state[f"ses_kapali_{calan['id']}"] = False
+            st.rerun()
+        if al_c3.button("✅ Alarmı Durdur / Kapat", key=f"btn_dur_{calan['id']}", type="primary", use_container_width=True):
+            guncel_not = not_metni.replace("[AKTIF]", "[TAMAMLANDI]")
+            supabase.table("firmalar").update({"notlar": guncel_not}).eq("id", calan["id"]).execute()
+            st.rerun()
+
+st.sidebar.title("🧭 CRM Menü")
+if st.sidebar.button("🏠 Ana Sayfa (Saat & Ajanda)", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "home" else "secondary"):
+    st.session_state["aktif_ekran"] = "home"
+    st.rerun()
+
 if st.sidebar.button("🔍 Akıllı Firma Arama", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "arama" else "secondary"):
     st.session_state["aktif_ekran"] = "arama"
     st.rerun()
+
+
+
+
+
+
+
+
+
+
+
 
 def yan_menu_agaci(liste, durum_kodu, baslik_ikon, baslik_adi):
     st.sidebar.divider()
@@ -790,7 +891,132 @@ with st.sidebar.expander("💼 Kendi Firma / Hizmet Bilgim", expanded=(not bool(
         time.sleep(0.6)
         st.rerun()
 # 10. PARÇA
-if st.session_state["aktif_ekran"] == "arama":
+
+
+
+if st.session_state["aktif_ekran"] == "home":
+    st.title("🏠 Ana Sayfa — Canlı Saat, Takvim & Akıllı Alarm")
+
+    # Canlı Akan Dijital Saat Bileşeni
+    components.html(
+        """
+        <div style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); color: #38bdf8; padding: 22px; border-radius: 14px; text-align: center; font-family: 'Segoe UI', sans-serif; box-shadow: 0 6px 18px rgba(0,0,0,0.25);">
+            <div id="canli-saat" style="font-size: 46px; font-weight: 800; letter-spacing: 3px;">--:--:--</div>
+            <div id="canli-tarih" style="font-size: 16px; color: #cbd5e1; margin-top: 6px;">Yükleniyor...</div>
+        </div>
+        <script>
+        function saatiGuncelle() {
+            const simdi = new Date();
+            const saatStr = simdi.toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul', hour12: false });
+            const tarihStr = simdi.toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            document.getElementById('canli-saat').innerText = saatStr;
+            document.getElementById('canli-tarih').innerText = tarihStr;
+        }
+        saatiGuncelle();
+        setInterval(saatiGuncelle, 1000);
+        </script>
+        """,
+        height=135
+    )
+
+    sol_takvim_col, sag_alarm_col = st.columns((1.1, 1.3))
+
+    with sol_takvim_col:
+        st.subheader("📅 Takvim & Randevu Günü Seç")
+        secilen_tarih = st.date_input("Tarih Seçin:", value=simdi_tr.date(), key="ajanda_tarih_sec")
+        secilen_tarih_str = secilen_tarih.strftime("%Y-%m-%d")
+
+        gunun_kayitlari = [
+            al for al in alarm_kayitlari
+            if f"[ZAMAN:{secilen_tarih_str}" in (al.get("notlar") or "")
+        ]
+        st.markdown(f"**📌 {secilen_tarih.strftime('%d.%m.%Y')} Tarihli Randevu & Alarmlar ({len(gunun_kayitlari)}):**")
+        if not gunun_kayitlari:
+            st.info("Bu tarihte kayıtlı randevu veya alarm bulunmuyor.")
+        else:
+            for gk in sorted(gunun_kayitlari, key=lambda x: x.get("notlar", "")):
+                z_bul = re.search(r"\[ZAMAN:(.*?)\]", gk.get("notlar") or "")
+                saat_goster = z_bul.group(1).split(" ")[1] if z_bul else "--:--"
+                durum_ikon = "🔔 Aktif" if "[AKTIF]" in (gk.get("notlar") or "") else "✅ Tamamlandı"
+                sessiz_ikon = "🔕 Sessiz" if "[SESSIZ:True]" in (gk.get("notlar") or "") else "🔊 Sesli"
+                with st.container(border=True):
+                    c_g1, c_g2 = st.columns((3.5, 1))
+                    c_g1.markdown(f"**⏰ {saat_goster} — {gk['firma_adi']}** (`{durum_ikon}` | `{sessiz_ikon}`)")
+                    if gk.get("adres"):
+                        c_g1.caption(f"📝 {gk['adres']}")
+                    if c_g2.button("🗑️ Sil", key=f"del_al_{gk['id']}", use_container_width=True):
+                        supabase.table("firmalar").delete().eq("id", gk["id"]).execute()
+                        st.rerun()
+
+    with sag_alarm_col:
+        st.subheader("⏰ Yeni Randevu / Alarm Kur")
+        with st.container(border=True):
+            al_baslik = st.text_input("Randevu / Alarm Başlığı*:", placeholder="Örn: ABC Makina Ziyareti veya Teklif Araması")
+            al_aciklama = st.text_input("Not / Açıklama (İsteğe Bağlı):", placeholder="Örn: PLC yedekleme cihazını yanına al")
+            t_c1, t_c2 = st.columns(2)
+            al_tarih = t_c1.date_input("Alarm Tarihi:", value=secilen_tarih, key="yeni_al_tarih")
+            al_saat = t_c2.time_input("Alarm Saati:", value=(simdi_tr + timedelta(minutes=15)).time(), step=60, key="yeni_al_saat")
+
+            s_c1, s_c2 = st.columns(2)
+            sessiz_mod = s_c1.toggle("🔕 Sessiz Alarm (Sadece Kırmızı Uyarı)", value=False)
+            if s_c2.button("🔊 Test Sesi Çal", use_container_width=True):
+                components.html(
+                    """
+                    <script>
+                    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                    const osc = ctx.createOscillator();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(880, ctx.currentTime);
+                    osc.connect(ctx.destination);
+                    osc.start();
+                    setTimeout(() => { osc.stop(); }, 600);
+                    </script>
+                    """,
+                    height=0
+                )
+
+            if st.button("💾 Randevuyu & Alarmı Kaydet", type="primary", use_container_width=True):
+                if al_baslik.strip():
+                    hedef_zaman_str = f"{al_tarih.strftime('%Y-%m-%d')} {al_saat.strftime('%H:%M')}"
+                    alarm_veri = {
+                        "place_id": f"alarm_{int(time.time() * 1000)}",
+                        "firma_adi": al_baslik.strip(),
+                        "kategori_basligi": "Ajanda",
+                        "bolge": "Ajanda",
+                        "il": "Ajanda",
+                        "ilce": "Ajanda",
+                        "alt_klasor": "Ajanda",
+                        "telefon": "Yok",
+                        "email": "Yok",
+                        "adres": al_aciklama.strip(),
+                        "web_sitesi": "",
+                        "enlem": None,
+                        "boylam": None,
+                        "durum": "AlarmAjanda",
+                        "notlar": f"[AKTIF][ZAMAN:{hedef_zaman_str}][SESSIZ:{sessiz_mod}]"
+                    }
+                    supabase.table("firmalar").upsert([alarm_veri], on_conflict="place_id").execute()
+                    st.success(f"✅ '{al_baslik.strip()}' için {hedef_zaman_str} saatine alarm kuruldu!")
+                    time.sleep(0.7)
+                    st.rerun()
+                else:
+                    st.warning("Lütfen bir randevu veya alarm başlığı yazın.")
+
+    st.divider()
+    st.subheader("📋 Yaklaşan Tüm Aktif Alarmlar & Randevular")
+    aktif_liste = [al for al in alarm_kayitlari if "[AKTIF]" in (al.get("notlar") or "")]
+    if not aktif_liste:
+        st.caption("Şu anda bekleyen aktif alarm bulunmuyor.")
+    else:
+        for ak_al in sorted(aktif_liste, key=lambda x: x.get("notlar", "")):
+            z_b = re.search(r"\[ZAMAN:(.*?)\]", ak_al.get("notlar") or "")
+            z_yazi = z_b.group(1) if z_b else ""
+            st.markdown(f"- ⏰ **{z_yazi}** — **{ak_al['firma_adi']}** {('(' + ak_al['adres'] + ')') if ak_al.get('adres') else ''}")
+
+elif st.session_state["aktif_ekran"] == "arama":
+
+
+
     st.title("🔍 Akıllı İl / İlçe / Semt ve Sektör Bazlı Firma Keşfi")
     c1, c2, c3, c4 = st.columns((2, 2, 2, 2))
     with c1:
