@@ -1191,45 +1191,16 @@ if st.session_state["aktif_ekran"] == "home":
     st.divider()
 
     # basla
-    st.divider()
+    
     st.subheader("📋 Yaklaşan Tüm Aktif Alarmlar & Randevular")
     aktif_liste = [al for al in alarm_kayitlari if "[AKTIF]" in (al.get("notlar") or "")]
     if not aktif_liste:
         st.caption("Şu anda bekleyen aktif alarm bulunmuyor.")
     else:
         for ak_al in sorted(aktif_liste, key=lambda x: x.get("notlar", "")):
-            not_ak = ak_al.get("notlar") or ""
-            z_b = re.search(r"\[ZAMAN:(.*?)\]", not_ak)
+            z_b = re.search(r"\[ZAMAN:(.*?)\]", ak_al.get("notlar") or "")
             z_yazi = z_b.group(1).strip() if z_b else ""
-            t_p, s_p = z_yazi.split(" ") if " " in z_yazi else (simdi_tr.strftime("%Y-%m-%d"), "09:00")
-            ses_d = "[SESSIZ:True]" in not_ak
-
-            with st.container(border=True):
-                ak_c1, ak_c2 = st.columns((4.5, 1))
-                ak_c1.markdown(f"⏰ **{z_yazi}** — **{ak_al['firma_adi']}** {('(' + ak_al['adres'] + ')') if ak_al.get('adres') else ''}")
-                if ak_c2.button("🗑️ Sil", key=f"del_tum_al_{ak_al['id']}", use_container_width=True):
-                    supabase.table("firmalar").delete().eq("id", ak_al["id"]).execute()
-                    st.rerun()
-
-                with st.expander("✏️ Düzenle", expanded=False):
-                    d_ad = st.text_input("Başlık:", value=ak_al["firma_adi"], key=f"d_tum_ad_{ak_al['id']}")
-                    d_not = st.text_input("Açıklama:", value=ak_al.get("adres") or "", key=f"d_tum_not_{ak_al['id']}")
-                    tc1, tc2 = st.columns(2)
-                    d_t = tc1.date_input("Tarih:", value=datetime.strptime(t_p, "%Y-%m-%d").date(), key=f"d_tum_t_{ak_al['id']}")
-                    d_s = tc2.time_input("Saat:", value=datetime.strptime(s_p, "%H:%M").time(), step=60, key=f"d_tum_s_{ak_al['id']}")
-                    d_ses = st.toggle("🔕 Sessiz Alarm", value=ses_d, key=f"d_tum_ses_{ak_al['id']}")
-                    if st.button("💾 Kaydet", key=f"btn_d_tum_{ak_al['id']}", type="primary"):
-                        y_z = f"{d_t.strftime('%Y-%m-%d')} {d_s.strftime('%H:%M')}"
-                        supabase.table("firmalar").update({
-                            "firma_adi": d_ad.strip(),
-                            "adres": d_not.strip(),
-                            "notlar": f"[AKTIF][ZAMAN:{y_z}][SESSIZ:{d_ses}]"
-                        }).eq("id", ak_al["id"]).execute()
-                        components.html(
-                            f"<script>window.parent.sessionStorage.removeItem('susturuldu_{ak_al['id']}'); window.parent.sessionStorage.removeItem('bildirim_atildi_{ak_al['id']}');</script>",
-                            height=0
-                        )
-                        st.rerun()
+            st.markdown(f"- ⏰ **{z_yazi}** — **{ak_al['firma_adi']}** {('(' + ak_al['adres'] + ')') if ak_al.get('adres') else ''}")
 
 
 
