@@ -1162,12 +1162,14 @@ if st.session_state["aktif_ekran"] == "home":
             z_yazi = z_b.group(1) if z_b else ""
             st.markdown(f"- ⏰ **{z_yazi}** — **{ak_al['firma_adi']}** {('(' + ak_al['adres'] + ')') if ak_al.get('adres') else ''}")
         st.divider()
+
+        # buradan
+   
     st.subheader("📝 Kişisel Zengin Not Defteri & Hızlı Linkler")
 
     not_defteri_kaydi = next((k for k in tum_kayitlar if k.get("place_id") == "sabit_ana_sayfa_not_defteri"), None)
     ham_defter_verisi = not_defteri_kaydi.get("notlar", "") if not_defteri_kaydi else ""
 
-    # Kayıtlı stil ayarlarını oku
     varsayilan_font = "Segoe UI, sans-serif"
     varsayilan_boyut = 16
     varsayilan_kalin = False
@@ -1194,7 +1196,7 @@ if st.session_state["aktif_ekran"] == "home":
     ]
     font_idx = font_secenekleri.index(varsayilan_font) if varsayilan_font in font_secenekleri else 0
 
-    with st.container(border=True):
+    with st.expander("✏️ Notu ve Görünüm Ayarlarını Düzenle", expanded=(not bool(temiz_defter_metni.strip()))):
         st_c1, st_c2, st_c3, st_c4, st_c5 = st.columns((2.2, 1.3, 1.2, 1.1, 1.1))
         sec_font = st_c1.selectbox("🔤 Font Çeşidi:", font_secenekleri, index=font_idx, key="nd_font")
         sec_boyut = st_c2.number_input("📏 Boyut (px):", min_value=12, max_value=32, value=varsayilan_boyut, step=1, key="nd_boyut")
@@ -1246,30 +1248,35 @@ if st.session_state["aktif_ekran"] == "home":
             time.sleep(0.5)
             st.rerun()
 
-        # Canlı Önizleme ve Tıklanabilir Linkler (Yeni Sekmede Açılır)
-        if girilen_defter_notu.strip():
-            st.caption("👁️ Canlı Görünüm (Linkler tıklanabilir ve yan sekmede açılır):")
-            kacirilmis_metin = (
-                girilen_defter_notu
-                .replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-            )
-            linkli_html = re.sub(
-                r"(https?://[^\s<]+|www\.[^\s<]+)",
-                lambda m: f'<a href="{m.group(0) if m.group(0).startswith("http") else "http://" + m.group(0)}" target="_blank" style="color: #1d4ed8; text-decoration: underline; font-weight: bold;">{m.group(0)}</a>',
-                kacirilmis_metin
-            ).replace("\n", "<br>")
+    # Kayıtlı Not Kartı (Her zaman görünür, linkler tıklanabilir ve yan sekmede açılır)
+    if temiz_defter_metni.strip():
+        kacirilmis_metin = (
+            temiz_defter_metni
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+        )
+        linkli_html = re.sub(
+            r"(https?://[^\s<]+|www\.[^\s<]+)",
+            lambda m: f'<a href="{m.group(0) if m.group(0).startswith("http") else "http://" + m.group(0)}" target="_blank" style="color: #60a5fa; text-decoration: underline; font-weight: bold;">{m.group(0)}</a>',
+            kacirilmis_metin
+        ).replace("\n", "<br>")
 
-            kalinlik_css = "bold" if sec_kalin else "normal"
-            st.markdown(
-                f"""
-                <div style="background-color: {sec_arka_renk}; color: {sec_yazi_renk}; font-family: {sec_font}; font-size: {sec_boyut}px; font-weight: {kalinlik_css}; padding: 18px 20px; border-radius: 10px; border: 1px solid rgba(0,0,0,0.15); line-height: 1.6; word-wrap: break-word;">
-                    {linkli_html}
-                </div>
-                """,
-                unsafe_allow_html=True
-            )
+        kalinlik_css = "bold" if varsayilan_kalin else "normal"
+        st.markdown(
+            f"""
+            <div style="background-color: {varsayilan_arka_renk}; color: {varsayilan_yazi_renk}; font-family: {varsayilan_font}; font-size: {varsayilan_boyut}px; font-weight: {kalinlik_css}; padding: 18px 20px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.15); line-height: 1.6; word-wrap: break-word;">
+                {linkli_html}
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+
+
+
+            #  son
+
 
 elif st.session_state["aktif_ekran"] == "arama":
 
