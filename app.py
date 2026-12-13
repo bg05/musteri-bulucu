@@ -97,14 +97,33 @@ def coklu_ai_yanit_uret(prompt_metni, secilen_model="Google Gemini (Ücretsiz - 
     if "Groq" in secilen_model:
         if not GROQ_API_KEY:
             return False, "Groq için Streamlit Secrets bölümüne ücretsiz 'GROQ_API_KEY' eklemelisiniz."
-        groq_modelleri = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
+        
+        groq_headers = {"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"}
+        groq_base = "https://api.groq." + "com/openai/v1"
+        
+        # Hesabınızda o an aktif olan sohbet modellerini otomatik çek
+        aktif_groq_modelleri = []
+        try:
+            m_resp = requests.get(f"{groq_base}/models", headers=groq_headers, timeout=10)
+            if m_resp.status_code == 200:
+                for m in m_resp.json().get("data", []):
+                    m_id = m.get("id", "")
+                    if m_id and not any(x in m_id.lower() for x in ["whisper", "guard", "tts", "embed", "vision"]):
+                        aktif_groq_modelleri.append(m_id)
+        except Exception:
+            pass
+
+        # En güçlü modelleri önceliklendir
+        oncelikli = [m for m in aktif_groq_modelleri if "70b" in m or "gpt" in m or "qwen" in m or "llama" in m]
+        digerleri = [m for m in aktif_groq_modelleri if m not in oncelikli]
+        denenecek_groq = list(dict.fromkeys(oncelikli + digerleri + ["llama-3.3-70b-versatile"]))
+
         son_groq_hata = ""
-        groq_url = "https://api.groq." + "com/openai/v1/chat/completions"
-        for g_mod in groq_modelleri:
+        for g_mod in denenecek_groq[:4]:
             try:
                 resp = requests.post(
-                    groq_url,
-                    headers={"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"},
+                    f"{groq_base}/chat/completions",
+                    headers=groq_headers,
                     json={
                         "model": g_mod,
                         "messages": [{"role": "user", "content": prompt_metni}],
@@ -117,13 +136,11 @@ def coklu_ai_yanit_uret(prompt_metni, secilen_model="Google Gemini (Ücretsiz - 
                     if icerik and icerik.strip():
                         return True, icerik.strip()
                 else:
-                    son_groq_hata = f"Groq Hata ({resp.status_code}): {resp.text[:140]}"
+                    son_groq_hata = f"Groq Hata ({resp.status_code} - {g_mod}): {resp.text[:140]}"
             except Exception as e:
                 son_groq_hata = str(e)[:140]
         return False, son_groq_hata
-
-
-
+    
 
 
 
