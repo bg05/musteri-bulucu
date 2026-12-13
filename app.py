@@ -108,7 +108,8 @@ def coklu_ai_yanit_uret(prompt_metni, secilen_model="Google Gemini (Ücretsiz - 
             if m_resp.status_code == 200:
                 for m in m_resp.json().get("data", []):
                     m_id = m.get("id", "")
-                    if m_id and not any(x in m_id.lower() for x in ["whisper", "guard", "tts", "embed", "vision"]):
+                    if m_id and not any(x in m_id.lower() for x in ["whisper", "guard", "tts", "embed", "vision", "orpheus", "arabic", "canopylabs", "playai"]):
+
                         aktif_groq_modelleri.append(m_id)
         except Exception:
             pass
@@ -124,7 +125,7 @@ def coklu_ai_yanit_uret(prompt_metni, secilen_model="Google Gemini (Ücretsiz - 
 
 
         son_groq_hata = ""
-        for g_mod in denenecek_groq[:4]:
+        for g_mod in denenecek_groq:
             try:
                 resp = requests.post(
                     f"{groq_base}/chat/completions",
