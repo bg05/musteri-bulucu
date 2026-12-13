@@ -1200,7 +1200,11 @@ if st.session_state["aktif_ekran"] == "home":
         for ak_al in sorted(aktif_liste, key=lambda x: x.get("notlar", "")):
             z_b = re.search(r"\[ZAMAN:(.*?)\]", ak_al.get("notlar") or "")
             z_yazi = z_b.group(1).strip() if z_b else ""
-            st.markdown(f"- ⏰ **{z_yazi}** — **{ak_al['firma_adi']}** {('(' + ak_al['adres'] + ')') if ak_al.get('adres') else ''}")
+            st.markdown(
+    f"<div style='color: #FACC15; font-size: 16px; font-weight: 600; margin-bottom: 6px;'>⏰ {z_yazi} — {ak_al['firma_adi']} {('(' + ak_al['adres'] + ')') if ak_al.get('adres') else ''}</div>",
+    unsafe_allow_html=True
+)
+
 
 
 
