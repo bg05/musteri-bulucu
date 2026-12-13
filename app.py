@@ -616,14 +616,24 @@ def ai_ile_derin_firma_kesfet(il_adi, ilce_adi, semt_adi, sektor_adi, ozel_kelim
     toplam_adim = len(odak_listesi)
     st.session_state["son_api_durumu"] = "OK"
 
+    yasakli_ifadeler = [
+        "üzgünüm", "maalesef", "sorry", "can't help", "cannot", "veri tabanı", "veritabanı",
+        "güncel bir liste", "yöntem", "google maps", "yellowpages", "118 co", "ticaret ve sanayi odası",
+        "belediyesi", "rehber", "örnek", "abc ", "xyz ", "firma adı", "işletme adı", "listesi",
+        "bulunmaktadır", "aşağıda", "not:", "bilgi yok", "belirtilmemiş", "mevcut değil", "erişimim yok",
+        "sağlayamam", "yardımcı olamam", "web sitesi veya", "iletişim kanalları"
+    ]
+
     for idx, odak in enumerate(odak_listesi):
         if ilerleme_cubugu is not None:
             ilerleme_cubugu.progress((idx + 1) / toplam_adim, text=f"🧠 {secilen_ai_model} tarıyor ({idx+1}/{toplam_adim}): {odak} | Bulunan: {len(bulunan_ham_yerler)}")
 
         kesif_prompt = (
-            f"Türkiye sanayi rehberi uzmanı olarak şu bölgedeki gerçek işletmeleri listele: {odak}\n"
-            f"Her satıra SADECE bir firma yaz ve bilgileri | işaretiyle ayır:\n"
-            f"FİRMA ADI | ADRES ({ilce_adi}/{il_adi}) | TELEFON | WEB SİTESİ\n"
+            f"Türkiye sanayi rehberi uzmanı olarak SADECE gerçekten var olduğundan %100 emin olduğun işletmeleri yaz: {odak}\n"
+            f"KURALLAR:\n"
+            f"- Bilmiyorsan asla açıklama yapma, 'üzgünüm' veya 'yöntem' yazma, sadece boş bırak.\n"
+            f"- Her satırda MUTLAKA '|' işareti kullan ve şu formatta yaz:\n"
+            f"GERÇEK FİRMA ADI | AÇIK ADRES ({ilce_adi}/{il_adi}) | TELEFON | WEB SİTESİ\n"
         )
         ok_ai, cevap_ai = coklu_ai_yanit_uret(kesif_prompt, secilen_ai_model)
         if not ok_ai:
@@ -632,28 +642,21 @@ def ai_ile_derin_firma_kesfet(il_adi, ilce_adi, semt_adi, sektor_adi, ozel_kelim
             temiz_cevap = re.sub(r"<think>.*?</think>", "", cevap_ai, flags=re.DOTALL).strip()
             for satir in temiz_cevap.split("\n"):
                 satir = re.sub(r"^[\d\-\*\•\.\)\s]+", "", satir).strip()
-                if not satir or len(satir) < 5 or set(satir) <= {"-", "|", " ", ":"}:
+                if "|" not in satir or len(satir) < 12:
                     continue
-                if any(k in satir.upper() for k in ["FİRMA ADI", "FIRMA ADI", "İŞLETME ADI", "AÇIK ADRES", "ÖRNEK"]):
+                if any(yk in satir.lower() for yk in yasakli_ifadeler):
                     continue
 
-                if "|" in satir:
-                    parcalar = [p.strip() for p in satir.split("|") if p.strip()]
-                elif " - " in satir:
-                    parcalar = [p.strip() for p in satir.split(" - ") if p.strip()]
-                elif ":" in satir and len(satir.split(":")[0]) > 4:
-                    parcalar = [p.strip() for p in satir.split(":", 1) if p.strip()]
-                else:
-                    parcalar = [satir, f"{ilce_adi}/{il_adi}".strip("/")]
-
-                f_ad = parcalar[0].replace("**", "").strip()
-                if len(f_ad) < 4 or f_ad.endswith(":"):
+                parcalar = [p.strip().replace("**", "") for p in satir.split("|")]
+                f_ad = parcalar[0].strip()
+                if len(f_ad) < 4 or len(f_ad) > 75 or f_ad.endswith(":") or f_ad.endswith("."):
                     continue
-                f_adr = parcalar[1].replace("**", "").strip() if len(parcalar) > 1 else f"{ilce_adi}/{il_adi}".strip("/")
+
+                f_adr = parcalar[1].strip() if len(parcalar) > 1 and parcalar[1].strip() else f"{ilce_adi}/{il_adi}".strip("/")
                 if ascii_normalize(il_adi) not in ascii_normalize(f_adr):
                     f_adr = f"{f_adr} - {ilce_adi}/{il_adi}".strip(" -/")
-                f_tel = parcalar[2].replace("**", "").strip() if len(parcalar) > 2 else "Yok"
-                f_web = parcalar[3].replace("**", "").strip() if len(parcalar) > 3 and "http" in parcalar[3].lower() else ""
+                f_tel = parcalar[2].strip() if len(parcalar) > 2 and parcalar[2].strip() else "Yok"
+                f_web = parcalar[3].strip() if len(parcalar) > 3 and "http" in parcalar[3].lower() else ""
 
                 norm_key = ascii_normalize(f_ad)[:25]
                 if norm_key and norm_key not in gorulen_isimler:
@@ -671,6 +674,7 @@ def ai_ile_derin_firma_kesfet(il_adi, ilce_adi, semt_adi, sektor_adi, ozel_kelim
         time.sleep(0.4)
 
     return bulunan_ham_yerler
+
 
 
 
