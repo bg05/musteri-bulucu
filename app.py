@@ -84,18 +84,26 @@ def gemini_ile_yanit_uret(prompt_metni):
             if not son_hata:
                 son_hata = str(e)[:160]
     return False, son_hata
+
+
 def coklu_ai_yanit_uret(prompt_metni, secilen_model="Google Gemini (Ücretsiz - Mevcut Anahtar)"):
     if "Gemini" in secilen_model:
         return gemini_ile_yanit_uret(prompt_metni)
     if not OPENROUTER_API_KEY:
         return False, "Bu model için Streamlit Secrets bölümüne ücretsiz 'OPENROUTER_API_KEY' eklemelisiniz."
 
+
     model_haritasi = {
+        "ChatGPT / OpenAI GPT-OSS (Ücretsiz - OpenRouter)": ["openai/gpt-oss-120b:free", "openai/gpt-oss-20b:free", "openrouter/free"],
         "DeepSeek (Ücretsiz - OpenRouter)": ["deepseek/deepseek-r1-0528:free", "deepseek/deepseek-r1:free", "openrouter/free"],
         "Meta Llama 3.3 70B (Ücretsiz - OpenRouter)": ["meta-llama/llama-3.3-70b-instruct:free", "openrouter/free"],
         "Qwen 2.5 72B (Ücretsiz - OpenRouter)": ["qwen/qwen3-32b:free", "qwen/qwen-2.5-72b-instruct:free", "openrouter/free"],
         "Kimi / Moonshot (Ücretsiz - OpenRouter)": ["openrouter/free", "google/gemma-3-27b-it:free"]
     }
+
+
+
+
     denenecek_modeller = model_haritasi.get(secilen_model, ["openrouter/free"])
 
     son_hata = ""
@@ -761,7 +769,20 @@ if st.session_state["aktif_ekran"] == "arama":
     st.divider()
     ai_col1, ai_col2, ai_col3 = st.columns((2.2, 2, 1.8))
     with ai_col1:
-        secilen_ai_model = st.selectbox("🤖 AI Arama Modeli:", ["Google Gemini (Ücretsiz - Mevcut Anahtar)", "DeepSeek (Ücretsiz - OpenRouter)", "Meta Llama 3.3 70B (Ücretsiz - OpenRouter)", "Qwen 2.5 72B (Ücretsiz - OpenRouter)", "Kimi / Moonshot (Ücretsiz - OpenRouter)"])
+        
+                secilen_ai_model = st.selectbox(
+            "🤖 AI Arama Modeli:",
+            [
+                "ChatGPT / OpenAI GPT-OSS (Ücretsiz - OpenRouter)",
+                "Google Gemini (Ücretsiz - Mevcut Anahtar)",
+                "DeepSeek (Ücretsiz - OpenRouter)",
+                "Meta Llama 3.3 70B (Ücretsiz - OpenRouter)",
+                "Qwen 2.5 72B (Ücretsiz - OpenRouter)",
+                "Kimi / Moonshot (Ücretsiz - OpenRouter)"
+            ]
+        )
+
+
     with ai_col2:
         ai_derinlik = st.radio("AI Tarama Derinliği:", ["🔥 Derin (10 Sektör Kolu)", "🚀 Çok Derin (Sektörler + Mahalleler)"], horizontal=True)
     with ai_col3:
