@@ -1079,23 +1079,60 @@ if st.session_state["aktif_ekran"] == "home":
             al for al in alarm_kayitlari
             if f"[ZAMAN:{secilen_tarih_str}" in (al.get("notlar") or "")
         ]
+
+        # baslar
+        st.markdown(f"**📌 {secilen_tarih.strftime('%d.%m.%Y')} Tarihli Randevu & Alarmlar ({len(gunun_kayitlari)}):**")
         st.markdown(f"**📌 {secilen_tarih.strftime('%d.%m.%Y')} Tarihli Randevu & Alarmlar ({len(gunun_kayitlari)}):**")
         if not gunun_kayitlari:
             st.info("Bu tarihte kayıtlı randevu veya alarm bulunmuyor.")
         else:
             for gk in sorted(gunun_kayitlari, key=lambda x: x.get("notlar", "")):
-                z_bul = re.search(r"\[ZAMAN:(.*?)\]", gk.get("notlar") or "")
-                saat_goster = z_bul.group(1).split(" ")[1] if z_bul else "--:--"
-                durum_ikon = "🔔 Aktif" if "[AKTIF]" in (gk.get("notlar") or "") else "✅ Tamamlandı"
-                sessiz_ikon = "🔕 Sessiz" if "[SESSIZ:True]" in (gk.get("notlar") or "") else "🔊 Sesli"
+                not_ham = gk.get("notlar") or ""
+                z_bul = re.search(r"\[ZAMAN:(.*?)\]", not_ham)
+                tam_zaman = z_bul.group(1).strip() if z_bul else f"{secilen_tarih_str} 09:00"
+                tarih_parca, saat_parca = tam_zaman.split(" ") if " " in tam_zaman else (secilen_tarih_str, "09:00")
+                durum_ikon = "🔔 Aktif" if "[AKTIF]" in not_ham else "✅ Tamamlandı"
+                sessiz_durum = "[SESSIZ:True]" in not_ham
+                sessiz_ikon = "🔕 Sessiz" if sessiz_durum else "🔊 Sesli"
+
                 with st.container(border=True):
-                    c_g1, c_g2 = st.columns((3.5, 1))
-                    c_g1.markdown(f"**⏰ {saat_goster} — {gk['firma_adi']}** (`{durum_ikon}` | `{sessiz_ikon}`)")
+                    c_g1, c_g2 = st.columns((3.6, 1))
+                    c_g1.markdown(f"**⏰ {saat_parca} — {gk['firma_adi']}** (`{durum_ikon}` | `{sessiz_ikon}`)")
                     if gk.get("adres"):
                         c_g1.caption(f"📝 {gk['adres']}")
                     if c_g2.button("🗑️ Sil", key=f"del_al_{gk['id']}", use_container_width=True):
                         supabase.table("firmalar").delete().eq("id", gk["id"]).execute()
                         st.rerun()
+
+                    with st.expander("✏️ Randevu / Alarmı Düzenle", expanded=False):
+                        duz_baslik = st.text_input("Başlık:", value=gk["firma_adi"], key=f"duz_al_ad_{gk['id']}")
+                        duz_aciklama = st.text_input("Not / Açıklama:", value=gk.get("adres") or "", key=f"duz_al_not_{gk['id']}")
+                        dc1, dc2 = st.columns(2)
+                        mevcut_t_obj = datetime.strptime(tarih_parca, "%Y-%m-%d").date()
+                        mevcut_s_obj = datetime.strptime(saat_parca, "%H:%M").time()
+                        duz_tarih = dc1.date_input("Tarih:", value=mevcut_t_obj, key=f"duz_al_t_{gk['id']}")
+                        duz_saat = dc2.time_input("Saat:", value=mevcut_s_obj, step=60, key=f"duz_al_s_{gk['id']}")
+                        duz_sessiz = st.toggle("🔕 Sessiz Alarm", value=sessiz_durum, key=f"duz_al_ses_{gk['id']}")
+
+                        if st.button("💾 Değişiklikleri Kaydet", key=f"btn_duz_al_{gk['id']}", type="primary", use_container_width=True):
+                            yeni_z = f"{duz_tarih.strftime('%Y-%m-%d')} {duz_saat.strftime('%H:%M')}"
+                            yeni_not_kodu = f"[AKTIF][ZAMAN:{yeni_z}][SESSIZ:{duz_sessiz}]"
+                            supabase.table("firmalar").update({
+                                "firma_adi": duz_baslik.strip(),
+                                "adres": duz_aciklama.strip(),
+                                "notlar": yeni_not_kodu
+                            }).eq("id", gk["id"]).execute()
+                            components.html(
+                                f"<script>window.parent.sessionStorage.removeItem('susturuldu_{gk['id']}'); window.parent.sessionStorage.removeItem('bildirim_atildi_{gk['id']}');</script>",
+                                height=0
+                            )
+                            st.success("✅ Alarm güncellendi!")
+                            time.sleep(0.5)
+                            st.rerun()
+
+
+       #  biter
+
 
     with sag_alarm_col:
         st.subheader("⏰ Yeni Randevu / Alarm Kur")
@@ -1152,16 +1189,51 @@ if st.session_state["aktif_ekran"] == "home":
                     st.warning("Lütfen bir randevu veya alarm başlığı yazın.")
 
     st.divider()
+
+    # basla
+    st.divider()
     st.subheader("📋 Yaklaşan Tüm Aktif Alarmlar & Randevular")
     aktif_liste = [al for al in alarm_kayitlari if "[AKTIF]" in (al.get("notlar") or "")]
     if not aktif_liste:
         st.caption("Şu anda bekleyen aktif alarm bulunmuyor.")
     else:
         for ak_al in sorted(aktif_liste, key=lambda x: x.get("notlar", "")):
-            z_b = re.search(r"\[ZAMAN:(.*?)\]", ak_al.get("notlar") or "")
-            z_yazi = z_b.group(1) if z_b else ""
-            st.markdown(f"- ⏰ **{z_yazi}** — **{ak_al['firma_adi']}** {('(' + ak_al['adres'] + ')') if ak_al.get('adres') else ''}")
-        st.divider()
+            not_ak = ak_al.get("notlar") or ""
+            z_b = re.search(r"\[ZAMAN:(.*?)\]", not_ak)
+            z_yazi = z_b.group(1).strip() if z_b else ""
+            t_p, s_p = z_yazi.split(" ") if " " in z_yazi else (simdi_tr.strftime("%Y-%m-%d"), "09:00")
+            ses_d = "[SESSIZ:True]" in not_ak
+
+            with st.container(border=True):
+                ak_c1, ak_c2 = st.columns((4.5, 1))
+                ak_c1.markdown(f"⏰ **{z_yazi}** — **{ak_al['firma_adi']}** {('(' + ak_al['adres'] + ')') if ak_al.get('adres') else ''}")
+                if ak_c2.button("🗑️ Sil", key=f"del_tum_al_{ak_al['id']}", use_container_width=True):
+                    supabase.table("firmalar").delete().eq("id", ak_al["id"]).execute()
+                    st.rerun()
+
+                with st.expander("✏️ Düzenle", expanded=False):
+                    d_ad = st.text_input("Başlık:", value=ak_al["firma_adi"], key=f"d_tum_ad_{ak_al['id']}")
+                    d_not = st.text_input("Açıklama:", value=ak_al.get("adres") or "", key=f"d_tum_not_{ak_al['id']}")
+                    tc1, tc2 = st.columns(2)
+                    d_t = tc1.date_input("Tarih:", value=datetime.strptime(t_p, "%Y-%m-%d").date(), key=f"d_tum_t_{ak_al['id']}")
+                    d_s = tc2.time_input("Saat:", value=datetime.strptime(s_p, "%H:%M").time(), step=60, key=f"d_tum_s_{ak_al['id']}")
+                    d_ses = st.toggle("🔕 Sessiz Alarm", value=ses_d, key=f"d_tum_ses_{ak_al['id']}")
+                    if st.button("💾 Kaydet", key=f"btn_d_tum_{ak_al['id']}", type="primary"):
+                        y_z = f"{d_t.strftime('%Y-%m-%d')} {d_s.strftime('%H:%M')}"
+                        supabase.table("firmalar").update({
+                            "firma_adi": d_ad.strip(),
+                            "adres": d_not.strip(),
+                            "notlar": f"[AKTIF][ZAMAN:{y_z}][SESSIZ:{d_ses}]"
+                        }).eq("id", ak_al["id"]).execute()
+                        components.html(
+                            f"<script>window.parent.sessionStorage.removeItem('susturuldu_{ak_al['id']}'); window.parent.sessionStorage.removeItem('bildirim_atildi_{ak_al['id']}');</script>",
+                            height=0
+                        )
+                        st.rerun()
+
+
+
+
 
         # buradan
    
