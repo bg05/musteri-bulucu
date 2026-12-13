@@ -117,10 +117,9 @@ def coklu_ai_yanit_uret(prompt_metni, secilen_model="Google Gemini (Ücretsiz - 
     #    oncelikli = [m for m in aktif_groq_modelleri if "70b" in m or "gpt" in m or "qwen" in m or "llama" in m]
     #    digerleri = [m for m in aktif_groq_modelleri if m not in oncelikli]
     #    denenecek_groq = list(dict.fromkeys(oncelikli + digerleri + ["llama-3.3-70b-versatile"]))
-
-        oncelikli = [m for m in aktif_groq_modelleri if any(k in m.lower() for k in ["70b", "120b", "32b", "versatile"])]
-        denenecek_groq = list(dict.fromkeys(oncelikli + ["llama-3.3-70b-versatile"]))
-
+        oncelikli = [m for m in aktif_groq_modelleri if any(k in m.lower() for k in ["70b", "120b", "32b", "compound", "llama-4", "qwen", "gpt"])]
+        digerleri = [m for m in aktif_groq_modelleri if m not in oncelikli]
+        denenecek_groq = list(dict.fromkeys(oncelikli + digerleri))
 
 
 
