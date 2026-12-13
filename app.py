@@ -14,6 +14,9 @@ GEMINI_API_KEY = st.secrets["GEMINI_API_KEY"]
 SERPER_KEYS_RAW = st.secrets["SERPER_API_KEY"]
 SERPER_KEYS = [k.strip() for k in SERPER_KEYS_RAW.split(",") if k.strip()]
 OPENROUTER_API_KEY = st.secrets.get("OPENROUTER_API_KEY", "").strip()
+GROQ_API_KEY = st.secrets.get("GROQ_API_KEY", "").strip()
+
+
 GIRIS_SIFRESI = "123456"
 
 st.set_page_config(page_title="AI Firma Bulucu & CRM", layout="wide", page_icon="🏢")
@@ -89,6 +92,43 @@ def gemini_ile_yanit_uret(prompt_metni):
 def coklu_ai_yanit_uret(prompt_metni, secilen_model="Google Gemini (Ücretsiz - Mevcut Anahtar)"):
     if "Gemini" in secilen_model:
         return gemini_ile_yanit_uret(prompt_metni)
+
+
+    if "Groq" in secilen_model:
+        if not GROQ_API_KEY:
+            return False, "Groq için Streamlit Secrets bölümüne ücretsiz 'GROQ_API_KEY' eklemelisiniz."
+        groq_modelleri = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
+        son_groq_hata = ""
+        groq_url = "https://api.groq." + "com/openai/v1/chat/completions"
+        for g_mod in groq_modelleri:
+            try:
+                resp = requests.post(
+                    groq_url,
+                    headers={"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"},
+                    json={
+                        "model": g_mod,
+                        "messages": [{"role": "user", "content": prompt_metni}],
+                        "temperature": 0.3
+                    },
+                    timeout=25
+                )
+                if resp.status_code == 200:
+                    icerik = resp.json().get("choices", [{}])[0].get("message", {}).get("content", "")
+                    if icerik and icerik.strip():
+                        return True, icerik.strip()
+                else:
+                    son_groq_hata = f"Groq Hata ({resp.status_code}): {resp.text[:140]}"
+            except Exception as e:
+                son_groq_hata = str(e)[:140]
+        return False, son_groq_hata
+
+
+
+
+
+
+
+
     if not OPENROUTER_API_KEY:
         return False, "Bu model için Streamlit Secrets bölümüne ücretsiz 'OPENROUTER_API_KEY' eklemelisiniz."
 
