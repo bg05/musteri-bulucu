@@ -818,8 +818,9 @@ if st.session_state["aktif_ekran"] == "arama":
 
 
 
-                if semt_adres_sarti and secilen_semt != "Tüm Semtler" and ascii_normalize(secilen_semt) not in norm_adr:
+                if not ai_ara_tiklandi and semt_adres_sarti and secilen_semt != "Tüm Semtler" and ascii_normalize(secilen_semt) not in norm_adr:
                     continue
+                
 
                 tel_ham = yer.get("phoneNumber", "Yok")
                 tel_rakamlar = re.sub(r"\D", "", str(tel_ham))[-10:]
