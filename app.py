@@ -812,6 +812,217 @@ if st.sidebar.button("🔍 Akıllı Firma Arama", use_container_width=True, type
 
 
 
+# Global Alarm ve Randevu Verilerini Oku
+alarm_kayitlari = [k for k in tum_kayitlar if k.get("durum") == "AlarmAjanda"]
+simdi_tr = datetime.utcnow() + timedelta(hours=3)
+simdi_str = simdi_tr.strftime("%Y-%m-%d %H:%M")
+
+aktif_js_listesi = []
+aktif_calan_alarmlar = []
+
+for al in alarm_kayitlari:
+    not_alani = al.get("notlar") or ""
+    if "[AKTIF]" in not_alani:
+        zaman_eslesme = re.search(r"\[ZAMAN:(.*?)\]", not_alani)
+        if zaman_eslesme:
+            z_deger = zaman_eslesme.group(1).strip()
+            sessiz_deger = "true" if "[SESSIZ:True]" in not_alani else "false"
+            temiz_baslik = al["firma_adi"].replace('"', "'").replace("\n", " ")
+            temiz_aciklama = (al.get("adres") or "").replace('"', "'").replace("\n", " ")
+            aktif_js_listesi.append(
+                f'{{id: "{al["id"]}", zaman: "{z_deger}", baslik: "{temiz_baslik}", not: "{temiz_aciklama}", sessiz: {sessiz_deger}}}'
+            )
+            if simdi_str >= z_deger:
+                aktif_calan_alarmlar.append(al)
+
+if aktif_js_listesi:
+    js_dizi_metni = "[" + ", ".join(aktif_js_listesi) + "]"
+    components.html(
+        f"""
+        <script>
+        (function() {{
+            const alarmlar = {js_dizi_metni};
+            const ustPencere = window.parent;
+            const orijinalBaslik = ustPencere.document.title || "AI Firma Bulucu & CRM";
+            let calanAlarm = null;
+            let baslikToggle = false;
+
+            if ("Notification" in ustPencere && ustPencere.Notification.permission === "default") {{
+                ustPencere.Notification.requestPermission();
+            }}
+
+            function popupPencereAc(al) {{
+                try {{
+                    const p = ustPencere.open("", "CRM_ALARM_POPUP_" + al.id, "width=460,height=330,top=160,left=420,resizable=yes");
+                    if (p) {{
+                        p.document.open();
+                        p.document.write(`
+                            <!DOCTYPE html>
+                            <html lang="tr">
+                            <head>
+                                <meta charset="UTF-8">
+                                <title>🚨 ALARM: ${{al.baslik}}</title>
+                                <style>
+                                    @keyframes yanSon {{
+                                        0% {{ background-color: #dc2626; }}
+                                        50% {{ background-color: #7f1d1d; }}
+                                        100% {{ background-color: #dc2626; }}
+                                    }}
+                                    body {{
+                                        margin: 0; padding: 24px; font-family: 'Segoe UI', sans-serif;
+                                        animation: yanSon 1s infinite; color: white; text-align: center;
+                                        display: flex; flex-direction: column; justify-content: center; height: 100vh; box-sizing: border-box;
+                                    }}
+                                    .saat {{ font-size: 16px; background: rgba(0,0,0,0.35); padding: 6px 14px; border-radius: 20px; display: inline-block; margin-bottom: 12px; }}
+                                    h1 {{ font-size: 24px; margin: 8px 0; }}
+                                    p {{ font-size: 15px; opacity: 0.95; margin-bottom: 22px; }}
+                                    button {{
+                                        background: white; color: #b91c1c; border: none; padding: 12px 24px;
+                                        font-size: 16px; font-weight: bold; border-radius: 8px; cursor: pointer;
+                                        box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+                                    }}
+                                </style>
+                            </head>
+                            <body>
+                                <div><span class="saat">⏰ Vakit Geldi: ${{al.zaman}}</span></div>
+                                <h1>🚨 ${{al.baslik}}</h1>
+                                <p>${{al.not || "Planlanan randevu / alarm zamanı geldi!"}}</p>
+                                <button onclick="window.opener.sessionStorage.setItem('susturuldu_${{al.id}}', '1'); window.close();">🔕 Sesi Sustur & Pencereyi Kapat</button>
+                            </body>
+                            </html>
+                        `);
+                        p.document.close();
+                        p.focus();
+                    }}
+                }} catch (e) {{}}
+            }}
+
+            function melodiCal() {{
+                try {{
+                    const AudioCtx = ustPencere.AudioContext || ustPencere.webkitAudioContext;
+                    const ctx = new AudioCtx();
+                    [0, 0.25, 0.5].forEach((gecikme, i) => {{
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(i === 2 ? 1046 : 880, ctx.currentTime + gecikme);
+                        gain.gain.setValueAtTime(0.35, ctx.currentTime + gecikme);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(ctx.currentTime + gecikme);
+                        osc.stop(ctx.currentTime + gecikme + 0.18);
+                    }});
+                }} catch (e) {{}}
+            }}
+
+            function istanbulZamaniGetir() {{
+                const simdi = new Date();
+                const parcalar = new Intl.DateTimeFormat('sv-SE', {{
+                    timeZone: 'Europe/Istanbul',
+                    year: 'numeric', month: '2-digit', day: '2-digit',
+                    hour: '2-digit', minute: '2-digit', hour12: false
+                }}).format(simdi);
+                return parcalar.replace('T', ' ').substring(0, 16);
+            }}
+
+            if (ustPencere.__crmAlarmInterval) {{
+                clearInterval(ustPencere.__crmAlarmInterval);
+            }}
+
+            ustPencere.__crmAlarmInterval = setInterval(() => {{
+                const suAn = istanbulZamaniGetir();
+                for (let al of alarmlar) {{
+                    if (suAn >= al.zaman && !ustPencere.sessionStorage.getItem("susturuldu_" + al.id)) {{
+                        calanAlarm = al;
+                        if (!ustPencere.sessionStorage.getItem("bildirim_atildi_" + al.id)) {{
+                            ustPencere.sessionStorage.setItem("bildirim_atildi_" + al.id, "1");
+                            popupPencereAc(al);
+                            if ("Notification" in ustPencere && ustPencere.Notification.permission === "granted") {{
+                                new ustPencere.Notification("🚨 ALARM: " + al.baslik, {{
+                                    body: al.not || ("Saat: " + al.zaman + " - Randevu/Alarm Vakti Geldi!"),
+                                    requireInteraction: true
+                                }});
+                            }}
+                        }}
+                        if (!al.sessiz) {{
+                            melodiCal();
+                        }}
+                        break;
+                    }}
+                }}
+
+                if (calanAlarm) {{
+                    baslikToggle = !baslikToggle;
+                    ustPencere.document.title = baslikToggle ? ("🚨 ALARM: " + calanAlarm.baslik) : "⚠️ VAKİT GELDİ! ⚠️";
+                }} else {{
+                    ustPencere.document.title = orijinalBaslik;
+                }}
+            }}, 2500);
+        }})();
+        </script>
+        """,
+        height=0
+    )
+if aktif_calan_alarmlar:
+    st.markdown(
+        """
+        <style>
+        @keyframes kirmiziYanSon {
+            0% { background-color: #FF1E1E; box-shadow: 0 0 18px #FF1E1E; }
+            50% { background-color: #7A0000; box-shadow: 0 0 6px #7A0000; }
+            100% { background-color: #FF1E1E; box-shadow: 0 0 18px #FF1E1E; }
+        }
+        .alarm-uyari-kutusu {
+            animation: kirmiziYanSon 0.9s infinite;
+            color: white;
+            padding: 18px 20px;
+            border-radius: 10px;
+            font-size: 19px;
+            font-weight: bold;
+            text-align: center;
+            margin-bottom: 12px;
+            border: 2px solid #FFFFFF;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True
+    )
+    for calan in aktif_calan_alarmlar:
+        not_metni = calan.get("notlar") or ""
+        st.markdown(
+            f"<div class='alarm-uyari-kutusu'>🚨 ALARM ÇALIYOR: {calan['firma_adi']} — ({calan.get('adres', '')})</div>",
+            unsafe_allow_html=True
+        )
+        al_c1, al_c2, al_c3 = st.columns(3)
+        if al_c1.button("🔕 Sesi Kapat (Sustur)", key=f"btn_sus_{calan['id']}", use_container_width=True):
+            components.html(
+                f"<script>window.parent.sessionStorage.setItem('susturuldu_{calan['id']}', '1');</script>",
+                height=0
+            )
+            st.toast("🔕 Alarm sesi susturuldu.")
+        if al_c2.button("💤 5 Dk Ertele", key=f"btn_ert_{calan['id']}", use_container_width=True):
+            yeni_zaman = (simdi_tr + timedelta(minutes=5)).strftime("%Y-%m-%d %H:%M")
+            guncel_not = re.sub(r"\[ZAMAN:.*?\]", f"[ZAMAN:{yeni_zaman}]", not_metni)
+            supabase.table("firmalar").update({"notlar": guncel_not}).eq("id", calan["id"]).execute()
+            components.html(
+                f"<script>window.parent.sessionStorage.removeItem('susturuldu_{calan['id']}'); window.parent.sessionStorage.removeItem('bildirim_atildi_{calan['id']}');</script>",
+                height=0
+            )
+            st.rerun()
+        if al_c3.button("✅ Alarmı Durdur / Tamamla", key=f"btn_dur_{calan['id']}", type="primary", use_container_width=True):
+            guncel_not = not_metni.replace("[AKTIF]", "[TAMAMLANDI]")
+            supabase.table("firmalar").update({"notlar": guncel_not}).eq("id", calan["id"]).execute()
+            components.html(
+                f"<script>window.parent.sessionStorage.removeItem('susturuldu_{calan['id']}'); window.parent.sessionStorage.removeItem('bildirim_atildi_{calan['id']}');</script>",
+                height=0
+            )
+            st.rerun()
+
+
+
+
+
+
 
 
 
