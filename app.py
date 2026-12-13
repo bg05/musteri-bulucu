@@ -507,7 +507,6 @@ def derin_firma_ara(hedef_yer, sektor_sorgu, arama_modu="Süper Derin", alt_semt
 # 8. PARÇA
 
 
-
 def ai_ile_derin_firma_kesfet(il_adi, ilce_adi, semt_adi, sektor_adi, ozel_kelime, kendi_hizmeti, secilen_ai_model, derinlik_seviyesi, alt_semtler, ilerleme_cubugu):
     hedef_yer = f"{semt_adi} {ilce_adi} {il_adi}".strip() if semt_adi else (f"{ilce_adi} {il_adi}".strip() if ilce_adi else il_adi)
     odak_listesi = []
@@ -549,51 +548,59 @@ def ai_ile_derin_firma_kesfet(il_adi, ilce_adi, semt_adi, sektor_adi, ozel_kelim
 
         kesif_prompt = (
             f"Türkiye sanayi rehberi uzmanı olarak şu bölgedeki gerçek işletmeleri listele: {odak}\n"
-            f"SADECE aşağıdaki formatta, her satıra bir firma yaz. Başka hiçbir açıklama, başlık veya giriş cümlesi yazma:\n"
+            f"Her satıra SADECE bir firma yaz ve bilgileri | işaretiyle ayır:\n"
             f"FİRMA ADI | ADRES ({ilce_adi}/{il_adi}) | TELEFON | WEB SİTESİ\n"
-            f"Örnek:\n"
-            f"ABC Makina San. Tic. Ltd. Şti. | İmes Sanayi Sitesi A Blok {ilce_adi}/{il_adi} | 0216 000 00 00 | Yok"
         )
         ok_ai, cevap_ai = coklu_ai_yanit_uret(kesif_prompt, secilen_ai_model)
         if not ok_ai:
             st.session_state["son_api_durumu"] = cevap_ai
         else:
-            # DeepSeek <think> bloklarını temizle
             temiz_cevap = re.sub(r"<think>.*?</think>", "", cevap_ai, flags=re.DOTALL).strip()
             for satir in temiz_cevap.split("\n"):
-                satir = satir.strip()
-                if not satir or "---" in satir or "FİRMA ADI" in satir.upper() or "ÖRNEK" in satir.upper():
+                satir = re.sub(r"^[\d\-\*\•\.\)\s]+", "", satir).strip()
+                if not satir or len(satir) < 5 or set(satir) <= {"-", "|", " ", ":"}:
                     continue
-                if "|" in satir:
-                    parcalar = [p.strip().lstrip("-*•0123456789. ") for p in satir.split("|") if p.strip()]
-                elif " - " in satir:
-                    parcalar = [p.strip().lstrip("-*•0123456789. ") for p in satir.split(" - ") if p.strip()]
-                else:
+                if any(k in satir.upper() for k in ["FİRMA ADI", "FIRMA ADI", "İŞLETME ADI", "AÇIK ADRES", "ÖRNEK"]):
                     continue
 
-                if len(parcalar) >= 1 and len(parcalar[0]) > 3:
-                    f_ad = parcalar[0]
-                    f_adr = parcalar[1] if len(parcalar) > 1 else f"{ilce_adi}/{il_adi}"
-                    if ascii_normalize(il_adi) not in ascii_normalize(f_adr):
-                        f_adr = f"{f_adr} - {ilce_adi}/{il_adi}".strip(" -/")
-                    f_tel = parcalar[2] if len(parcalar) > 2 else "Yok"
-                    f_web = parcalar[3] if len(parcalar) > 3 and "http" in parcalar[3].lower() else ""
-                    norm_key = ascii_normalize(f_ad)[:25]
-                    if norm_key and norm_key not in gorulen_isimler:
-                        gorulen_isimler.add(norm_key)
-                        bulunan_ham_yerler.append({
-                            "cid": f"ai_{norm_key}_{ascii_normalize(ilce_adi or il_adi)}",
-                            "title": f"{f_ad} [AI]",
-                            "address": f_adr,
-                            "phoneNumber": f_tel,
-                            "website": f_web,
-                            "latitude": None,
-                            "longitude": None,
-                            "ozel_eslesme": True
-                        })
+                if "|" in satir:
+                    parcalar = [p.strip() for p in satir.split("|") if p.strip()]
+                elif " - " in satir:
+                    parcalar = [p.strip() for p in satir.split(" - ") if p.strip()]
+                elif ":" in satir and len(satir.split(":")[0]) > 4:
+                    parcalar = [p.strip() for p in satir.split(":", 1) if p.strip()]
+                else:
+                    parcalar = [satir, f"{ilce_adi}/{il_adi}".strip("/")]
+
+                f_ad = parcalar[0].replace("**", "").strip()
+                if len(f_ad) < 4 or f_ad.endswith(":"):
+                    continue
+                f_adr = parcalar[1].replace("**", "").strip() if len(parcalar) > 1 else f"{ilce_adi}/{il_adi}".strip("/")
+                if ascii_normalize(il_adi) not in ascii_normalize(f_adr):
+                    f_adr = f"{f_adr} - {ilce_adi}/{il_adi}".strip(" -/")
+                f_tel = parcalar[2].replace("**", "").strip() if len(parcalar) > 2 else "Yok"
+                f_web = parcalar[3].replace("**", "").strip() if len(parcalar) > 3 and "http" in parcalar[3].lower() else ""
+
+                norm_key = ascii_normalize(f_ad)[:25]
+                if norm_key and norm_key not in gorulen_isimler:
+                    gorulen_isimler.add(norm_key)
+                    bulunan_ham_yerler.append({
+                        "cid": f"ai_{norm_key}_{ascii_normalize(ilce_adi or il_adi)}",
+                        "title": f"{f_ad} [AI]",
+                        "address": f_adr,
+                        "phoneNumber": f_tel,
+                        "website": f_web,
+                        "latitude": None,
+                        "longitude": None,
+                        "ozel_eslesme": True
+                    })
         time.sleep(0.4)
 
     return bulunan_ham_yerler
+
+
+
+
 
 
 
