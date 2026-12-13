@@ -800,6 +800,7 @@ if st.session_state["aktif_ekran"] == "arama":
             gorulen_telefonlar = set()
             gorulen_cekirdek_isimler = set()
 
+            # buradan
             for yer in bulunanlar:
                 adres = yer.get("address", "Yok")
                 firma_adi = yer.get("title", "")
@@ -827,10 +828,12 @@ if st.session_state["aktif_ekran"] == "arama":
                 temiz_ad = re.sub(r"\(.*?\)|\[.*?\]|@.*", "", firma_adi).split(",")[0].split("-")[0]
                 cekirdek_ad = ascii_normalize(temiz_ad)[:22]
 
-                if len(tel_rakamlar) == 10 and tel_rakamlar in gorulen_telefonlar:
-                    continue
-                if len(cekirdek_ad) >= 5 and f"{cekirdek_ad}_{ascii_normalize(tespit_ilce)}" in gorulen_cekirdek_isimler:
-                    continue
+                if not ai_ara_tiklandi:
+                    if len(tel_rakamlar) == 10 and tel_rakamlar in gorulen_telefonlar:
+                        continue
+                    if len(cekirdek_ad) >= 5 and f"{cekirdek_ad}_{ascii_normalize(tespit_ilce)}" in gorulen_cekirdek_isimler:
+                        continue
+
                 if len(tel_rakamlar) == 10:
                     gorulen_telefonlar.add(tel_rakamlar)
                 if len(cekirdek_ad) >= 5:
