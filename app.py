@@ -1277,17 +1277,22 @@ if st.session_state["aktif_ekran"] == "home":
         sec_yazi_renk = st_c4.color_picker("🎨 Yazı Rengi:", value=varsayilan_yazi_renk, key="nd_yazi_renk")
         sec_arka_renk = st_c5.color_picker("🖍️ Arka Plan:", value=varsayilan_arka_renk, key="nd_arka_renk")
 
+        yazma_kalinlik = "bold" if sec_kalin else "normal"
         st.markdown(
-            """
+            f"""
             <style>
-            textarea[aria-label="Ana Sayfa Not Alanı"] {
+            textarea[aria-label="Ana Sayfa Not Alanı"] {{
                 resize: vertical !important;
                 min-height: 160px !important;
-            }
+                font-size: {sec_boyut}px !important;
+                font-weight: {yazma_kalinlik} !important;
+                line-height: 1.5 !important;
+            }}
             </style>
             """,
             unsafe_allow_html=True
         )
+
 
         girilen_defter_notu = st.text_area(
             "Ana Sayfa Not Alanı",
