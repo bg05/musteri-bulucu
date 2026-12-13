@@ -716,100 +716,6 @@ for k_adi, v_deg in [("aktif_ekran", "arama"), ("secili_il", "Tümü"), ("secili
 
 
 
-# Global Alarm ve Randevu Verilerini Oku
-alarm_kayitlari = [k for k in tum_kayitlar if k.get("durum") == "AlarmAjanda"]
-simdi_tr = datetime.utcnow() + timedelta(hours=3)
-simdi_str = simdi_tr.strftime("%Y-%m-%d %H:%M")
-
-# Her sayfada çalışan canlı alarm tetikleyicisi
-aktif_calan_alarmlar = []
-for al in alarm_kayitlari:
-    not_alani = al.get("notlar") or ""
-    if "[AKTIF]" in not_alani:
-        zaman_eslesme = re.search(r"\[ZAMAN:(.*?)\]", not_alani)
-        if zaman_eslesme and simdi_str >= zaman_eslesme.group(1):
-            aktif_calan_alarmlar.append(al)
-
-if aktif_calan_alarmlar:
-    st.markdown(
-        """
-        <style>
-        @keyframes kirmiziYanSon {
-            0% { background-color: #FF1E1E; box-shadow: 0 0 15px #FF1E1E; }
-            50% { background-color: #8B0000; box-shadow: 0 0 5px #8B0000; }
-            100% { background-color: #FF1E1E; box-shadow: 0 0 15px #FF1E1E; }
-        }
-        .alarm-uyari-kutusu {
-            animation: kirmiziYanSon 1s infinite;
-            color: white;
-            padding: 16px 20px;
-            border-radius: 10px;
-            font-size: 18px;
-            font-weight: bold;
-            text-align: center;
-            margin-bottom: 12px;
-            border: 2px solid #FFFFFF;
-        }
-        </style>
-        """,
-        unsafe_allow_html=True
-    )
-    for calan in aktif_calan_alarmlar:
-        not_metni = calan.get("notlar") or ""
-        sessiz_mi = "[SESSIZ:True]" in not_metni
-        ses_susturuldu = st.session_state.get(f"ses_kapali_{calan['id']}", False)
-
-        st.markdown(
-            f"<div class='alarm-uyari-kutusu'>🚨 ALARM ÇALIYOR: {calan['firma_adi']} — ({calan.get('adres', '')})</div>",
-            unsafe_allow_html=True
-        )
-        if not sessiz_mi and not ses_susturuldu:
-            components.html(
-                """
-                <script>
-                try {
-                    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-                    const osc = ctx.createOscillator();
-                    const gain = ctx.createGain();
-                    osc.type = 'sine';
-                    osc.frequency.setValueAtTime(880, ctx.currentTime);
-                    gain.gain.setValueAtTime(0.25, ctx.currentTime);
-                    osc.connect(gain);
-                    gain.connect(ctx.destination);
-                    osc.start();
-                    setTimeout(() => { osc.stop(); }, 1800);
-                } catch(e) {}
-                </script>
-                """,
-                height=0
-            )
-        al_c1, al_c2, al_c3 = st.columns(3)
-        if al_c1.button("🔕 Sesi Kapat", key=f"btn_sus_{calan['id']}", use_container_width=True):
-            st.session_state[f"ses_kapali_{calan['id']}"] = True
-            st.rerun()
-        if al_c2.button("💤 5 Dk Ertele", key=f"btn_ert_{calan['id']}", use_container_width=True):
-            yeni_zaman = (simdi_tr + timedelta(minutes=5)).strftime("%Y-%m-%d %H:%M")
-            guncel_not = re.sub(r"\[ZAMAN:.*?\]", f"[ZAMAN:{yeni_zaman}]", not_metni)
-            supabase.table("firmalar").update({"notlar": guncel_not}).eq("id", calan["id"]).execute()
-            st.session_state[f"ses_kapali_{calan['id']}"] = False
-            st.rerun()
-        if al_c3.button("✅ Alarmı Durdur / Kapat", key=f"btn_dur_{calan['id']}", type="primary", use_container_width=True):
-            guncel_not = not_metni.replace("[AKTIF]", "[TAMAMLANDI]")
-            supabase.table("firmalar").update({"notlar": guncel_not}).eq("id", calan["id"]).execute()
-            st.rerun()
-
-st.sidebar.title("🧭 CRM Menü")
-if st.sidebar.button("🏠 Ana Sayfa (Saat & Ajanda)", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "home" else "secondary"):
-    st.session_state["aktif_ekran"] = "home"
-    st.rerun()
-
-if st.sidebar.button("🔍 Akıllı Firma Arama", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "arama" else "secondary"):
-    st.session_state["aktif_ekran"] = "arama"
-    st.rerun()
-
-
-
-
 
 
 # Global Alarm ve Randevu Verilerini Oku
@@ -1017,6 +923,34 @@ if aktif_calan_alarmlar:
                 height=0
             )
             st.rerun()
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+st.sidebar.title("🧭 CRM Menü")
+if st.sidebar.button("🏠 Ana Sayfa (Saat & Ajanda)", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "home" else "secondary"):
+    st.session_state["aktif_ekran"] = "home"
+    st.rerun()
+
+if st.sidebar.button("🔍 Akıllı Firma Arama", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "arama" else "secondary"):
+    st.session_state["aktif_ekran"] = "arama"
+    st.rerun()
+
+
+
+
 
 
 
