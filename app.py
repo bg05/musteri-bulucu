@@ -813,9 +813,10 @@ if st.session_state["aktif_ekran"] == "arama":
     ai_col1, ai_col2, ai_col3 = st.columns((2.2, 2, 1.8))
     with ai_col1:
 
-        secilen_ai_model = st.selectbox(
+         secilen_ai_model = st.selectbox(
             "🤖 AI Arama Modeli:",
             [
+                "Groq Llama 3.3 70B (Ultra Hızlı - Ücretsiz)",
                 "ChatGPT / OpenAI GPT-OSS (Ücretsiz - OpenRouter)",
                 "Mistral AI Small 3.1 (Ücretsiz - OpenRouter)",
                 "Google Gemma 3 27B (Ücretsiz - OpenRouter)",
