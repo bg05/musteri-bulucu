@@ -95,11 +95,14 @@ def coklu_ai_yanit_uret(prompt_metni, secilen_model="Google Gemini (Ücretsiz - 
 
     model_haritasi = {
         "ChatGPT / OpenAI GPT-OSS (Ücretsiz - OpenRouter)": ["openai/gpt-oss-120b:free", "openai/gpt-oss-20b:free", "openrouter/free"],
+        "Mistral AI Small 3.1 (Ücretsiz - OpenRouter)": ["mistralai/mistral-small-3.1-24b-instruct:free", "openrouter/free"],
+        "Google Gemma 3 27B (Ücretsiz - OpenRouter)": ["google/gemma-3-27b-it:free", "openrouter/free"],
         "DeepSeek (Ücretsiz - OpenRouter)": ["deepseek/deepseek-r1-0528:free", "deepseek/deepseek-r1:free", "openrouter/free"],
         "Meta Llama 3.3 70B (Ücretsiz - OpenRouter)": ["meta-llama/llama-3.3-70b-instruct:free", "openrouter/free"],
         "Qwen 2.5 72B (Ücretsiz - OpenRouter)": ["qwen/qwen3-32b:free", "qwen/qwen-2.5-72b-instruct:free", "openrouter/free"],
         "Kimi / Moonshot (Ücretsiz - OpenRouter)": ["openrouter/free", "google/gemma-3-27b-it:free"]
     }
+
 
 
 
@@ -769,11 +772,13 @@ if st.session_state["aktif_ekran"] == "arama":
     st.divider()
     ai_col1, ai_col2, ai_col3 = st.columns((2.2, 2, 1.8))
     with ai_col1:
-        
-                secilen_ai_model = st.selectbox(
+
+        secilen_ai_model = st.selectbox(
             "🤖 AI Arama Modeli:",
             [
                 "ChatGPT / OpenAI GPT-OSS (Ücretsiz - OpenRouter)",
+                "Mistral AI Small 3.1 (Ücretsiz - OpenRouter)",
+                "Google Gemma 3 27B (Ücretsiz - OpenRouter)",
                 "Google Gemini (Ücretsiz - Mevcut Anahtar)",
                 "DeepSeek (Ücretsiz - OpenRouter)",
                 "Meta Llama 3.3 70B (Ücretsiz - OpenRouter)",
@@ -781,6 +786,9 @@ if st.session_state["aktif_ekran"] == "arama":
                 "Kimi / Moonshot (Ücretsiz - OpenRouter)"
             ]
         )
+
+
+
 
 
     with ai_col2:
