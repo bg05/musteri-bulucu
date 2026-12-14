@@ -1102,11 +1102,12 @@ if st.session_state["aktif_ekran"] == "home":
         height=135
     )
 
+
     sol_takvim_col, sag_alarm_col = st.columns((1.1, 1.3))
 
     with sol_takvim_col:
         st.subheader("📅 Takvim & Randevu Günü Seç")
-        secilen_tarih = st.date_input("Tarih Seçin:", value=simdi_tr.date(), key="ajanda_tarih_sec")
+        secilen_tarih = st.date_input("Tarih Seçin:", value=simdi_tr.date(), format="DD.MM.YYYY", key="ajanda_tarih_sec")
         secilen_tarih_str = secilen_tarih.strftime("%Y-%m-%d")
 
         gunun_kayitlari = [
@@ -1114,8 +1115,6 @@ if st.session_state["aktif_ekran"] == "home":
             if f"[ZAMAN:{secilen_tarih_str}" in (al.get("notlar") or "")
         ]
 
-        # baslar
-        st.markdown(f"**📌 {secilen_tarih.strftime('%d.%m.%Y')} Tarihli Randevu & Alarmlar ({len(gunun_kayitlari)}):**")
         st.markdown(f"**📌 {secilen_tarih.strftime('%d.%m.%Y')} Tarihli Randevu & Alarmlar ({len(gunun_kayitlari)}):**")
         if not gunun_kayitlari:
             st.info("Bu tarihte kayıtlı randevu veya alarm bulunmuyor.")
@@ -1144,7 +1143,7 @@ if st.session_state["aktif_ekran"] == "home":
                         dc1, dc2 = st.columns(2)
                         mevcut_t_obj = datetime.strptime(tarih_parca, "%Y-%m-%d").date()
                         mevcut_s_obj = datetime.strptime(saat_parca, "%H:%M").time()
-                        duz_tarih = dc1.date_input("Tarih:", value=mevcut_t_obj, key=f"duz_al_t_{gk['id']}")
+                        duz_tarih = dc1.date_input("Tarih:", value=mevcut_t_obj, format="DD.MM.YYYY", key=f"duz_al_t_{gk['id']}")
                         duz_saat = dc2.time_input("Saat:", value=mevcut_s_obj, step=60, key=f"duz_al_s_{gk['id']}")
                         duz_sessiz = st.toggle("🔕 Sessiz Alarm", value=sessiz_durum, key=f"duz_al_ses_{gk['id']}")
 
@@ -1164,36 +1163,38 @@ if st.session_state["aktif_ekran"] == "home":
                             time.sleep(0.5)
                             st.rerun()
 
-
-       #  biter
-
-
     with sag_alarm_col:
-        st.subheader("⏰ Yeni Randevu / Alarm Kur")
-        with st.container(border=True):
+        st.subheader("⏰ Randevu & Alarm İşlemleri")
+        with st.expander("➕ Yeni Randevu / Alarm Kur", expanded=False):
             al_baslik = st.text_input("Randevu / Alarm Başlığı*:", placeholder="Örn: ABC Makina Ziyareti veya Teklif Araması")
             al_aciklama = st.text_input("Not / Açıklama (İsteğe Bağlı):", placeholder="Örn: PLC yedekleme cihazını yanına al")
             t_c1, t_c2 = st.columns(2)
-            al_tarih = t_c1.date_input("Alarm Tarihi:", value=secilen_tarih, key="yeni_al_tarih")
+            al_tarih = t_c1.date_input("Alarm Tarihi:", value=secilen_tarih, format="DD.MM.YYYY", key="yeni_al_tarih")
             al_saat = t_c2.time_input("Alarm Saati:", value=(simdi_tr + timedelta(minutes=15)).time(), step=60, key="yeni_al_saat")
 
             s_c1, s_c2 = st.columns(2)
             sessiz_mod = s_c1.toggle("🔕 Sessiz Alarm (Sadece Kırmızı Uyarı)", value=False)
-            if s_c2.button("🔊 Test Sesi Çal", use_container_width=True):
+            if s_c2.button("🔔 Ses & Masaüstü Bildirimi Aç", use_container_width=True):
                 components.html(
                     """
                     <script>
-                    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                    const ust = window.parent;
+                    if ("Notification" in ust) {
+                        ust.Notification.requestPermission();
+                    }
+                    const AudioCtx = ust.AudioContext || ust.webkitAudioContext;
+                    const ctx = new AudioCtx();
                     const osc = ctx.createOscillator();
-                    osc.type = 'sine';
+                    osc.type = 'triangle';
                     osc.frequency.setValueAtTime(880, ctx.currentTime);
                     osc.connect(ctx.destination);
                     osc.start();
-                    setTimeout(() => { osc.stop(); }, 600);
+                    setTimeout(() => { osc.stop(); }, 450);
                     </script>
                     """,
                     height=0
                 )
+                st.toast("✅ Ses ve masaüstü bildirim izni aktifleştirildi!")
 
             if st.button("💾 Randevuyu & Alarmı Kaydet", type="primary", use_container_width=True):
                 if al_baslik.strip():
@@ -1216,13 +1217,16 @@ if st.session_state["aktif_ekran"] == "home":
                         "notlar": f"[AKTIF][ZAMAN:{hedef_zaman_str}][SESSIZ:{sessiz_mod}]"
                     }
                     supabase.table("firmalar").upsert([alarm_veri], on_conflict="place_id").execute()
-                    st.success(f"✅ '{al_baslik.strip()}' için {hedef_zaman_str} saatine alarm kuruldu!")
+                    st.success(f"✅ '{al_baslik.strip()}' için {al_tarih.strftime('%d.%m.%Y')} {al_saat.strftime('%H:%M')} saatine alarm kuruldu!")
                     time.sleep(0.7)
                     st.rerun()
                 else:
                     st.warning("Lütfen bir randevu veya alarm başlığı yazın.")
 
     st.divider()
+
+
+
 
     # basla
     
