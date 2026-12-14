@@ -273,7 +273,7 @@ def koordinattan_gercek_adres_bul(lat, lon):
         rev_url = "https://nominatim." + "openstreetmap.org/reverse"
         resp = requests.get(
             rev_url,
-            params={"lat": lat, "lon": lon, "format": "json", "zoom": 16, "addressdetails": 1},
+            params={"lat": lat, "lon": lon, "format": "json", "zoom": 18, "addressdetails": 1},
             headers={"User-Agent": "FirmaCRM/1.0"},
             timeout=5
         )
@@ -281,15 +281,19 @@ def koordinattan_gercek_adres_bul(lat, lon):
             data = resp.json()
             adr_detay = data.get("address", {})
             mahalle = adr_detay.get("suburb") or adr_detay.get("neighbourhood") or adr_detay.get("quarter") or ""
+            cadde = adr_detay.get("road") or adr_detay.get("pedestrian") or ""
+            no = adr_detay.get("house_number") or ""
+            cadde_tam = f"{cadde} No:{no}".strip() if (cadde and no) else cadde
             ilce = adr_detay.get("town") or adr_detay.get("district") or adr_detay.get("city_district") or ""
             il = adr_detay.get("province") or adr_detay.get("city") or ""
-            parcalar = [p for p in [mahalle, ilce, il] if p]
+            parcalar = [p for p in [mahalle, cadde_tam, ilce, il] if p]
             if parcalar:
                 return ", ".join(parcalar)
-            return data.get("display_name", "")[:85]
+            return data.get("display_name", "")[:110]
     except Exception:
         pass
     return ""
+
 
 
 def mesafe_hesapla_km(lat1, lon1, lat2, lon2):
@@ -1947,6 +1951,7 @@ else:
                     hedef_il_ilce = f"{hf.get('ilce', '')} {hf.get('il', '')}".strip()
                     yanlis_konum_mu = False
                     fark_bilgi = ""
+                    gercek_harita_yeri = ""
 
                     if h_lat is not None and h_lon is not None:
                         gercek_harita_yeri = koordinattan_gercek_adres_bul(float(h_lat), float(h_lon))
@@ -1974,11 +1979,23 @@ else:
                     if rc_chk.checkbox("", value=True, key=f"alt_rota_chk_{hf['id']}", label_visibility="collapsed"):
                         secilen_rota_firmalari.append(hf)
 
+                    if yanlis_konum_mu and gercek_harita_yeri:
+                        kopya_metin = gercek_harita_yeri.replace("'", "\\'").replace('"', "&quot;")
+                        kopya_html = (
+                            f"""<span onclick="navigator.clipboard.writeText('{kopya_metin}'); this.innerHTML='✅ Kopyalandı!'; setTimeout(()=>{{this.innerHTML='📋 {kopya_metin}';}}, 1800);" """
+                            f"""title="Gerçek adresi panoya kopyalamak için tıklayın" """
+                            f"""style="background-color: rgba(250, 204, 21, 0.18); color: #FDE047; border: 1px solid #CA8A04; padding: 2px 8px; border-radius: 5px; font-size: 13px; margin-left: 8px; cursor: pointer; display: inline-block;">"""
+                            f"""📋 {gercek_harita_yeri}</span>"""
+                        )
+                    else:
+                        kopya_html = ""
+
                     rc_ikon.markdown(
                         f"""
                         <div style="padding-top: 4px; font-size: 15px;">
                             ✅ <b>{hf['firma_adi']}</b> <span style="color: #9ca3af;">({hf.get('ilce', '')})</span>
                             <a href="{harita_hedef_url}" target="_blank" title="{ipucu_metni}" style="text-decoration: none; font-size: 17px; margin-left: 6px; cursor: pointer;">{konum_ikonu}</a>
+                            {kopya_html}
                         </div>
                         """,
                         unsafe_allow_html=True
