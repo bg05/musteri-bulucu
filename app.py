@@ -1941,30 +1941,64 @@ else:
 
             secilen_rota_firmalari = []
             if havuz_firmalari:
+                from urllib.parse import quote
                 for hf in havuz_firmalari:
-                    rc1, rc2 = st.columns((3.2, 1.3))
-                    if rc1.checkbox(f"✅ {hf['firma_adi']} ({hf.get('ilce', '')})", value=True, key=f"alt_rota_chk_{hf['id']}"):
-                        secilen_rota_firmalari.append(hf)
-
-                    # Sarı Harita Konum Rozeti (Üzerine gelince harita adresini gösterir, tıklayınca haritada açar)
                     h_lat, h_lon = hf.get("enlem"), hf.get("boylam")
+                    hedef_il_ilce = f"{hf.get('ilce', '')} {hf.get('il', '')}".strip()
+                    yanlis_konum_mu = False
+                    fark_bilgi = ""
+
                     if h_lat is not None and h_lon is not None:
+                        gercek_harita_yeri = koordinattan_gercek_adres_bul(float(h_lat), float(h_lon))
+                        if hedef_il_ilce:
+                            ilce_gps = bolge_koordinat_getir(hedef_il_ilce)
+                            if ilce_gps:
+                                p_gps = ilce_gps.replace("@", "").split(",")
+                                fark_km = mesafe_hesapla_km(float(h_lat), float(h_lon), float(p_gps[0]), float(p_gps[1]))
+                                if fark_km > 25.0:
+                                    yanlis_konum_mu = True
+                                    fark_bilgi = f" (Kayıtlı ilçeye {fark_km:.0f} km uzakta!)"
+
                         harita_hedef_url = "https://www.google." + f"com/maps/search/?api=1&query={h_lat},{h_lon}"
-                        ipucu_metni = f"Harita Koordinatı: {h_lat}, {h_lon} | Kayıtlı Adres: {hf.get('adres', '')} (Haritada görmek için tıklayın)"
+                        harita_yer_metni = gercek_harita_yeri if gercek_harita_yeri else f"{h_lat}, {h_lon}"
+                        ipucu_metni = f"📍 Haritada Gideceği Gerçek Yer: {harita_yer_metni}{fark_bilgi} | Kayıtlı: {hf.get('adres', '')}"
                     else:
-                        from urllib.parse import quote
                         temiz_q = re.sub(r"\[.*?\]", "", hf["firma_adi"]).strip() + " " + hf.get("adres", "")
                         harita_hedef_url = "https://www.google." + f"com/maps/search/?api=1&query={quote(temiz_q.strip())}"
-                        ipucu_metni = f"Henüz koordinat yok, haritada aranacak metin: {temiz_q.strip()}"
+                        ipucu_metni = f"Koordinat yok, haritada aranacak: {temiz_q.strip()}"
+                        yanlis_konum_mu = True
 
-                    rc2.markdown(
+                    konum_ikonu = "📍⚠️" if yanlis_konum_mu else "📍"
+                    rc_chk, rc_ikon, rc_fix = st.columns((0.35, 5.2, 1.1))
+
+                    if rc_chk.checkbox("", value=True, key=f"alt_rota_chk_{hf['id']}", label_visibility="collapsed"):
+                        secilen_rota_firmalari.append(hf)
+
+                    rc_ikon.markdown(
                         f"""
-                        <a href="{harita_hedef_url}" target="_blank" title="{ipucu_metni}" style="display:inline-block; background-color:#FACC15; color:#111827; font-weight:bold; font-size:13px; padding:4px 10px; border-radius:6px; text-decoration:none; margin-top:4px; border:1px solid #CA8A04;">
-                            🗺️ Harita Konumu
-                        </a>
+                        <div style="padding-top: 4px; font-size: 15px;">
+                            ✅ <b>{hf['firma_adi']}</b> <span style="color: #9ca3af;">({hf.get('ilce', '')})</span>
+                            <a href="{harita_hedef_url}" target="_blank" title="{ipucu_metni}" style="text-decoration: none; font-size: 17px; margin-left: 6px; cursor: pointer;">{konum_ikonu}</a>
+                        </div>
                         """,
                         unsafe_allow_html=True
                     )
+
+                    if yanlis_konum_mu:
+                        if rc_fix.button("🔄 Düzelt", key=f"fix_konum_{hf['id']}", use_container_width=True):
+                            temiz_ad_f = re.sub(r"\[.*?\]", "", hf["firma_adi"]).strip()
+                            bul_yeni = tekil_harita_sorgusu(f"{temiz_ad_f} {hf.get('adres', '')} {hedef_il_ilce}") or tekil_harita_sorgusu(f"{hf.get('adres', '')} {hedef_il_ilce}")
+                            yeni_lat, yeni_lon = None, None
+                            for aday in bul_yeni:
+                                if aday.get("latitude") and aday.get("longitude"):
+                                    yeni_lat, yeni_lon = aday["latitude"], aday["longitude"]
+                                    break
+                            if yeni_lat and yeni_lon:
+                                supabase.table("firmalar").update({"enlem": yeni_lat, "boylam": yeni_lon}).eq("id", hf["id"]).execute()
+                                st.toast("✅ Konum haritadan yenilendi!")
+                                time.sleep(0.4)
+                                st.rerun()
+
 
 # 18. PARÇA
 
