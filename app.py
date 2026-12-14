@@ -960,13 +960,26 @@ if aktif_calan_alarmlar:
 
 
 
+import base64
+import os
 
+logo_html = ""
+if os.path.exists("logo.png"):
+    with open("logo.png", "rb") as f_img:
+        b64_logo = base64.b64encode(f_img.read()).decode()
+    logo_html = f'<img src="data:image/png;base64,{b64_logo}" style="width: 58px; height: 58px; border-radius: 50%; background: white; padding: 3px; box-shadow: 0 0 14px rgba(56, 189, 248, 0.45); object-fit: contain;" />'
 
-
-
-
-
-
+st.markdown(
+    f"""
+    <div style="display: flex; align-items: center; justify-content: center; gap: 15px; padding: 6px 0 14px 0; border-bottom: 1px solid rgba(255,255,255,0.12); margin-bottom: 14px;">
+        {logo_html}
+        <span style="font-size: 38px; font-weight: 800; letter-spacing: 0.5px; color: #F8FAFC; font-family: 'Segoe UI', sans-serif;">
+            Buluş Otomasyon
+        </span>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
 
 
 
@@ -1078,7 +1091,8 @@ with st.sidebar.expander("💼 Kendi Firma / Hizmet Bilgim", expanded=(not bool(
 
 
 if st.session_state["aktif_ekran"] == "home":
-    st.title("🏠 Ana Sayfa — Canlı Saat, Takvim & Akıllı Alarm")
+    st.markdown("#### 🏠 Ana Sayfa — Canlı Saat, Takvim & Akıllı Alarm")
+
 
     # Canlı Akan Dijital Saat Bileşeni
     components.html(
@@ -1452,7 +1466,8 @@ elif st.session_state["aktif_ekran"] == "arama":
 
 
 
-    st.title("🔍 Akıllı İl / İlçe / Semt ve Sektör Bazlı Firma Keşfi")
+    st.markdown("#### 🔍 Akıllı İl / İlçe / Semt ve Sektör Bazlı Firma Keşfi")
+
     c1, c2, c3, c4 = st.columns((2, 2, 2, 2))
     with c1:
         tum_iller_listesi = ["Şehir Seçin..."] + sorted(list(TR_SEHIRLER.keys()))
