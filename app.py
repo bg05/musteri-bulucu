@@ -972,11 +972,11 @@ st.markdown(
     f"""
     <style>
     .block-container {{
-        padding-top: 1.2rem !important;
+        padding-top: 2.6rem !important;
         padding-bottom: 1rem !important;
     }}
     </style>
-    <div style="display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 0 8px 0; border-bottom: 1px solid rgba(255,255,255,0.12); margin-bottom: 8px; margin-top: -10px;">
+    <div style="display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 0 8px 0; border-bottom: 1px solid rgba(255,255,255,0.12); margin-bottom: 8px;">
         {logo_html}
         <span style="font-size: 32px; font-weight: 800; letter-spacing: 0.5px; color: #F8FAFC; font-family: 'Segoe UI', sans-serif;">
             Buluş Otomasyon
