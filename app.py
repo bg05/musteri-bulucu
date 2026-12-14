@@ -1245,121 +1245,203 @@ if st.session_state["aktif_ekran"] == "home":
 
 
         # buradan
-   
     st.subheader("📝 Kişisel Zengin Not Defteri & Hızlı Linkler")
 
-    not_defteri_kaydi = next((k for k in tum_kayitlar if k.get("place_id") == "sabit_ana_sayfa_not_defteri"), None)
-    ham_defter_verisi = not_defteri_kaydi.get("notlar", "") if not_defteri_kaydi else ""
-
-    varsayilan_font = "Segoe UI, sans-serif"
-    varsayilan_boyut = 16
-    varsayilan_kalin = False
-    varsayilan_yazi_renk = "#111827"
-    varsayilan_arka_renk = "#FEF9C3"
-    temiz_defter_metni = ham_defter_verisi
-
-    stil_eslesme = re.match(r"^\[DEFTER_STIL:(.*?)\|(.*?)\|(.*?)\|(.*?)\|(.*?)\]\n?(.*)$", ham_defter_verisi, flags=re.DOTALL)
-    if stil_eslesme:
-        varsayilan_font = stil_eslesme.group(1)
-        varsayilan_boyut = int(stil_eslesme.group(2))
-        varsayilan_kalin = (stil_eslesme.group(3) == "True")
-        varsayilan_yazi_renk = stil_eslesme.group(4)
-        varsayilan_arka_renk = stil_eslesme.group(5)
-        temiz_defter_metni = stil_eslesme.group(6)
-
-    font_secenekleri = [
-        "Segoe UI, sans-serif",
-        "Arial, sans-serif",
-        "Georgia, serif",
-        "Courier New, monospace",
-        "Tahoma, sans-serif",
-        "Verdana, sans-serif"
-    ]
-    font_idx = font_secenekleri.index(varsayilan_font) if varsayilan_font in font_secenekleri else 0
-
-    # 1. AYRI KUTU: Notu ve Görünüm Ayarlarını Düzenle
-    with st.expander("✏️ Notu ve Görünüm Ayarlarını Düzenle", expanded=(not bool(temiz_defter_metni.strip()))):
-        st_c1, st_c2, st_c3, st_c4, st_c5 = st.columns((2.2, 1.3, 1.2, 1.1, 1.1))
-        sec_font = st_c1.selectbox("🔤 Font Çeşidi:", font_secenekleri, index=font_idx, key="nd_font")
-        sec_boyut = st_c2.number_input("📏 Boyut (px):", min_value=12, max_value=32, value=varsayilan_boyut, step=1, key="nd_boyut")
-        sec_kalin = st_c3.checkbox("🅱️ Kalın Yazı", value=varsayilan_kalin, key="nd_kalin")
-        sec_yazi_renk = st_c4.color_picker("🎨 Yazı Rengi:", value=varsayilan_yazi_renk, key="nd_yazi_renk")
-        sec_arka_renk = st_c5.color_picker("🖍️ Arka Plan:", value=varsayilan_arka_renk, key="nd_arka_renk")
-
-        yazma_kalinlik = "bold" if sec_kalin else "normal"
-        st.markdown(
-            f"""
-            <style>
-            textarea[aria-label="Ana Sayfa Not Alanı"] {{
-                resize: vertical !important;
-                min-height: 160px !important;
-                font-size: {sec_boyut}px !important;
-                font-weight: {yazma_kalinlik} !important;
-                line-height: 1.5 !important;
-            }}
-            </style>
-            """,
-            unsafe_allow_html=True
-        )
-
-
-        girilen_defter_notu = st.text_area(
-            "Ana Sayfa Not Alanı",
-            value=temiz_defter_metni,
-            height=180,
-            label_visibility="collapsed",
-            placeholder="Buraya notlarınızı ve tıklanabilir linklerinizi (örn: https://google.com) yazın..."
-        )
-
-        if st.button("💾 Notu ve Görünüm Ayarlarını Kaydet", type="primary", use_container_width=True, key="btn_nd_kaydet"):
-            stil_etiketi = f"[DEFTER_STIL:{sec_font}|{sec_boyut}|{sec_kalin}|{sec_yazi_renk}|{sec_arka_renk}]\n"
-            veri_nd = {
-                "place_id": "sabit_ana_sayfa_not_defteri",
-                "firma_adi": "SABİT - ANA SAYFA NOT DEFTERİ",
-                "kategori_basligi": "Sabit",
-                "bolge": "Sabit",
-                "il": "Sabit",
-                "ilce": "Sabit",
-                "alt_klasor": "Sabit",
-                "telefon": "Yok",
-                "email": "Yok",
-                "adres": "Sabit",
-                "web_sitesi": "",
-                "enlem": None,
-                "boylam": None,
-                "durum": "SabitKonum",
-                "notlar": stil_etiketi + girilen_defter_notu
-            }
-            supabase.table("firmalar").upsert([veri_nd], on_conflict="place_id").execute()
-            st.success("✅ Not defteri ve stil ayarları kaydedildi!")
-            time.sleep(0.5)
+    @st.dialog("⚠️ Not Defteri Silme Onayı")
+    def not_defteri_sil_onay(silinecek_db_id, sekme_baslik):
+        st.warning(f"**'{sekme_baslik}'** sekmesi ve içindeki tüm notlar kalıcı olarak silinecektir. Emin misiniz?")
+        nc1, nc2 = st.columns(2)
+        if nc1.button("✅ Tamam, Sil", type="primary", use_container_width=True):
+            supabase.table("firmalar").delete().eq("id", silinecek_db_id).execute()
+            st.rerun()
+        if nc2.button("❌ Vazgeç", use_container_width=True):
             st.rerun()
 
-    # 2. AYRI KUTU: Kayıtlı Not Kartı (Bağımsız Açılır / Kapanır)
-    if temiz_defter_metni.strip():
-        with st.expander("📌 Kayıtlı Notumu Göster / Gizle", expanded=False):
-            kacirilmis_metin = (
-                temiz_defter_metni
-                .replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-            )
-            linkli_html = re.sub(
-                r"(https?://[^\s<]+|www\.[^\s<]+)",
-                lambda m: f'<a href="{m.group(0) if m.group(0).startswith("http") else "http://" + m.group(0)}" target="_blank" style="color: #60a5fa; text-decoration: underline; font-weight: bold;">{m.group(0)}</a>',
-                kacirilmis_metin
-            ).replace("\n", "<br>")
+    # Tüm not defteri sekmelerini veritabanından oku (eski tekli not dahil)
+    not_sekmeleri = [
+        k for k in tum_kayitlar
+        if k.get("place_id") == "sabit_ana_sayfa_not_defteri"
+        or str(k.get("place_id", "")).startswith("sabit_not_sekme_")
+    ]
+    not_sekmeleri = sorted(not_sekmeleri, key=lambda x: x.get("id", 0))
 
-            kalinlik_css = "bold" if varsayilan_kalin else "normal"
-            st.markdown(
-                f"""
-                <div style="background-color: {varsayilan_arka_renk}; color: {varsayilan_yazi_renk}; font-family: {varsayilan_font}; font-size: {varsayilan_boyut}px; font-weight: {kalinlik_css}; padding: 18px 20px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.15); line-height: 1.6; word-wrap: break-word;">
-                    {linkli_html}
-                </div>
-                """,
-                unsafe_allow_html=True
-            )
+    # Hiç sekme yoksa ilk varsayılan boş sekmeyi oluştur
+    if not not_sekmeleri:
+        ilk_sekme_veri = {
+            "place_id": f"sabit_not_sekme_{int(time.time() * 1000)}",
+            "firma_adi": "SABİT - NOT SEKMESİ",
+            "kategori_basligi": "Sabit",
+            "bolge": "Sabit",
+            "il": "Sabit",
+            "ilce": "Sabit",
+            "alt_klasor": "Sabit",
+            "telefon": "Yok",
+            "email": "Yok",
+            "adres": "Sabit",
+            "web_sitesi": "",
+            "enlem": None,
+            "boylam": None,
+            "durum": "SabitKonum",
+            "notlar": "[DEFTER_STIL:Segoe UI, sans-serif|16|False|#111827|#FEF9C3]\n"
+        }
+        res_ilk = supabase.table("firmalar").upsert([ilk_sekme_veri], on_conflict="place_id").execute()
+        not_sekmeleri = res_ilk.data if res_ilk.data else [ilk_sekme_veri]
 
+    # Her sekmenin başlığını içindeki metnin ilk kelimelerinden otomatik oluştur
+    sekme_basliklari = []
+    for idx_s, sk in enumerate(not_sekmeleri):
+        ham_v = sk.get("notlar") or ""
+        temiz_m = re.sub(r"^\[DEFTER_STIL:.*?\]\n?", "", ham_v, flags=re.DOTALL).strip()
+        ilk_satir = temiz_m.split("\n")[0].strip() if temiz_m else ""
+        kelimeler = ilk_satir.split()[:4]
+        ozet_ad = " ".join(kelimeler)
+        if len(ozet_ad) > 26:
+            ozet_ad = ozet_ad[:26] + "..."
+        sekme_basliklari.append(f"📄 {ozet_ad}" if ozet_ad else f"📄 Yeni Not {idx_s + 1}")
+
+    ust_bar_c1, ust_bar_c2 = st.columns((1.4, 4.6))
+    if ust_bar_c1.button("➕ Yeni Not Ekle", use_container_width=True, key="btn_yeni_not_sekmesi"):
+        yeni_sk_veri = {
+            "place_id": f"sabit_not_sekme_{int(time.time() * 1000)}",
+            "firma_adi": "SABİT - NOT SEKMESİ",
+            "kategori_basligi": "Sabit",
+            "bolge": "Sabit",
+            "il": "Sabit",
+            "ilce": "Sabit",
+            "alt_klasor": "Sabit",
+            "telefon": "Yok",
+            "email": "Yok",
+            "adres": "Sabit",
+            "web_sitesi": "",
+            "enlem": None,
+            "boylam": None,
+            "durum": "SabitKonum",
+            "notlar": "[DEFTER_STIL:Segoe UI, sans-serif|16|False|#111827|#FEF9C3]\n"
+        }
+        supabase.table("firmalar").upsert([yeni_sk_veri], on_conflict="place_id").execute()
+        st.rerun()
+
+    acilan_tablar = st.tabs(sekme_basliklari)
+    for idx_tab, tab_obj in enumerate(acilan_tablar):
+        with tab_obj:
+            aktif_sk = not_sekmeleri[idx_tab]
+            sk_id = aktif_sk.get("id", idx_tab)
+            sk_place_id = aktif_sk.get("place_id")
+            ham_defter_verisi = aktif_sk.get("notlar") or ""
+
+            varsayilan_font = "Segoe UI, sans-serif"
+            varsayilan_boyut = 16
+            varsayilan_kalin = False
+            varsayilan_yazi_renk = "#111827"
+            varsayilan_arka_renk = "#FEF9C3"
+            temiz_defter_metni = ham_defter_verisi
+
+            stil_eslesme = re.match(r"^\[DEFTER_STIL:(.*?)\|(.*?)\|(.*?)\|(.*?)\|(.*?)\]\n?(.*)$", ham_defter_verisi, flags=re.DOTALL)
+            if stil_eslesme:
+                varsayilan_font = stil_eslesme.group(1)
+                varsayilan_boyut = int(stil_eslesme.group(2))
+                varsayilan_kalin = (stil_eslesme.group(3) == "True")
+                varsayilan_yazi_renk = stil_eslesme.group(4)
+                varsayilan_arka_renk = stil_eslesme.group(5)
+                temiz_defter_metni = stil_eslesme.group(6)
+
+            font_secenekleri = [
+                "Segoe UI, sans-serif",
+                "Arial, sans-serif",
+                "Georgia, serif",
+                "Courier New, monospace",
+                "Tahoma, sans-serif",
+                "Verdana, sans-serif"
+            ]
+            font_idx = font_secenekleri.index(varsayilan_font) if varsayilan_font in font_secenekleri else 0
+
+            ust_ic_c1, ust_ic_c2 = st.columns((5.2, 1.1))
+            with ust_ic_c2:
+                if len(not_sekmeleri) > 1:
+                    if st.button("❌ Sekmeyi Sil", key=f"btn_sil_sk_{sk_id}", use_container_width=True):
+                        not_defteri_sil_onay(sk_id, sekme_basliklari[idx_tab])
+
+            # 1. AYRI KUTU: Notu ve Görünüm Ayarlarını Düzenle
+            with st.expander("✏️ Notu ve Görünüm Ayarlarını Düzenle", expanded=(not bool(temiz_defter_metni.strip()))):
+                st_c1, st_c2, st_c3, st_c4, st_c5 = st.columns((2.2, 1.3, 1.2, 1.1, 1.1))
+                sec_font = st_c1.selectbox("🔤 Font Çeşidi:", font_secenekleri, index=font_idx, key=f"nd_font_{sk_id}")
+                sec_boyut = st_c2.number_input("📏 Boyut (px):", min_value=12, max_value=32, value=varsayilan_boyut, step=1, key=f"nd_boyut_{sk_id}")
+                sec_kalin = st_c3.checkbox("🅱️ Kalın Yazı", value=varsayilan_kalin, key=f"nd_kalin_{sk_id}")
+                sec_yazi_renk = st_c4.color_picker("🎨 Yazı Rengi:", value=varsayilan_yazi_renk, key=f"nd_yazi_renk_{sk_id}")
+                sec_arka_renk = st_c5.color_picker("🖍️ Arka Plan:", value=varsayilan_arka_renk, key=f"nd_arka_renk_{sk_id}")
+
+                yazma_kalinlik = "bold" if sec_kalin else "normal"
+                st.markdown(
+                    f"""
+                    <style>
+                    textarea[aria-label="Ana Sayfa Not Alanı {sk_id}"] {{
+                        resize: vertical !important;
+                        min-height: 160px !important;
+                        font-size: {sec_boyut}px !important;
+                        font-weight: {yazma_kalinlik} !important;
+                        line-height: 1.5 !important;
+                    }}
+                    </style>
+                    """,
+                    unsafe_allow_html=True
+                )
+
+                girilen_defter_notu = st.text_area(
+                    f"Ana Sayfa Not Alanı {sk_id}",
+                    value=temiz_defter_metni,
+                    height=180,
+                    label_visibility="collapsed",
+                    placeholder="Buraya notlarınızı ve tıklanabilir linklerinizi (örn: https://google.com) yazın..."
+                )
+
+                if st.button("💾 Notu ve Görünüm Ayarlarını Kaydet", type="primary", use_container_width=True, key=f"btn_nd_kaydet_{sk_id}"):
+                    stil_etiketi = f"[DEFTER_STIL:{sec_font}|{sec_boyut}|{sec_kalin}|{sec_yazi_renk}|{sec_arka_renk}]\n"
+                    veri_nd = {
+                        "place_id": sk_place_id,
+                        "firma_adi": "SABİT - NOT SEKMESİ",
+                        "kategori_basligi": "Sabit",
+                        "bolge": "Sabit",
+                        "il": "Sabit",
+                        "ilce": "Sabit",
+                        "alt_klasor": "Sabit",
+                        "telefon": "Yok",
+                        "email": "Yok",
+                        "adres": "Sabit",
+                        "web_sitesi": "",
+                        "enlem": None,
+                        "boylam": None,
+                        "durum": "SabitKonum",
+                        "notlar": stil_etiketi + girilen_defter_notu
+                    }
+                    supabase.table("firmalar").upsert([veri_nd], on_conflict="place_id").execute()
+                    st.success("✅ Not ve görünüm ayarları kaydedildi!")
+                    time.sleep(0.5)
+                    st.rerun()
+
+            # 2. AYRI KUTU: Kayıtlı Not Kartı (Bağımsız Açılır / Kapanır)
+            if temiz_defter_metni.strip():
+                with st.expander("📌 Kayıtlı Notumu Göster / Gizle", expanded=False):
+                    kacirilmis_metin = (
+                        temiz_defter_metni
+                        .replace("&", "&amp;")
+                        .replace("<", "&lt;")
+                        .replace(">", "&gt;")
+                    )
+                    linkli_html = re.sub(
+                        r"(https?://[^\s<]+|www\.[^\s<]+)",
+                        lambda m: f'<a href="{m.group(0) if m.group(0).startswith("http") else "http://" + m.group(0)}" target="_blank" style="color: #60a5fa; text-decoration: underline; font-weight: bold;">{m.group(0)}</a>',
+                        kacirilmis_metin
+                    ).replace("\n", "<br>")
+
+                    kalinlik_css = "bold" if varsayilan_kalin else "normal"
+                    st.markdown(
+                        f"""
+                        <div style="background-color: {varsayilan_arka_renk}; color: {varsayilan_yazi_renk}; font-family: {varsayilan_font}; font-size: {varsayilan_boyut}px; font-weight: {kalinlik_css}; padding: 18px 20px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.15); line-height: 1.6; word-wrap: break-word;">
+                            {linkli_html}
+                        </div>
+                        """,
+                        unsafe_allow_html=True
+                    )
 
 
 
