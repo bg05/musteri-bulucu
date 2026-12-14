@@ -694,8 +694,10 @@ def ai_ile_derin_firma_kesfet(il_adi, ilce_adi, semt_adi, sektor_adi, ozel_kelim
 
 
 # 9. PARÇA
-tum_kayitlar_res = supabase.table("firmalar").select("*").order("olusturulma_tarihi", desc=True).execute()
-tum_kayitlar = tum_kayitlar_res.data
+sabit_ve_alarm_res = supabase.table("firmalar").select("*").in_("durum", ["SabitKonum", "AlarmAjanda"]).execute()
+tum_kayitlar_res = supabase.table("firmalar").select("*").not_.in_("durum", ["SabitKonum", "AlarmAjanda"]).order("olusturulma_tarihi", desc=True).limit(10000).execute()
+tum_kayitlar = (sabit_ve_alarm_res.data or []) + (tum_kayitlar_res.data or [])
+
 
 ozel_klasor_kaydi = next((k for k in tum_kayitlar if k.get("place_id") == "sabit_ozel_ana_klasorler"), None)
 ozel_ana_klasorler = [x.strip() for x in (ozel_klasor_kaydi.get("notlar", "") if ozel_klasor_kaydi else "").split(",") if x.strip()]
