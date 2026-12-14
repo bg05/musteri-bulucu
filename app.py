@@ -959,7 +959,6 @@ if aktif_calan_alarmlar:
             st.rerun()
 
 
-
 import base64
 import os
 
@@ -967,13 +966,19 @@ logo_html = ""
 if os.path.exists("logo.png"):
     with open("logo.png", "rb") as f_img:
         b64_logo = base64.b64encode(f_img.read()).decode()
-    logo_html = f'<img src="data:image/png;base64,{b64_logo}" style="width: 58px; height: 58px; border-radius: 50%; background: white; padding: 3px; box-shadow: 0 0 14px rgba(56, 189, 248, 0.45); object-fit: contain;" />'
+    logo_html = f'<img src="data:image/png;base64,{b64_logo}" style="width: 48px; height: 48px; border-radius: 50%; background: white; padding: 2px; box-shadow: 0 0 12px rgba(56, 189, 248, 0.45); object-fit: contain;" />'
 
 st.markdown(
     f"""
-    <div style="display: flex; align-items: center; justify-content: center; gap: 15px; padding: 6px 0 14px 0; border-bottom: 1px solid rgba(255,255,255,0.12); margin-bottom: 14px;">
+    <style>
+    .block-container {{
+        padding-top: 1.2rem !important;
+        padding-bottom: 1rem !important;
+    }}
+    </style>
+    <div style="display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 0 8px 0; border-bottom: 1px solid rgba(255,255,255,0.12); margin-bottom: 8px; margin-top: -10px;">
         {logo_html}
-        <span style="font-size: 38px; font-weight: 800; letter-spacing: 0.5px; color: #F8FAFC; font-family: 'Segoe UI', sans-serif;">
+        <span style="font-size: 32px; font-weight: 800; letter-spacing: 0.5px; color: #F8FAFC; font-family: 'Segoe UI', sans-serif;">
             Buluş Otomasyon
         </span>
     </div>
