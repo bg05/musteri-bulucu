@@ -264,6 +264,34 @@ def ilce_semtlerini_getir(il_adi, ilce_adi):
         return sorted(list(set([tr_capitalize(x.strip().replace("Mahallesi", "").strip()) for x in cevap_s.split(",") if x.strip()])))
     return []
 # 4. PARÇA
+
+@st.cache_data(ttl=86400)
+def koordinattan_gercek_adres_bul(lat, lon):
+    if lat is None or lon is None:
+        return ""
+    try:
+        rev_url = "https://nominatim." + "openstreetmap.org/reverse"
+        resp = requests.get(
+            rev_url,
+            params={"lat": lat, "lon": lon, "format": "json", "zoom": 16, "addressdetails": 1},
+            headers={"User-Agent": "FirmaCRM/1.0"},
+            timeout=5
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            adr_detay = data.get("address", {})
+            mahalle = adr_detay.get("suburb") or adr_detay.get("neighbourhood") or adr_detay.get("quarter") or ""
+            ilce = adr_detay.get("town") or adr_detay.get("district") or adr_detay.get("city_district") or ""
+            il = adr_detay.get("province") or adr_detay.get("city") or ""
+            parcalar = [p for p in [mahalle, ilce, il] if p]
+            if parcalar:
+                return ", ".join(parcalar)
+            return data.get("display_name", "")[:85]
+    except Exception:
+        pass
+    return ""
+
+
 def mesafe_hesapla_km(lat1, lon1, lat2, lon2):
     if None in (lat1, lon1, lat2, lon2):
         return 9999.0
