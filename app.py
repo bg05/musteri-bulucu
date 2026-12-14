@@ -744,7 +744,7 @@ def ana_klasorleri_kaydet(yeni_liste):
 kayitli_liste = [k for k in tum_kayitlar if k["durum"] == "Kaydedildi"]
 gorusulen_liste = [k for k in tum_kayitlar if k["durum"] == "Görüşüldü"]
 
-for k_adi, v_deg in [("aktif_ekran", "arama"), ("secili_il", "Tümü"), ("secili_ilce", "Tümü"), ("secili_alt_klasor", "Tümü")]:
+for k_adi, v_deg in [("aktif_ekran", "home"), ("secili_il", "Tümü"), ("secili_ilce", "Tümü"), ("secili_alt_klasor", "Tümü")]:
     if k_adi not in st.session_state:
         st.session_state[k_adi] = v_deg
 
