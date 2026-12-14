@@ -1913,10 +1913,31 @@ else:
 
             secilen_rota_firmalari = []
             if havuz_firmalari:
-                r_cols = st.columns(2)
-                for idx_r, hf in enumerate(havuz_firmalari):
-                    if r_cols[idx_r % 2].checkbox(f"✅ {hf['firma_adi']} ({hf.get('ilce', '')})", value=True, key=f"alt_rota_chk_{hf['id']}"):
+                for hf in havuz_firmalari:
+                    rc1, rc2 = st.columns((3.2, 1.3))
+                    if rc1.checkbox(f"✅ {hf['firma_adi']} ({hf.get('ilce', '')})", value=True, key=f"alt_rota_chk_{hf['id']}"):
                         secilen_rota_firmalari.append(hf)
+
+                    # Sarı Harita Konum Rozeti (Üzerine gelince harita adresini gösterir, tıklayınca haritada açar)
+                    h_lat, h_lon = hf.get("enlem"), hf.get("boylam")
+                    if h_lat is not None and h_lon is not None:
+                        harita_hedef_url = "https://www.google." + f"com/maps/search/?api=1&query={h_lat},{h_lon}"
+                        ipucu_metni = f"Harita Koordinatı: {h_lat}, {h_lon} | Kayıtlı Adres: {hf.get('adres', '')} (Haritada görmek için tıklayın)"
+                    else:
+                        from urllib.parse import quote
+                        temiz_q = re.sub(r"\[.*?\]", "", hf["firma_adi"]).strip() + " " + hf.get("adres", "")
+                        harita_hedef_url = "https://www.google." + f"com/maps/search/?api=1&query={quote(temiz_q.strip())}"
+                        ipucu_metni = f"Henüz koordinat yok, haritada aranacak metin: {temiz_q.strip()}"
+
+                    rc2.markdown(
+                        f"""
+                        <a href="{harita_hedef_url}" target="_blank" title="{ipucu_metni}" style="display:inline-block; background-color:#FACC15; color:#111827; font-weight:bold; font-size:13px; padding:4px 10px; border-radius:6px; text-decoration:none; margin-top:4px; border:1px solid #CA8A04;">
+                            🗺️ Harita Konumu
+                        </a>
+                        """,
+                        unsafe_allow_html=True
+                    )
+
 # 18. PARÇA
 
             if len(secilen_rota_firmalari) >= 1:
