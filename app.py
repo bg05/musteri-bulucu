@@ -1969,7 +1969,7 @@ else:
                         yanlis_konum_mu = True
 
                     konum_ikonu = "📍⚠️" if yanlis_konum_mu else "📍"
-                    rc_chk, rc_ikon, rc_fix = st.columns((0.35, 5.2, 1.1))
+                    rc_chk, rc_ikon = st.columns((0.35, 6.0))
 
                     if rc_chk.checkbox("", value=True, key=f"alt_rota_chk_{hf['id']}", label_visibility="collapsed"):
                         secilen_rota_firmalari.append(hf)
@@ -1984,20 +1984,6 @@ else:
                         unsafe_allow_html=True
                     )
 
-                    if yanlis_konum_mu:
-                        if rc_fix.button("🔄 Düzelt", key=f"fix_konum_{hf['id']}", use_container_width=True):
-                            temiz_ad_f = re.sub(r"\[.*?\]", "", hf["firma_adi"]).strip()
-                            bul_yeni = tekil_harita_sorgusu(f"{temiz_ad_f} {hf.get('adres', '')} {hedef_il_ilce}") or tekil_harita_sorgusu(f"{hf.get('adres', '')} {hedef_il_ilce}")
-                            yeni_lat, yeni_lon = None, None
-                            for aday in bul_yeni:
-                                if aday.get("latitude") and aday.get("longitude"):
-                                    yeni_lat, yeni_lon = aday["latitude"], aday["longitude"]
-                                    break
-                            if yeni_lat and yeni_lon:
-                                supabase.table("firmalar").update({"enlem": yeni_lat, "boylam": yeni_lon}).eq("id", hf["id"]).execute()
-                                st.toast("✅ Konum haritadan yenilendi!")
-                                time.sleep(0.4)
-                                st.rerun()
 
 
 # 18. PARÇA
