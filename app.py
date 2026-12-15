@@ -1404,21 +1404,35 @@ if st.session_state["aktif_ekran"] == "home":
             else:
                 st.caption(f"ℹ️ '{arama_kelimesi}' kelimesi hiçbir notta bulunamadı.")
 
-        place_id_listesi = [sk.get("place_id") for sk in not_sekmeleri]
-        varsayilan_idx = 0
-        if st.session_state["nd_aktif_place_id"] in place_id_listesi:
-            varsayilan_idx = place_id_listesi.index(st.session_state["nd_aktif_place_id"])
 
-        secili_tab_idx = st.radio(
-            "Not Sekmeleri:",
-            options=list(range(len(not_sekmeleri))),
-            index=varsayilan_idx,
-            format_func=lambda i: sekme_basliklari[i],
-            horizontal=True,
-            label_visibility="collapsed",
-            key="nd_sekme_secici"
-        )
-        st.session_state["nd_aktif_place_id"] = not_sekmeleri[secili_tab_idx].get("place_id")
+                # silinecek 
+
+        place_id_listesi = [sk.get("place_id") for sk in not_sekmeleri]
+        if st.session_state["nd_aktif_place_id"] not in place_id_listesi:
+            st.session_state["nd_aktif_place_id"] = place_id_listesi[0]
+
+        secili_tab_idx = place_id_listesi.index(st.session_state["nd_aktif_place_id"])
+
+        sutun_sayisi = 5
+        for satir_baslangic in range(0, len(not_sekmeleri), sutun_sayisi):
+            sekme_sutunlari = st.columns(sutun_sayisi)
+            for s_offset in range(sutun_sayisi):
+                idx_btn = satir_baslangic + s_offset
+                if idx_btn < len(not_sekmeleri):
+                    pid_btn = place_id_listesi[idx_btn]
+                    aktif_mi = (idx_btn == secili_tab_idx)
+                    if sekme_sutunlari[s_offset].button(
+                        sekme_basliklari[idx_btn],
+                        key=f"btn_sekme_sec_{pid_btn}",
+                        type="primary" if aktif_mi else "secondary",
+                        use_container_width=True
+                    ):
+                        st.session_state["nd_panel_acik"] = True
+                        st.session_state["nd_aktif_place_id"] = pid_btn
+                        st.rerun()
+
+
+
         aktif_sk = not_sekmeleri[secili_tab_idx]
         sk_id = aktif_sk.get("id", secili_tab_idx)
         sk_place_id = aktif_sk.get("place_id")
