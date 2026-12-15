@@ -1299,18 +1299,21 @@ if st.session_state["aktif_ekran"] == "home":
         st.session_state["nd_aktif_place_id"] = None
 
     @st.dialog("⚠️ Not Defteri Silme Onayı")
-    def not_defteri_sil_onay(silinecek_db_id, sekme_baslik):
+    def not_defteri_sil_onay(silinecek_db_id, sekme_baslik, sonraki_pid):
         st.warning(f"**'{sekme_baslik}'** sekmesi ve içindeki tüm notlar kalıcı olarak silinecektir. Emin misiniz?")
         nc1, nc2 = st.columns(2)
         if nc1.button("✅ Tamam, Sil", type="primary", use_container_width=True):
             supabase.table("firmalar").delete().eq("id", silinecek_db_id).execute()
             st.session_state["nd_panel_acik"] = True
-            st.session_state["nd_aktif_place_id"] = None
-            st.session_state.pop("nd_sekme_secici", None)
+            st.session_state["nd_aktif_place_id"] = sonraki_pid
             st.rerun()
         if nc2.button("❌ Vazgeç", use_container_width=True):
             st.session_state["nd_panel_acik"] = True
             st.rerun()
+    
+
+
+
 
     not_sekmeleri = [
         k for k in tum_kayitlar
