@@ -996,19 +996,14 @@ if os.path.exists("logo.png"):
 
 st.markdown(
     f"""
-    <div style="display: flex; align-items: center; justify-content: center; gap: 18px; padding: 24px 20px 18px 20px; background: linear-gradient(180deg, rgba(15, 23, 42, 0.65) 0%, rgba(15, 23, 42, 0) 100%); border-bottom: 1px solid rgba(56, 189, 248, 0.25); margin-bottom: 16px; border-radius: 12px 12px 0 0;">
-        {logo_html}
-        <div style="display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;">
-
-            <span style="font-size: 36px; font-weight: 800; letter-spacing: 0.4px; color: #FFFFFF; line-height: 1.15; font-family: 'Segoe UI', sans-serif;">
-                Buluş Otomasyon
-            </span>
-            <span style="font-size: 15.5px; font-weight: 700; letter-spacing: 3px; color: #00E5FF; text-transform: uppercase; margin-top: 5px; text-shadow: 0 0 10px rgba(0, 229, 255, 0.45); font-family: 'Segoe UI', sans-serif;">
-                AKILLI İŞ PLATFORMU
-            </span>
-        </div>
-    </div>
-    """,
+<div style="display: flex; align-items: center; justify-content: center; gap: 18px; padding: 24px 20px 18px 20px; background: linear-gradient(180deg, rgba(15, 23, 42, 0.65) 0%, rgba(15, 23, 42, 0) 100%); border-bottom: 1px solid rgba(56, 189, 248, 0.25); margin-bottom: 16px; border-radius: 12px 12px 0 0;">
+{logo_html}
+<div style="display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;">
+<span style="font-size: 36px; font-weight: 800; letter-spacing: 0.4px; color: #FFFFFF; line-height: 1.15; font-family: 'Segoe UI', sans-serif;">Buluş Otomasyon</span>
+<span style="font-size: 15.5px; font-weight: 700; letter-spacing: 3.5px; color: #00E5FF; text-transform: uppercase; margin-top: 5px; text-shadow: 0 0 10px rgba(0, 229, 255, 0.45); font-family: 'Segoe UI', sans-serif;">AKILLI İŞ PLATFORMU</span>
+</div>
+</div>
+""",
     unsafe_allow_html=True
 )
 
