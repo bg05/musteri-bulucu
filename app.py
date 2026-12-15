@@ -1364,6 +1364,7 @@ if st.session_state["aktif_ekran"] == "home":
             supabase.table("firmalar").upsert([yeni_sk_veri], on_conflict="place_id").execute()
             st.session_state["nd_panel_acik"] = True
             st.session_state["nd_aktif_place_id"] = yeni_pid
+            st.session_state.pop("nd_sekme_secici", None)
             st.rerun()
 
         arama_kelimesi = ust_bar_c2.text_input(
