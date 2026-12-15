@@ -992,23 +992,24 @@ if os.path.exists("logo.png"):
         b64_logo = base64.b64encode(f_img.read()).decode()
     logo_html = f'<img src="data:image/png;base64,{b64_logo}" style="width: 48px; height: 48px; border-radius: 50%; background: white; padding: 2px; box-shadow: 0 0 12px rgba(56, 189, 248, 0.45); object-fit: contain;" />'
 
+
 st.markdown(
     f"""
-    <style>
-    .block-container {{
-        padding-top: 2.6rem !important;
-        padding-bottom: 1rem !important;
-    }}
-    </style>
-    <div style="display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 0 8px 0; border-bottom: 1px solid rgba(255,255,255,0.12); margin-bottom: 8px;">
+    <div style="display: flex; align-items: center; justify-content: center; gap: 16px; padding: 26px 0 16px 0; border-bottom: 1px solid rgba(255,255,255,0.12); margin-bottom: 14px;">
         {logo_html}
-        <span style="font-size: 32px; font-weight: 800; letter-spacing: 0.5px; color: #F8FAFC; font-family: 'Segoe UI', sans-serif;">
-            Buluş Otomasyon
-        </span>
+        <div style="display: flex; flex-direction: column; justify-content: center;">
+            <span style="font-size: 34px; font-weight: 800; letter-spacing: 0.5px; color: #F8FAFC; line-height: 1.1; font-family: 'Segoe UI', sans-serif;">
+                Buluş Otomasyon
+            </span>
+            <span style="font-size: 13px; font-weight: 600; letter-spacing: 2.5px; color: #38BDF8; text-transform: uppercase; margin-top: 4px; font-family: 'Segoe UI', sans-serif;">
+                Akıllı İş Platformu
+            </span>
+        </div>
     </div>
     """,
     unsafe_allow_html=True
 )
+
 
 
 
