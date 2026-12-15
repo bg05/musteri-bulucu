@@ -998,7 +998,8 @@ st.markdown(
     f"""
     <div style="display: flex; align-items: center; justify-content: center; gap: 18px; padding: 24px 20px 18px 20px; background: linear-gradient(180deg, rgba(15, 23, 42, 0.65) 0%, rgba(15, 23, 42, 0) 100%); border-bottom: 1px solid rgba(56, 189, 248, 0.25); margin-bottom: 16px; border-radius: 12px 12px 0 0;">
         {logo_html}
-        <div style="display: flex; flex-direction: column; justify-content: center; text-align: left;">
+        <div style="display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;">
+
             <span style="font-size: 36px; font-weight: 800; letter-spacing: 0.4px; color: #FFFFFF; line-height: 1.15; font-family: 'Segoe UI', sans-serif;">
                 Buluş Otomasyon
             </span>
