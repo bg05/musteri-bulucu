@@ -986,29 +986,32 @@ if aktif_calan_alarmlar:
 import base64
 import os
 
+
+
 logo_html = ""
 if os.path.exists("logo.png"):
     with open("logo.png", "rb") as f_img:
         b64_logo = base64.b64encode(f_img.read()).decode()
-    logo_html = f'<img src="data:image/png;base64,{b64_logo}" style="width: 48px; height: 48px; border-radius: 50%; background: white; padding: 2px; box-shadow: 0 0 12px rgba(56, 189, 248, 0.45); object-fit: contain;" />'
-
+    logo_html = f'<img src="data:image/png;base64,{b64_logo}" style="width: 68px; height: 68px; border-radius: 50%; background: #FFFFFF; padding: 4px; border: 2px solid #00E5FF; box-shadow: 0 0 18px rgba(0, 229, 255, 0.55); object-fit: contain; flex-shrink: 0;" />'
 
 st.markdown(
     f"""
-    <div style="display: flex; align-items: center; justify-content: center; gap: 16px; padding: 26px 0 16px 0; border-bottom: 1px solid rgba(255,255,255,0.12); margin-bottom: 14px;">
+    <div style="display: flex; align-items: center; justify-content: center; gap: 18px; padding: 24px 20px 18px 20px; background: linear-gradient(180deg, rgba(15, 23, 42, 0.65) 0%, rgba(15, 23, 42, 0) 100%); border-bottom: 1px solid rgba(56, 189, 248, 0.25); margin-bottom: 16px; border-radius: 12px 12px 0 0;">
         {logo_html}
-        <div style="display: flex; flex-direction: column; justify-content: center;">
-            <span style="font-size: 34px; font-weight: 800; letter-spacing: 0.5px; color: #F8FAFC; line-height: 1.1; font-family: 'Segoe UI', sans-serif;">
+        <div style="display: flex; flex-direction: column; justify-content: center; text-align: left;">
+            <span style="font-size: 36px; font-weight: 800; letter-spacing: 0.4px; color: #FFFFFF; line-height: 1.15; font-family: 'Segoe UI', sans-serif;">
                 Buluş Otomasyon
             </span>
-            <span style="font-size: 13px; font-weight: 600; letter-spacing: 2.5px; color: #38BDF8; text-transform: uppercase; margin-top: 4px; font-family: 'Segoe UI', sans-serif;">
-                Akıllı İş Platformu
+            <span style="font-size: 15.5px; font-weight: 700; letter-spacing: 3px; color: #00E5FF; text-transform: uppercase; margin-top: 5px; text-shadow: 0 0 10px rgba(0, 229, 255, 0.45); font-family: 'Segoe UI', sans-serif;">
+                AKILLI İŞ PLATFORMU
             </span>
         </div>
     </div>
     """,
     unsafe_allow_html=True
 )
+
+
 
 
 
@@ -1121,7 +1124,19 @@ with st.sidebar.expander("💼 Kendi Firma / Hizmet Bilgim", expanded=(not bool(
 
 
 if st.session_state["aktif_ekran"] == "home":
-    st.markdown("#### 🏠 Ana Sayfa — Canlı Saat, Takvim & Akıllı Alarm")
+   
+   
+    st.markdown(
+    """
+    <div style="display: flex; align-items: center; gap: 10px; background: rgba(30, 41, 59, 0.65); border-left: 4px solid #00E5FF; padding: 8px 14px; border-radius: 0 8px 8px 0; margin-bottom: 12px;">
+        <span style="font-size: 18px; font-weight: 600; color: #E2E8F0; font-family: 'Segoe UI', sans-serif;">
+            🏠 Ana Sayfa — Canlı Saat, Takvim & Akıllı Alarm
+        </span>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
+
 
 
     # Canlı Akan Dijital Saat Bileşeni
