@@ -1320,7 +1320,18 @@ if st.session_state["aktif_ekran"] == "home":
         if k.get("place_id") == "sabit_ana_sayfa_not_defteri"
         or str(k.get("place_id", "")).startswith("sabit_not_sekme_")
     ]
-    not_sekmeleri = sorted(not_sekmeleri, key=lambda x: x.get("id", 0))
+    
+    not_sekmeleri = sorted(
+        not_sekmeleri,
+        key=lambda x: (
+            0 if x.get("place_id") == "sabit_ana_sayfa_not_defteri" else 1,
+            int(re.search(r"(\d+)$", str(x.get("place_id", ""))).group(1)) if re.search(r"(\d+)$", str(x.get("place_id", ""))) else x.get("id", 0)
+        )
+    )
+
+
+
+
 
     with st.expander(f"📝 Kişisel Zengin Not Defteri & Hızlı Linkler ({len(not_sekmeleri)} Sekme)", expanded=st.session_state["nd_panel_acik"]):
         if not not_sekmeleri:
