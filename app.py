@@ -1345,13 +1345,24 @@ if st.session_state["aktif_ekran"] == "home":
             res_ilk = supabase.table("firmalar").upsert([ilk_sekme_veri], on_conflict="place_id").execute()
             not_sekmeleri = res_ilk.data if res_ilk.data else [ilk_sekme_veri]
 
+
+# silinecek
+
         ust_bar_c1, ust_bar_c2 = st.columns((1.5, 4.5))
         if ust_bar_c1.button("➕ Yeni Not Ekle", use_container_width=True, key="btn_yeni_not_sekmesi"):
+            mevcut_nolar = []
+            for s_item in not_sekmeleri:
+                m_no = re.search(r"Yeni Not (\d+)", str(s_item.get("kategori_basligi") or ""))
+                if m_no:
+                    mevcut_nolar.append(int(m_no.group(1)))
+            yeni_no = (max(mevcut_nolar) + 1) if mevcut_nolar else (len(not_sekmeleri) + 1)
+            kalici_ad = f"Yeni Not {yeni_no}"
+
             yeni_pid = f"sabit_not_sekme_{int(time.time() * 1000)}"
             yeni_sk_veri = {
                 "place_id": yeni_pid,
                 "firma_adi": "SABİT - NOT SEKMESİ",
-                "kategori_basligi": "Sabit",
+                "kategori_basligi": kalici_ad,
                 "bolge": "Sabit",
                 "il": "Sabit",
                 "ilce": "Sabit",
@@ -1368,7 +1379,6 @@ if st.session_state["aktif_ekran"] == "home":
             supabase.table("firmalar").upsert([yeni_sk_veri], on_conflict="place_id").execute()
             st.session_state["nd_panel_acik"] = True
             st.session_state["nd_aktif_place_id"] = yeni_pid
-            st.session_state.pop("nd_sekme_secici", None)
             st.rerun()
 
         arama_kelimesi = ust_bar_c2.text_input(
@@ -1388,13 +1398,24 @@ if st.session_state["aktif_ekran"] == "home":
             ozet_ad = " ".join(kelimeler)
             if len(ozet_ad) > 26:
                 ozet_ad = ozet_ad[:26] + "..."
-            temel_baslik = ozet_ad if ozet_ad else f"Yeni Not {idx_s + 1}"
 
-            if arama_kelimesi and ascii_normalize(arama_kelimesi) in ascii_normalize(temiz_m):
+            kayitli_sabit_ad = str(sk.get("kategori_basligi") or "").strip()
+            if ozet_ad:
+                temel_baslik = ozet_ad
+            elif kayitli_sabit_ad and kayitli_sabit_ad != "Sabit":
+                temel_baslik = kayitli_sabit_ad
+            else:
+                temel_baslik = f"Yeni Not {idx_s + 1}"
+
+            if arama_kelimesi and ascii_normalize(arama_kelimesi) in ascii_normalize(temel_baslik + " " + temiz_m):
                 eslesen_sayisi += 1
                 sekme_basliklari.append(f"🟡 {temel_baslik}")
             else:
                 sekme_basliklari.append(f"📄 {temel_baslik}")
+
+
+
+                # buraya kadar sil 
 
         if arama_kelimesi:
             if eslesen_sayisi > 0:
@@ -1469,11 +1490,20 @@ if st.session_state["aktif_ekran"] == "home":
 
         ust_ic_c1, ust_ic_c2 = st.columns((5.2, 1.1))
         ust_ic_c1.markdown(f"**{sekme_basliklari[secili_tab_idx]}**")
+        
+        
+        # #####
+        
         with ust_ic_c2:
             if len(not_sekmeleri) > 1:
                 if st.button("❌ Sekmeyi Sil", key=f"btn_sil_sk_{sk_id}", use_container_width=True):
                     st.session_state["nd_panel_acik"] = True
-                    not_defteri_sil_onay(sk_id, sekme_basliklari[secili_tab_idx])
+                    if secili_tab_idx + 1 < len(not_sekmeleri):
+                        hedef_pid = not_sekmeleri[secili_tab_idx + 1].get("place_id")
+                    else:
+                        hedef_pid = not_sekmeleri[secili_tab_idx - 1].get("place_id")
+                    not_defteri_sil_onay(sk_id, sekme_basliklari[secili_tab_idx], hedef_pid)
+
 
         # Boş yeni sekme açıldığında düzenleme alanı otomatik açık gelir
         duzenleme_acik_mi = (not bool(temiz_defter_metni.strip()))
