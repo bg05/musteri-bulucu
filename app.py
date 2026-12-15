@@ -1499,13 +1499,25 @@ if st.session_state["aktif_ekran"] == "home":
         ]
         font_idx = font_secenekleri.index(varsayilan_font) if varsayilan_font in font_secenekleri else 0
 
-        ust_ic_c1, ust_ic_c2 = st.columns((5.2, 1.1))
+
+        # buradan basla
+    
+
+        duzenleme_key = f"nd_duzenle_modu_{sk_id}"
+        if duzenleme_key not in st.session_state:
+            st.session_state[duzenleme_key] = (not bool(temiz_defter_metni.strip()))
+
+        ust_ic_c1, ust_ic_c2, ust_ic_c3 = st.columns((4.4, 1.0, 1.1))
         ust_ic_c1.markdown(f"**{sekme_basliklari[secili_tab_idx]}**")
-        
-        
-        # #####
-        
+
         with ust_ic_c2:
+            if not st.session_state[duzenleme_key]:
+                if st.button("✏️ Düzenle", key=f"btn_nd_duzenle_{sk_id}", use_container_width=True):
+                    st.session_state["nd_panel_acik"] = True
+                    st.session_state[duzenleme_key] = True
+                    st.rerun()
+
+        with ust_ic_c3:
             if len(not_sekmeleri) > 1:
                 if st.button("❌ Sekmeyi Sil", key=f"btn_sil_sk_{sk_id}", use_container_width=True):
                     st.session_state["nd_panel_acik"] = True
@@ -1516,12 +1528,17 @@ if st.session_state["aktif_ekran"] == "home":
                     not_defteri_sil_onay(sk_id, sekme_basliklari[secili_tab_idx], hedef_pid)
 
 
+
+
+
+
         # Boş yeni sekme açıldığında düzenleme alanı otomatik açık gelir
 
 
-        duzenleme_key = f"nd_duzenle_modu_{sk_id}"
-        if duzenleme_key not in st.session_state:
-            st.session_state[duzenleme_key] = (not bool(temiz_defter_metni.strip()))
+
+
+
+
 
         if st.session_state[duzenleme_key]:
             st_c1, st_c2, st_c3, st_c4, st_c5 = st.columns((2.2, 1.3, 1.2, 1.1, 1.1))
@@ -1616,11 +1633,6 @@ if st.session_state["aktif_ekran"] == "home":
                 """,
                 unsafe_allow_html=True
             )
-            if st.button("✏️ Bu Notu Düzenle", key=f"btn_nd_duzenle_{sk_id}", use_container_width=True):
-                st.session_state["nd_panel_acik"] = True
-                st.session_state[duzenleme_key] = True
-                st.rerun()
-
 
 
 
