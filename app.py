@@ -1517,8 +1517,13 @@ if st.session_state["aktif_ekran"] == "home":
 
 
         # Boş yeni sekme açıldığında düzenleme alanı otomatik açık gelir
-        duzenleme_acik_mi = (not bool(temiz_defter_metni.strip()))
-        with st.expander("✏️ Notu ve Görünüm Ayarlarını Düzenle", expanded=duzenleme_acik_mi):
+
+
+        duzenleme_key = f"nd_duzenle_modu_{sk_id}"
+        if duzenleme_key not in st.session_state:
+            st.session_state[duzenleme_key] = (not bool(temiz_defter_metni.strip()))
+
+        if st.session_state[duzenleme_key]:
             st_c1, st_c2, st_c3, st_c4, st_c5 = st.columns((2.2, 1.3, 1.2, 1.1, 1.1))
             sec_font = st_c1.selectbox("🔤 Font Çeşidi:", font_secenekleri, index=font_idx, key=f"nd_font_{sk_id}")
             sec_boyut = st_c2.number_input("📏 Boyut (px):", min_value=12, max_value=32, value=varsayilan_boyut, step=1, key=f"nd_boyut_{sk_id}")
@@ -1550,12 +1555,13 @@ if st.session_state["aktif_ekran"] == "home":
                 placeholder="Buraya notlarınızı ve tıklanabilir linklerinizi (örn: https://google.com) yazın..."
             )
 
-            if st.button("💾 Notu ve Görünüm Ayarlarını Kaydet", type="primary", use_container_width=True, key=f"btn_nd_kaydet_{sk_id}"):
+            btn_k1, btn_k2 = st.columns((4, 1))
+            if btn_k1.button("💾 Kaydet ve Görünüme Dön", type="primary", use_container_width=True, key=f"btn_nd_kaydet_{sk_id}"):
                 stil_etiketi = f"[DEFTER_STIL:{sec_font}|{sec_boyut}|{sec_kalin}|{sec_yazi_renk}|{sec_arka_renk}]\n"
                 veri_nd = {
                     "place_id": sk_place_id,
                     "firma_adi": "SABİT - NOT SEKMESİ",
-                    "kategori_basligi": "Sabit",
+                    "kategori_basligi": aktif_sk.get("kategori_basligi") or "Sabit",
                     "bolge": "Sabit",
                     "il": "Sabit",
                     "ilce": "Sabit",
@@ -1572,49 +1578,53 @@ if st.session_state["aktif_ekran"] == "home":
                 supabase.table("firmalar").upsert([veri_nd], on_conflict="place_id").execute()
                 st.session_state["nd_panel_acik"] = True
                 st.session_state["nd_aktif_place_id"] = sk_place_id
-                st.success("✅ Not ve görünüm ayarları kaydedildi!")
-                time.sleep(0.4)
+                st.session_state[duzenleme_key] = False
                 st.rerun()
 
-        if temiz_defter_metni.strip():
-            with st.expander("📌 Kayıtlı Notumu Göster / Gizle", expanded=True):
-                kacirilmis_metin = (
-                    temiz_defter_metni
-                    .replace("&", "&amp;")
-                    .replace("<", "&lt;")
-                    .replace(">", "&gt;")
-                )
+            if temiz_defter_metni.strip():
+                if btn_k2.button("✖️ İptal", use_container_width=True, key=f"btn_nd_iptal_{sk_id}"):
+                    st.session_state["nd_panel_acik"] = True
+                    st.session_state[duzenleme_key] = False
+                    st.rerun()
+        else:
+            kacirilmis_metin = (
+                temiz_defter_metni
+                .replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+            )
+            linkli_html = re.sub(
+                r"(https?://[^\s<]+|www\.[^\s<]+)",
+                lambda m: f'<a href="{m.group(0) if m.group(0).startswith("http") else "http://" + m.group(0)}" target="_blank" style="color: #2563eb; text-decoration: underline; font-weight: bold;">{m.group(0)}</a>',
+                kacirilmis_metin
+            ).replace("\n", "<br>")
+
+            if arama_kelimesi:
                 linkli_html = re.sub(
-                    r"(https?://[^\s<]+|www\.[^\s<]+)",
-                    lambda m: f'<a href="{m.group(0) if m.group(0).startswith("http") else "http://" + m.group(0)}" target="_blank" style="color: #2563eb; text-decoration: underline; font-weight: bold;">{m.group(0)}</a>',
-                    kacirilmis_metin
-                ).replace("\n", "<br>")
-
-                # Arama kelimesi varsa metnin içindeki eşleşen kelimeyi de sarı fosforlu işaretle
-                if arama_kelimesi:
-                    linkli_html = re.sub(
-                        f"({re.escape(arama_kelimesi)})",
-                        r"<mark style='background-color: #FACC15; color: #111827; padding: 1px 4px; border-radius: 3px;'>\1</mark>",
-                        linkli_html,
-                        flags=re.IGNORECASE
-                    )
-
-                kalinlik_css = "bold" if varsayilan_kalin else "normal"
-                st.markdown(
-                    f"""
-                    <div style="background-color: {varsayilan_arka_renk}; color: {varsayilan_yazi_renk}; font-family: {varsayilan_font}; font-size: {varsayilan_boyut}px; font-weight: {kalinlik_css}; padding: 18px 20px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.15); line-height: 1.6; word-wrap: break-word;">
-                        {linkli_html}
-                    </div>
-                    """,
-                    unsafe_allow_html=True
+                    f"({re.escape(arama_kelimesi)})",
+                    r"<mark style='background-color: #FACC15; color: #111827; padding: 1px 4px; border-radius: 3px;'>\1</mark>",
+                    linkli_html,
+                    flags=re.IGNORECASE
                 )
 
+            kalinlik_css = "bold" if varsayilan_kalin else "normal"
+            st.markdown(
+                f"""
+                <div style="background-color: {varsayilan_arka_renk}; color: {varsayilan_yazi_renk}; font-family: {varsayilan_font}; font-size: {varsayilan_boyut}px; font-weight: {kalinlik_css}; padding: 18px 20px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.15); line-height: 1.6; word-wrap: break-word;">
+                    {linkli_html}
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
+            if st.button("✏️ Bu Notu Düzenle", key=f"btn_nd_duzenle_{sk_id}", use_container_width=True):
+                st.session_state["nd_panel_acik"] = True
+                st.session_state[duzenleme_key] = True
+                st.rerun()
 
 
 
 
 
-            #  # son
 
 
 elif st.session_state["aktif_ekran"] == "arama":
