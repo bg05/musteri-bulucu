@@ -1306,6 +1306,7 @@ if st.session_state["aktif_ekran"] == "home":
             supabase.table("firmalar").delete().eq("id", silinecek_db_id).execute()
             st.session_state["nd_panel_acik"] = True
             st.session_state["nd_aktif_place_id"] = None
+            st.session_state.pop("nd_sekme_secici", None)
             st.rerun()
         if nc2.button("❌ Vazgeç", use_container_width=True):
             st.session_state["nd_panel_acik"] = True
