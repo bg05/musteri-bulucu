@@ -2982,7 +2982,7 @@ if st.session_state["aktif_ekran"] == "sunum":
             logo_buf = yuvarlak_logo_hazirla()
             if logo_buf:
                 logo_im = Image.open(logo_buf).convert("RGBA").resize((215, 215), Image.Resampling.LANCZOS)
-                antet_img.paste(logo_im, (270, 28), logo_im)
+                antet_img.paste(logo_im, (270, 14), logo_im)
 
             # Fontları yükle
             f_path_bold = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
