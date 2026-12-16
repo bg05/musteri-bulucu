@@ -2968,13 +2968,27 @@ if st.session_state["aktif_ekran"] == "sunum":
                     tcMar.append(m_el)
                 tcPr.append(tcMar)
 
+
+
             ust_tablo = doc.add_table(rows=1, cols=2)
             ust_tablo.autofit = False
-            ust_tablo.columns[0].width = Inches(1.0)
-            ust_tablo.columns[1].width = Inches(6.2)
+
+            # Tablonun genel dış ve iç çizgilerini sıfırla (sadece altta turkuaz çizgi kalacak)
+            tblPr = ust_tablo._tbl.tblPr
+            tblBorders = OxmlElement('w:tblBorders')
+            for b_yon in ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']:
+                b_el = OxmlElement(f'w:{b_yon}')
+                b_el.set(qn('w:val'), 'none')
+                tblBorders.append(b_el)
+            tblPr.append(tblBorders)
+
+            ust_tablo.columns[0].width = Inches(1.05)
+            ust_tablo.columns[1].width = Inches(6.15)
 
             c_sol = ust_tablo.cell(0, 0)
             c_sag = ust_tablo.cell(0, 1)
+            c_sol.width = Inches(1.05)
+            c_sag.width = Inches(6.15)
             c_sol.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
             c_sag.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
             hucre_stili_uygula(c_sol, None, alt_cizgi_hex="0284C7")
@@ -2984,23 +2998,33 @@ if st.session_state["aktif_ekran"] == "sunum":
             if logo_buf:
                 p_logo = c_sol.paragraphs[0]
                 p_logo.alignment = WD_ALIGN_PARAGRAPH.LEFT
-                p_logo.add_run().add_picture(logo_buf, width=Inches(0.8))
+                p_logo.paragraph_format.space_before = Pt(0)
+                p_logo.paragraph_format.space_after = Pt(0)
+                p_logo.add_run().add_picture(logo_buf, width=Inches(0.85))
 
             p_baslik = c_sag.paragraphs[0]
-            p_baslik.paragraph_format.space_after = Pt(2)
+            p_baslik.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p_baslik.paragraph_format.space_before = Pt(0)
+            p_baslik.paragraph_format.space_after = Pt(0)
+            p_baslik.paragraph_format.line_spacing = 1.15
+
             r1 = p_baslik.add_run("BULUŞ OTOMASYON\n")
             r1.bold = True
-            r1.font.size = Pt(19)
+            r1.font.size = Pt(18)
             r1.font.color.rgb = RGBColor(15, 23, 42)
 
             r2 = p_baslik.add_run("ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ\n")
             r2.bold = True
-            r2.font.size = Pt(8.5)
+            r2.font.size = Pt(8)
             r2.font.color.rgb = RGBColor(2, 132, 199)
 
             r3 = p_baslik.add_run("Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL  |  https://bulusotomasyon.com")
-            r3.font.size = Pt(8.5)
+            r3.font.size = Pt(8)
             r3.font.color.rgb = RGBColor(100, 116, 139)
+
+
+
+
 
             p_firma = doc.add_paragraph()
             p_firma.paragraph_format.space_before = Pt(12)
