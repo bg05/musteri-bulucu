@@ -2729,21 +2729,47 @@ if st.session_state["aktif_ekran"] == "sunum":
             c.rect(0, yukseklik - 105, genislik, 105, fill=1, stroke=0)
 
             if os.path.exists("logo.png"):
-                merkez_x, merkez_y = 64, yukseklik - 52
-                # CRM'deki dış parlama (glow) efekti için katmanlı halkalar
-                c.setFillColor(colors.HexColor("#0A3A4A"))
-                c.circle(merkez_x, merkez_y, 28, fill=1, stroke=0)
-                c.setFillColor(colors.HexColor("#0E5A70"))
-                c.circle(merkez_x, merkez_y, 25.5, fill=1, stroke=0)
-                
-                # Ana beyaz daire ve keskin turkuaz çerçeve
-                c.setFillColor(colors.white)
-                c.setStrokeColor(colors.HexColor("#00E5FF"))
-                c.setLineWidth(1.5)
-                c.circle(merkez_x, merkez_y, 23, fill=1, stroke=1)
-                
-                # Küçültülmüş ve tam ortalanmış logo
-                c.drawImage("logo.png", merkez_x - 17, merkez_y - 17, width=34, height=34, mask="auto", preserveAspectRatio=True)
+                from PIL import Image, ImageDraw, ImageFilter
+                from reportlab.lib.utils import ImageReader
+
+                # 1. Yüksek çözünürlüklü tuval üzerinde CRM tarzı dairesel logo hazırla
+                boyut = 300
+                tuval = Image.new("RGBA", (boyut, boyut), (0, 0, 0, 0))
+
+                # Dış parlama (Glow) efekti
+                parlama = Image.new("RGBA", (boyut, boyut), (0, 0, 0, 0))
+                p_ciz = ImageDraw.Draw(parlama)
+                p_ciz.ellipse((24, 24, boyut - 24, boyut - 24), fill=(0, 229, 255, 140))
+                parlama = parlama.filter(ImageFilter.GaussianBlur(14))
+                tuval = Image.alpha_composite(tuval, parlama)
+
+                # Beyaz iç zemin
+                beyaz_zemin = Image.new("RGBA", (boyut, boyut), (0, 0, 0, 0))
+                b_ciz = ImageDraw.Draw(beyaz_zemin)
+                b_ciz.ellipse((36, 36, boyut - 36, boyut - 36), fill=(255, 255, 255, 255))
+                tuval = Image.alpha_composite(tuval, beyaz_zemin)
+
+                # Logoyu kare köşeleri olmayacak şekilde yuvarlak maskele ve ortala
+                ham_logo = Image.open("logo.png").convert("RGBA")
+                ic_boyut = 200
+                ham_logo = ham_logo.resize((ic_boyut, ic_boyut), Image.Resampling.LANCZOS)
+                maske = Image.new("L", (ic_boyut, ic_boyut), 0)
+                ImageDraw.Draw(maske).ellipse((0, 0, ic_boyut, ic_boyut), fill=255)
+                ofset = (boyut - ic_boyut) // 2
+                tuval.paste(ham_logo, (ofset, ofset), maske)
+
+                # Keskin turkuaz dış çerçeve (#00E5FF)
+                cerceve = Image.new("RGBA", (boyut, boyut), (0, 0, 0, 0))
+                c_ciz = ImageDraw.Draw(cerceve)
+                c_ciz.ellipse((36, 36, boyut - 36, boyut - 36), outline=(0, 229, 255, 255), width=8)
+                tuval = Image.alpha_composite(tuval, cerceve)
+
+                # PDF'e kibar ve pürüzsüz boyutta yerleştir
+                logo_tampon = io.BytesIO()
+                tuval.save(logo_tampon, format="PNG")
+                logo_tampon.seek(0)
+                c.drawImage(ImageReader(logo_tampon), 36, yukseklik - 80, width=56, height=56, mask="auto")
+
 
 
             c.setFillColor(colors.white)
