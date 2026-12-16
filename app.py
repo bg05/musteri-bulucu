@@ -2707,19 +2707,25 @@ if st.session_state["aktif_ekran"] == "sunum":
             c = canvas.Canvas(tampon, pagesize=A4)
             genislik, yukseklik = A4
 
+            import urllib.request
             font_normal = "Helvetica"
             font_kalin = "Helvetica-Bold"
-            olasi_fontlar = [
-                ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
-                ("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"),
-            ]
-            for f_reg, f_bld in olasi_fontlar:
-                if os.path.exists(f_reg) and os.path.exists(f_bld):
-                    pdfmetrics.registerFont(TTFont("TRFont", f_reg))
-                    pdfmetrics.registerFont(TTFont("TRFontBold", f_bld))
-                    font_normal = "TRFont"
-                    font_kalin = "TRFontBold"
-                    break
+            tr_reg_yol = "/tmp/DejaVuSans.ttf"
+            tr_bld_yol = "/tmp/DejaVuSans-Bold.ttf"
+
+            try:
+                if not os.path.exists(tr_reg_yol):
+                    urllib.request.urlretrieve("https://githubusercontent.com", tr_reg_yol)
+                if not os.path.exists(tr_bld_yol):
+                    urllib.request.urlretrieve("https://githubusercontent.com", tr_bld_yol)
+                pdfmetrics.registerFont(TTFont("TRFont", tr_reg_yol))
+                pdfmetrics.registerFont(TTFont("TRFontBold", tr_bld_yol))
+                font_normal = "TRFont"
+                font_kalin = "TRFontBold"
+            except Exception:
+                pass
+
+
 
             c.setFillColor(colors.HexColor("#0F172A"))
             c.rect(0, yukseklik - 105, genislik, 105, fill=1, stroke=0)
@@ -2771,18 +2777,24 @@ if st.session_state["aktif_ekran"] == "sunum":
             c.line(42, y - 5, genislik - 42, y - 5)
             y -= 24
 
-            for hb in secilen_hizmetler:
-                c.setFillColor(colors.HexColor("#F1F5F9"))
-                c.roundRect(42, y - 26, genislik - 84, 38, 5, fill=1, stroke=0)
-                c.setFillColor(colors.HexColor("#0369A1"))
-                c.setFont(font_kalin, 10.5)
-                c.drawString(52, y - 2, f"• {hb}")
-                c.setFillColor(colors.HexColor("#334155"))
-                c.setFont(font_normal, 9)
-                aciklama = hizmet_havuzu[hb]
-                c.drawString(60, y - 16, aciklama[:98])
-                y -= 48
 
+        from reportlab.lib.utils import simpleSplit
+        for hb in secilen_hizmetler:
+            aciklama_satirlari = simpleSplit(hizmet_havuzu[hb], font_normal, 8.8, genislik - 115)
+            kutu_yukseklik = 26 + (len(aciklama_satirlari) * 12)
+            c.setFillColor(colors.HexColor("#F1F5F9"))
+            c.roundRect(42, y - kutu_yukseklik + 12, genislik - 84, kutu_yukseklik, 5, fill=1, stroke=0)
+            c.setFillColor(colors.HexColor("#0369A1"))
+            c.setFont(font_kalin, 10.5)
+            c.drawString(52, y - 2, f"• {hb}")
+            c.setFillColor(colors.HexColor("#334155"))
+            c.setFont(font_normal, 8.8)
+            sat_y = y - 16
+            for a_sat in aciklama_satirlari:
+                c.drawString(60, sat_y, a_sat)
+                sat_y -= 12
+            y -= (kutu_yukseklik + 10)
+            
             if ozel_not.strip():
                 y -= 6
                 c.setFillColor(colors.HexColor("#FEF9C3"))
