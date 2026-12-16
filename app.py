@@ -9,6 +9,7 @@ from google import genai
 import pandas as pd
 from datetime import datetime, timedelta
 import streamlit.components.v1 as components
+import textwrap
 
 SUPABASE_URL = st.secrets["SUPABASE_URL"]
 SUPABASE_KEY = st.secrets["SUPABASE_KEY"]
@@ -2779,6 +2780,7 @@ if st.session_state["aktif_ekran"] == "sunum":
             c.setLineWidth(1.5)
             c.line(42, y - 5, genislik - 42, y - 5)
             y -= 24
+
 
             for hb in secilen_hizmetler:
                 c.setFillColor(colors.HexColor("#F1F5F9"))
