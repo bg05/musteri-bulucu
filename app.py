@@ -2660,6 +2660,17 @@ if st.session_state["aktif_ekran"] == "sunum":
             placeholder="Örn: Görüşmemizde belirttiğiniz üretim hattındaki sürücü ve kart revizyonu için teknik çözüm özetimizdir..."
         )
 
+
+        pdf_yazi_olcek = st.select_slider(
+            "🔠 PDF Yazı Boyutu Ayarı:",
+            options=["Küçük (-1)", "Normal (Eski)", "Büyük (+1 Kademe)", "Çok Büyük (+2 Kademe)"],
+            value="Büyük (+1 Kademe)"
+        )
+        font_fark = {"Küçük (-1)": -1.0, "Normal (Eski)": 0.0, "Büyük (+1 Kademe)": 1.5, "Çok Büyük (+2 Kademe)": 2.5}[pdf_yazi_olcek]
+
+
+
+
     with col_sag:
         st.subheader("2️⃣ Canlı Sunum Önizleme & WhatsApp PDF Çıktısı")
         gorunen_firma = hedef_firma.strip() if hedef_firma.strip() else "Değerli İş Ortağımız"
@@ -2706,6 +2717,10 @@ if st.session_state["aktif_ekran"] == "sunum":
             unsafe_allow_html=True
         )
         st.markdown("<br>", unsafe_allow_html=True)
+
+
+
+
         def kurumsal_pdf_olustur():
             tampon = io.BytesIO()
             c = canvas.Canvas(tampon, pagesize=A4)
@@ -2732,24 +2747,20 @@ if st.session_state["aktif_ekran"] == "sunum":
                 from PIL import Image, ImageDraw, ImageFilter
                 from reportlab.lib.utils import ImageReader
 
-                # 1. Yüksek çözünürlüklü tuval üzerinde CRM tarzı dairesel logo hazırla
                 boyut = 300
                 tuval = Image.new("RGBA", (boyut, boyut), (0, 0, 0, 0))
 
-                # Dış parlama (Glow) efekti
                 parlama = Image.new("RGBA", (boyut, boyut), (0, 0, 0, 0))
                 p_ciz = ImageDraw.Draw(parlama)
                 p_ciz.ellipse((24, 24, boyut - 24, boyut - 24), fill=(0, 229, 255, 140))
                 parlama = parlama.filter(ImageFilter.GaussianBlur(14))
                 tuval = Image.alpha_composite(tuval, parlama)
 
-                # Beyaz iç zemin
                 beyaz_zemin = Image.new("RGBA", (boyut, boyut), (0, 0, 0, 0))
                 b_ciz = ImageDraw.Draw(beyaz_zemin)
                 b_ciz.ellipse((36, 36, boyut - 36, boyut - 36), fill=(255, 255, 255, 255))
                 tuval = Image.alpha_composite(tuval, beyaz_zemin)
 
-                # Logoyu kare köşeleri olmayacak şekilde yuvarlak maskele ve ortala
                 ham_logo = Image.open("logo.png").convert("RGBA")
                 ic_boyut = 200
                 ham_logo = ham_logo.resize((ic_boyut, ic_boyut), Image.Resampling.LANCZOS)
@@ -2758,19 +2769,15 @@ if st.session_state["aktif_ekran"] == "sunum":
                 ofset = (boyut - ic_boyut) // 2
                 tuval.paste(ham_logo, (ofset, ofset), maske)
 
-                # Keskin turkuaz dış çerçeve (#00E5FF)
                 cerceve = Image.new("RGBA", (boyut, boyut), (0, 0, 0, 0))
                 c_ciz = ImageDraw.Draw(cerceve)
                 c_ciz.ellipse((36, 36, boyut - 36, boyut - 36), outline=(0, 229, 255, 255), width=8)
                 tuval = Image.alpha_composite(tuval, cerceve)
 
-                # PDF'e kibar ve pürüzsüz boyutta yerleştir
                 logo_tampon = io.BytesIO()
                 tuval.save(logo_tampon, format="PNG")
                 logo_tampon.seek(0)
                 c.drawImage(ImageReader(logo_tampon), 36, yukseklik - 80, width=56, height=56, mask="auto")
-
-
 
             c.setFillColor(colors.white)
             c.setFont(font_kalin, 20)
@@ -2782,84 +2789,87 @@ if st.session_state["aktif_ekran"] == "sunum":
             c.setFont(font_normal, 8.5)
             c.drawString(105, yukseklik - 80, "Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL  |  https://bulusotomasyon.com")
 
-            y = yukseklik - 140
-            c.setFillColor(colors.HexColor("#0F172A"))
-            c.setFont(font_kalin, 14)
+            # Dinamik Font Boyutları (Varsayılan +1 Kademe Büyük)
+            f_firma = 14 + font_fark
+            f_hitap = 11 + font_fark
+            f_giris = 10 + font_fark
+            f_bolum = 12 + font_fark
+            f_kart_baslik = 10.5 + font_fark
+            f_kart_aciklama = 9 + font_fark
+            satir_genislik = int(88 - (font_fark * 6))
+            satir_aralik = 13 + font_fark
 
+            y = yukseklik - 138
+            c.setFillColor(colors.HexColor("#0F172A"))
+            c.setFont(font_kalin, f_firma)
 
             konum_pdf = f" ({hedef_konum})" if hedef_konum else ""
             c.drawString(42, y, f"{gorunen_firma}{konum_pdf}")
-            y -= 18
+            y -= (18 + font_fark)
             c.setFillColor(colors.HexColor("#0284C7"))
-            c.setFont(font_kalin, 11)
+            c.setFont(font_kalin, f_hitap)
             c.drawString(42, y, hitap_metni)
 
-
-
-
-
-            y -= 26
+            import textwrap
+            y -= (24 + font_fark)
             c.setFillColor(colors.HexColor("#334155"))
-            c.setFont(font_normal, 10)
-            giris_satirlari = [
-                "Buluş Otomasyon olarak hedefimiz; işletmenizin üretim faaliyetlerini kesintisiz sürdürmesini",
-                "ve maksimum verimlilikle çalışmasını sağlamaktır. Endüstriyel makina ve tezgahlarınızın",
-                "elektronik kart, motor sürücü ve PLC sistemlerinin bakım, onarım ve testlerini en hızlı",
+            c.setFont(font_normal, f_giris)
+            giris_metni = (
+                "Buluş Otomasyon olarak hedefimiz; işletmenizin üretim faaliyetlerini kesintisiz sürdürmesini "
+                "ve maksimum verimlilikle çalışmasını sağlamaktır. Endüstriyel makina ve tezgahlarınızın "
+                "elektronik kart, motor sürücü ve PLC sistemlerinin bakım, onarım ve testlerini en hızlı "
                 "şekilde gerçekleştirerek üretim duruşlarınızı ve maliyet kayıplarınızı en aza indiriyoruz."
-            ]
-            for sat in giris_satirlari:
+            )
+            for sat in textwrap.wrap(giris_metni, width=int(86 - (font_fark * 5))):
                 c.drawString(42, y, sat)
-                y -= 15
+                y -= (15 + font_fark)
 
-            y -= 12
+            y -= 10
             c.setFillColor(colors.HexColor("#0F172A"))
-            c.setFont(font_kalin, 12)
+            c.setFont(font_kalin, f_bolum)
             c.drawString(42, y, "UZMANLIK VE ÇÖZÜM ALANLARIMIZ")
             c.setStrokeColor(colors.HexColor("#0284C7"))
             c.setLineWidth(1.5)
             c.line(42, y - 5, genislik - 42, y - 5)
-            y -= 24
-
-            import textwrap
+            y -= (22 + font_fark)
 
             for hb in secilen_hizmetler:
-                aciklama_satirlari = textwrap.wrap(hizmet_havuzu[hb], width=88)
-                kutu_yukseklik = 24 + (len(aciklama_satirlari) * 13)
+                aciklama_satirlari = textwrap.wrap(hizmet_havuzu[hb], width=satir_genislik)
+                kutu_yukseklik = 24 + font_fark + (len(aciklama_satirlari) * satir_aralik)
                 
                 c.setFillColor(colors.HexColor("#F1F5F9"))
                 c.roundRect(42, y - kutu_yukseklik + 12, genislik - 84, kutu_yukseklik, 5, fill=1, stroke=0)
                 c.setFillColor(colors.HexColor("#0369A1"))
-                c.setFont(font_kalin, 10.5)
+                c.setFont(font_kalin, f_kart_baslik)
                 c.drawString(52, y - 2, f"• {hb}")
                 
                 c.setFillColor(colors.HexColor("#334155"))
-                c.setFont(font_normal, 9)
-                satir_y = y - 16
+                c.setFont(font_normal, f_kart_aciklama)
+                satir_y = y - (16 + font_fark)
                 for sat in aciklama_satirlari:
                     c.drawString(60, satir_y, sat)
-                    satir_y -= 13
+                    satir_y -= satir_aralik
                 
-                y -= (kutu_yukseklik + 10)
+                y -= (kutu_yukseklik + 9)
 
             if ozel_not.strip():
-                y -= 6
-                not_satirlari = textwrap.wrap(ozel_not.strip(), width=88)
-                not_kutu_yukseklik = 24 + (len(not_satirlari) * 13)
+                y -= 4
+                not_satirlari = textwrap.wrap(ozel_not.strip(), width=satir_genislik)
+                not_kutu_yukseklik = 24 + font_fark + (len(not_satirlari) * satir_aralik)
                 
                 c.setFillColor(colors.HexColor("#FEF9C3"))
                 c.roundRect(42, y - not_kutu_yukseklik + 12, genislik - 84, not_kutu_yukseklik, 5, fill=1, stroke=0)
                 c.setFillColor(colors.HexColor("#854D0E"))
-                c.setFont(font_kalin, 9.5)
+                c.setFont(font_kalin, f_kart_aciklama + 0.5)
                 c.drawString(52, y - 4, "İşletmenize Özel Teknik Notumuz:")
                 
-                c.setFont(font_normal, 9)
-                not_y = y - 18
+                c.setFont(font_normal, f_kart_aciklama)
+                not_y = y - (18 + font_fark)
                 for sat in not_satirlari:
                     c.drawString(52, not_y, sat)
-                    not_y -= 13
+                    not_y -= satir_aralik
                 
-                y -= (not_kutu_yukseklik + 10)
-
+                y -= (not_kutu_yukseklik + 9)
 
             c.setFillColor(colors.HexColor("#0F172A"))
             c.rect(0, 0, genislik, 68, fill=1, stroke=0)
@@ -2876,6 +2886,12 @@ if st.session_state["aktif_ekran"] == "sunum":
             c.save()
             tampon.seek(0)
             return tampon
+
+
+
+
+
+
 
         dosya_adi_temiz = re.sub(r"[^a-zA-Z0-9_-]", "_", ascii_normalize(gorunen_firma)).strip("_") or "Musteri"
         st.download_button(
