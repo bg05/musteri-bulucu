@@ -2968,80 +2968,54 @@ if st.session_state["aktif_ekran"] == "sunum":
                     tcMar.append(m_el)
                 tcPr.append(tcMar)
 
+            # Word Studio'nun tablo sütunlarını %50-%50 bölmesini tamamen aşmak için
+            # Yüksek çözünürlüklü (2160x320 px - 300 DPI) tek parça kurumsal antet görseli oluştur
+            from PIL import Image, ImageDraw, ImageFont
 
-            from docx.enum.text import WD_TAB_ALIGNMENT
+            antet_w, antet_h = 2160, 320
+            antet_img = Image.new("RGBA", (antet_w, antet_h), (255, 255, 255, 255))
+            ciz = ImageDraw.Draw(antet_img)
 
-            # Tablo kullanmadan tek parça geniş antet (Word Studio'nun sütunları %50-%50 bölmesini engeller)
-            ust_tablo = doc.add_table(rows=1, cols=1)
-            ust_tablo.autofit = False
-            ust_tablo.columns[0].width = Inches(7.2)
-
-            c_tek = ust_tablo.cell(0, 0)
-            c_tek.width = Inches(7.2)
-            hucre_stili_uygula(c_tek, None, alt_cizgi_hex="0284C7")
-
-            # İç içe tablo: Sol hücreye sabit piksel genişliği (w:tcW) vererek kilitle
-            ic_tbl = c_tek.add_table(rows=1, cols=2)
-            ic_tbl.autofit = False
-
-            # Tablo düzenini 'fixed' yap (Word Studio dahil tüm editörleri genişliğe uymaya zorlar)
-            tblPr = ic_tbl._tbl.tblPr
-            tblLayout = OxmlElement('w:tblLayout')
-            tblLayout.set(qn('w:type'), 'fixed')
-            tblPr.append(tblLayout)
-
-            tblBorders = OxmlElement('w:tblBorders')
-            for b_yon in ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']:
-                b_el = OxmlElement(f'w:{b_yon}')
-                b_el.set(qn('w:val'), 'nil')
-                tblBorders.append(b_el)
-            tblPr.append(tblBorders)
-
-            # Sol hücre: 1.05 inç (1512 dxa), Sağ hücre: 6.05 inç (8712 dxa)
-            sol_hucre = ic_tbl.cell(0, 0)
-            sag_hucre = ic_tbl.cell(0, 1)
-            sol_hucre.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-            sag_hucre.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-
-            for hucre, dxa_genislik in [(sol_hucre, "1512"), (sag_hucre, "8712")]:
-                tcPr = hucre._tc.get_or_add_tcPr()
-                tcW = OxmlElement('w:tcW')
-                tcW.set(qn('w:w'), dxa_genislik)
-                tcW.set(qn('w:type'), 'dxa')
-                tcPr.append(tcW)
-
-            # Dış hücredeki gereksiz ilk boş paragrafı sil
-            c_tek.paragraphs[0]._element.getparent().remove(c_tek.paragraphs[0]._element)
-
+            # Sol tarafa yuvarlak neon çerçeveli logoyu yerleştir
             logo_buf = yuvarlak_logo_hazirla()
             if logo_buf:
-                p_logo = sol_hucre.paragraphs[0]
-                p_logo.alignment = WD_ALIGN_PARAGRAPH.LEFT
-                p_logo.paragraph_format.space_before = Pt(0)
-                p_logo.paragraph_format.space_after = Pt(0)
-                p_logo.add_run().add_picture(logo_buf, width=Inches(0.95))
+                logo_im = Image.open(logo_buf).convert("RGBA").resize((250, 250), Image.Resampling.LANCZOS)
+                antet_img.paste(logo_im, (20, 25), logo_im)
 
-            p_baslik = sag_hucre.paragraphs[0]
-            p_baslik.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            p_baslik.paragraph_format.space_before = Pt(0)
-            p_baslik.paragraph_format.space_after = Pt(0)
-            p_baslik.paragraph_format.line_spacing = 1.08
+            # Fontları yükle
+            f_path_bold = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+            f_path_reg = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+            if not os.path.exists(f_path_bold):
+                f_path_bold = "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
+                f_path_reg = "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"
 
-            r1 = p_baslik.add_run("BULUŞ OTOMASYON\n")
-            r1.bold = True
-            r1.font.size = Pt(23)
-            r1.font.color.rgb = RGBColor(15, 23, 42)
+            if os.path.exists(f_path_bold):
+                fnt_ana = ImageFont.truetype(f_path_bold, 88)
+                fnt_alt1 = ImageFont.truetype(f_path_bold, 30)
+                fnt_alt2 = ImageFont.truetype(f_path_reg, 27)
+            else:
+                fnt_ana = ImageFont.load_default()
+                fnt_alt1 = ImageFont.load_default()
+                fnt_alt2 = ImageFont.load_default()
 
-            r2 = p_baslik.add_run("ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ\n")
-            r2.bold = True
-            r2.font.size = Pt(8.5)
-            r2.font.color.rgb = RGBColor(2, 132, 199)
+            # Yazıları logonun sağından sayfa sonuna kadar olan geniş alanda tam ortala (merkez X = 1220)
+            merkez_x = 1220
+            ciz.text((merkez_x, 82), "BULUŞ OTOMASYON", fill=(15, 23, 42, 255), font=fnt_ana, anchor="mm")
+            ciz.text((merkez_x, 165), "ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ", fill=(2, 132, 199, 255), font=fnt_alt1, anchor="mm")
+            ciz.text((merkez_x, 222), "Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL  |  https://bulusotomasyon.com", fill=(71, 85, 105, 255), font=fnt_alt2, anchor="mm")
 
-            r3 = p_baslik.add_run("Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL  |  https://bulusotomasyon.com")
-            r3.bold = True
-            r3.font.size = Pt(8)
-            r3.font.color.rgb = RGBColor(71, 85, 105)
+            # Altına kurumsal turkuaz çizgi çek
+            ciz.rectangle([(0, antet_h - 10), (antet_w, antet_h)], fill=(2, 132, 199, 255))
 
+            antet_tampon = io.BytesIO()
+            antet_img.save(antet_tampon, format="PNG")
+            antet_tampon.seek(0)
+
+            p_antet = doc.add_paragraph()
+            p_antet.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p_antet.paragraph_format.space_before = Pt(0)
+            p_antet.paragraph_format.space_after = Pt(6)
+            p_antet.add_run().add_picture(antet_tampon, width=Inches(7.2))
 
 
 
