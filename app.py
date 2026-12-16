@@ -2969,30 +2969,55 @@ if st.session_state["aktif_ekran"] == "sunum":
                 tcPr.append(tcMar)
 
 
-
             ust_tablo = doc.add_table(rows=1, cols=2)
             ust_tablo.autofit = False
 
-            # Tablonun genel dış ve iç çizgilerini sıfırla (sadece altta turkuaz çizgi kalacak)
+            # Tüm dış ve iç tablo kenarlıklarını XML seviyesinde tamamen gizle
             tblPr = ust_tablo._tbl.tblPr
             tblBorders = OxmlElement('w:tblBorders')
             for b_yon in ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']:
                 b_el = OxmlElement(f'w:{b_yon}')
-                b_el.set(qn('w:val'), 'none')
+                b_el.set(qn('w:val'), 'nil')
                 tblBorders.append(b_el)
             tblPr.append(tblBorders)
 
-            ust_tablo.columns[0].width = Inches(1.05)
-            ust_tablo.columns[1].width = Inches(6.15)
+            # Sütun genişlikleri: Logo sola yaslı (1.15 inç), yazılar geniş alanda ortalı (6.05 inç)
+            ust_tablo.columns[0].width = Inches(1.15)
+            ust_tablo.columns[1].width = Inches(6.05)
 
             c_sol = ust_tablo.cell(0, 0)
             c_sag = ust_tablo.cell(0, 1)
-            c_sol.width = Inches(1.05)
-            c_sag.width = Inches(6.15)
+            c_sol.width = Inches(1.15)
+            c_sag.width = Inches(6.05)
             c_sol.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
             c_sag.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-            hucre_stili_uygula(c_sol, None, alt_cizgi_hex="0284C7")
-            hucre_stili_uygula(c_sag, None, alt_cizgi_hex="0284C7")
+
+            # Hücre iç boşluklarını Paint görselindeki gibi sıkı ve dengeli ayarla
+            def antet_hucre_ayarla(cell, sag_bosluk="0"):
+                tcPr = cell._tc.get_or_add_tcPr()
+                tcBorders = OxmlElement('w:tcBorders')
+                for yon in ['top', 'left', 'right']:
+                    el = OxmlElement(f'w:{yon}')
+                    el.set(qn('w:val'), 'nil')
+                    tcBorders.append(el)
+                el_alt = OxmlElement('w:bottom')
+                el_alt.set(qn('w:val'), 'single')
+                el_alt.set(qn('w:sz'), '18')
+                el_alt.set(qn('w:space'), '0')
+                el_alt.set(qn('w:color'), '0284C7')
+                tcBorders.append(el_alt)
+                tcPr.append(tcBorders)
+
+                tcMar = OxmlElement('w:tcMar')
+                for m_yon, dgr in [('top', '60'), ('bottom', '120'), ('left', '20'), ('right', sag_bosluk)]:
+                    m_el = OxmlElement(f'w:{m_yon}')
+                    m_el.set(qn('w:w'), dgr)
+                    m_el.set(qn('w:type'), 'dxa')
+                    tcMar.append(m_el)
+                tcPr.append(tcMar)
+
+            antet_hucre_ayarla(c_sol, sag_bosluk="40")
+            antet_hucre_ayarla(c_sag, sag_bosluk="180")
 
             logo_buf = yuvarlak_logo_hazirla()
             if logo_buf:
@@ -3000,27 +3025,30 @@ if st.session_state["aktif_ekran"] == "sunum":
                 p_logo.alignment = WD_ALIGN_PARAGRAPH.LEFT
                 p_logo.paragraph_format.space_before = Pt(0)
                 p_logo.paragraph_format.space_after = Pt(0)
-                p_logo.add_run().add_picture(logo_buf, width=Inches(0.85))
+                p_logo.add_run().add_picture(logo_buf, width=Inches(0.95))
 
             p_baslik = c_sag.paragraphs[0]
             p_baslik.alignment = WD_ALIGN_PARAGRAPH.CENTER
             p_baslik.paragraph_format.space_before = Pt(0)
             p_baslik.paragraph_format.space_after = Pt(0)
-            p_baslik.paragraph_format.line_spacing = 1.15
+            p_baslik.paragraph_format.line_spacing = 1.08
 
             r1 = p_baslik.add_run("BULUŞ OTOMASYON\n")
             r1.bold = True
-            r1.font.size = Pt(18)
+            r1.font.size = Pt(24)
             r1.font.color.rgb = RGBColor(15, 23, 42)
 
             r2 = p_baslik.add_run("ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ\n")
             r2.bold = True
-            r2.font.size = Pt(8)
+            r2.font.size = Pt(8.5)
             r2.font.color.rgb = RGBColor(2, 132, 199)
 
             r3 = p_baslik.add_run("Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL  |  https://bulusotomasyon.com")
+            r3.bold = True
             r3.font.size = Pt(8)
-            r3.font.color.rgb = RGBColor(100, 116, 139)
+            r3.font.color.rgb = RGBColor(71, 85, 105)
+
+
 
 
 
