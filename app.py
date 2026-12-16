@@ -2670,27 +2670,73 @@ if st.session_state["aktif_ekran"] == "sunum":
 
 
 
+# buradan baslar
 
     with col_sag:
-        st.subheader("2️⃣ Canlı Sunum Önizleme & WhatsApp PDF Çıktısı")
-        gorunen_firma = hedef_firma.strip() if hedef_firma.strip() else "Değerli İş Ortağımız"
+        st.subheader("2️⃣ Dosya Formatı, Canlı Önizleme & İndirme")
+        dosya_formati = st.radio(
+            "📄 Hazırlanacak Belge Formatını Seçin:",
+            ["📕 PDF Dosyası (.pdf)", "📘 Word Dosyası (.docx)"],
+            horizontal=True
+        )
 
         gorunen_firma = re.sub(r"\s*\[AI\]\s*", "", hedef_firma, flags=re.IGNORECASE).strip() if hedef_firma.strip() else "Değerli İş Ortağımız"
         yetkili_temiz = hedef_yetkili.strip()
-        hitap_metni = f"Sayın {yetkili_temiz} Bey," if yetkili_temiz and len(yetkili_temiz.split()) <= 2 and "birim" not in yetkili_temiz.lower() and "müdür" not in yetkili_temiz.lower() and "bey" not in yetkili_temiz.lower() and "hanım" not in yetkili_temiz.lower() else (f"Sayın {yetkili_temiz}," if yetkili_temiz else "Sayın Yetkili,")
 
+        if not yetkili_temiz:
+            hitap_metni = "Sayın Yetkili,"
+        elif any(k in yetkili_temiz.lower() for k in ["bey", "hanım", "birim", "müdür", "departman", "yetkili"]):
+            hitap_metni = f"Sayın {yetkili_temiz},"
+        elif len(yetkili_temiz.split()) <= 2:
+            hitap_metni = f"Sayın {yetkili_temiz} Bey,"
+        else:
+            hitap_metni = f"Sayın {yetkili_temiz},"
 
-        hizmet_kartlari_html = ""
-        for hb in secilen_hizmetler:
-            hizmet_kartlari_html += f'<div style="background: rgba(15, 23, 42, 0.85); border-left: 3px solid #00E5FF; padding: 10px 14px; border-radius: 6px; margin-bottom: 8px;"><div style="font-weight: 700; color: #38BDF8; font-size: 14px;">🔹 {hb}</div><div style="color: #CBD5E1; font-size: 12.5px; margin-top: 3px;">{hizmet_havuzu[hb]}</div></div>'
+        konum_etiket = f" ({hedef_konum})" if hedef_konum else ""
 
-        ozel_not_html = ""
-        if ozel_not.strip():
-            ozel_not_html = f'<div style="background: rgba(250, 204, 21, 0.12); border: 1px solid rgba(250, 204, 21, 0.4); padding: 10px 12px; border-radius: 6px; margin-top: 10px; color: #FEF08A; font-size: 13px;"><b>📌 İşletmenize Özel Notumuz:</b> {ozel_not.strip()}</div>'
+        if "Word" in dosya_formati:
+            w_hizmet_html = ""
+            for hb in secilen_hizmetler:
+                w_hizmet_html += f'<div style="background: #F8FAFC; border-left: 4px solid #0284C7; padding: 10px 14px; border-radius: 4px; margin-bottom: 8px;"><div style="font-weight: 700; color: #0369A1; font-size: 14px;">• {hb}</div><div style="color: #334155; font-size: 12.5px; margin-top: 3px;">{hizmet_havuzu[hb]}</div></div>'
 
-        konum_etiket = f"({hedef_konum})" if hedef_konum else ""
-        st.markdown(
-            f"""
+            w_not_html = ""
+            if ozel_not.strip():
+                w_not_html = f'<div style="background: #FEF9C3; border-left: 4px solid #EAB308; padding: 10px 14px; border-radius: 4px; margin-top: 10px; color: #854D0E; font-size: 13px;"><b>📌 İşletmenize Özel Teknik Notumuz:</b><br>{ozel_not.strip()}</div>'
+
+            st.markdown(
+                f"""
+<div style="background: #FFFFFF; color: #0F172A; border: 1px solid #CBD5E1; border-radius: 8px; padding: 26px; box-shadow: 0 8px 20px rgba(0,0,0,0.25);">
+<div style="border-bottom: 2px solid #0284C7; padding-bottom: 12px; margin-bottom: 16px;">
+<div style="font-size: 20px; font-weight: 800; color: #0F172A;">BULUŞ OTOMASYON</div>
+<div style="font-size: 10.5px; color: #0284C7; letter-spacing: 1px; font-weight: 700;">ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ</div>
+<div style="font-size: 11px; color: #64748B; margin-top: 2px;">Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL | bulusotomasyon.com</div>
+</div>
+<div style="font-size: 16px; font-weight: 700; color: #0F172A; margin-bottom: 2px;">{gorunen_firma}{konum_etiket}</div>
+<div style="font-size: 14px; font-weight: 600; color: #0284C7; margin-bottom: 12px;">{hitap_metni}</div>
+<p style="font-size: 13px; color: #334155; line-height: 1.55; margin-bottom: 14px;">Buluş Otomasyon olarak hedefimiz; işletmenizin üretim faaliyetlerini kesintisiz sürdürmesini ve maksimum verimlilikle çalışmasını sağlamaktır. Endüstriyel makina ve tezgahlarınızın elektronik kart, motor sürücü ve PLC sistemlerinin bakım, onarım ve testlerini en hızlı şekilde gerçekleştirerek üretim duruşlarınızı ve maliyet kayıplarınızı en aza indiriyoruz.</p>
+<div style="font-size: 13px; font-weight: 800; color: #0F172A; border-bottom: 1px solid #E2E8F0; padding-bottom: 4px; margin-bottom: 10px;">UZMANLIK VE ÇÖZÜM ALANLARIMIZ</div>
+{w_hizmet_html}
+{w_not_html}
+<div style="margin-top: 16px; padding: 12px; background: #F1F5F9; border-top: 2px solid #0F172A; font-size: 12px; color: #1E293B;">
+<div style="font-weight: 700; color: #0F172A;">7/24 TEKNİK DESTEK & İLETİŞİM | Bülent Görgü</div>
+<div>GSM: 0(536) 887 27 25 &nbsp;|&nbsp; Tel: 0(216) 393 14 04 &nbsp;|&nbsp; E-Posta: bulent@bulusotomasyon.com</div>
+<div style="font-size: 11px; color: #64748B; margin-top: 2px;">Marka Bağımsız Garantili Onarım • %99 PLC Program Yedekleme Başarısı • Hızlı Test & Teslimat</div>
+</div>
+</div>
+""",
+                unsafe_allow_html=True
+            )
+        else:
+            hizmet_kartlari_html = ""
+            for hb in secilen_hizmetler:
+                hizmet_kartlari_html += f'<div style="background: rgba(15, 23, 42, 0.85); border-left: 3px solid #00E5FF; padding: 10px 14px; border-radius: 6px; margin-bottom: 8px;"><div style="font-weight: 700; color: #38BDF8; font-size: 14px;">🔹 {hb}</div><div style="color: #CBD5E1; font-size: 12.5px; margin-top: 3px;">{hizmet_havuzu[hb]}</div></div>'
+
+            ozel_not_html = ""
+            if ozel_not.strip():
+                ozel_not_html = f'<div style="background: rgba(250, 204, 21, 0.12); border: 1px solid rgba(250, 204, 21, 0.4); padding: 10px 12px; border-radius: 6px; margin-top: 10px; color: #FEF08A; font-size: 13px;"><b>📌 İşletmenize Özel Notumuz:</b> {ozel_not.strip()}</div>'
+
+            st.markdown(
+                f"""
 <div style="background: linear-gradient(145deg, #0F172A 0%, #1E293B 100%); border: 1px solid rgba(0, 229, 255, 0.35); border-radius: 14px; padding: 22px; box-shadow: 0 10px 25px rgba(0,0,0,0.4);">
 <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 12px; margin-bottom: 14px;">
 <div>
@@ -2702,9 +2748,8 @@ if st.session_state["aktif_ekran"] == "sunum":
 <div>https://bulusotomasyon.com</div>
 </div>
 </div>
-<div style="font-size: 16px; font-weight: 700; color: #F8FAFC; margin-bottom: 4px;">{gorunen_firma} {konum_etiket}</div>
+<div style="font-size: 16px; font-weight: 700; color: #F8FAFC; margin-bottom: 4px;">{gorunen_firma}{konum_etiket}</div>
 <div style="font-size: 14px; font-weight: 600; color: #38BDF8; margin-bottom: 12px;">{hitap_metni}</div>
-
 <p style="font-size: 13px; color: #E2E8F0; line-height: 1.55; margin-bottom: 14px;">Buluş Otomasyon olarak hedefimiz; işletmenizin üretim faaliyetlerini kesintisiz sürdürmesini ve maksimum verimlilikle çalışmasını sağlamaktır. Arızalı elektronik kart, motor sürücü ve PLC sistemlerinizin bakım, onarım ve testlerini en hızlı şekilde gerçekleştirerek hem zaman hem maliyet kaybınızı en aza indiriyoruz.</p>
 {hizmet_kartlari_html}
 {ozel_not_html}
@@ -2714,14 +2759,45 @@ if st.session_state["aktif_ekran"] == "sunum":
 </div>
 </div>
 """,
-            unsafe_allow_html=True
-        )
+                unsafe_allow_html=True
+            )
+
         st.markdown("<br>", unsafe_allow_html=True)
 
+        def yuvarlak_logo_hazirla():
+            if not os.path.exists("logo.png"):
+                return None
+            from PIL import Image, ImageDraw, ImageFilter
+            boyut = 300
+            tuval = Image.new("RGBA", (boyut, boyut), (0, 0, 0, 0))
+            parlama = Image.new("RGBA", (boyut, boyut), (0, 0, 0, 0))
+            ImageDraw.Draw(parlama).ellipse((24, 24, boyut - 24, boyut - 24), fill=(0, 229, 255, 140))
+            parlama = parlama.filter(ImageFilter.GaussianBlur(14))
+            tuval = Image.alpha_composite(tuval, parlama)
 
+            beyaz_zemin = Image.new("RGBA", (boyut, boyut), (0, 0, 0, 0))
+            ImageDraw.Draw(beyaz_zemin).ellipse((36, 36, boyut - 36, boyut - 36), fill=(255, 255, 255, 255))
+            tuval = Image.alpha_composite(tuval, beyaz_zemin)
 
+            ham_logo = Image.open("logo.png").convert("RGBA")
+            ic_boyut = 200
+            ham_logo = ham_logo.resize((ic_boyut, ic_boyut), Image.Resampling.LANCZOS)
+            maske = Image.new("L", (ic_boyut, ic_boyut), 0)
+            ImageDraw.Draw(maske).ellipse((0, 0, ic_boyut, ic_boyut), fill=255)
+            ofset = (boyut - ic_boyut) // 2
+            tuval.paste(ham_logo, (ofset, ofset), maske)
 
+            cerceve = Image.new("RGBA", (boyut, boyut), (0, 0, 0, 0))
+            ImageDraw.Draw(cerceve).ellipse((36, 36, boyut - 36, boyut - 36), outline=(0, 229, 255, 255), width=8)
+            tuval = Image.alpha_composite(tuval, cerceve)
+
+            logo_tampon = io.BytesIO()
+            tuval.save(logo_tampon, format="PNG")
+            logo_tampon.seek(0)
+            return logo_tampon
         def kurumsal_pdf_olustur():
+            from reportlab.lib.utils import ImageReader
+            import textwrap
             tampon = io.BytesIO()
             c = canvas.Canvas(tampon, pagesize=A4)
             genislik, yukseklik = A4
@@ -2743,41 +2819,9 @@ if st.session_state["aktif_ekran"] == "sunum":
             c.setFillColor(colors.HexColor("#0F172A"))
             c.rect(0, yukseklik - 105, genislik, 105, fill=1, stroke=0)
 
-            if os.path.exists("logo.png"):
-                from PIL import Image, ImageDraw, ImageFilter
-                from reportlab.lib.utils import ImageReader
-
-                boyut = 300
-                tuval = Image.new("RGBA", (boyut, boyut), (0, 0, 0, 0))
-
-                parlama = Image.new("RGBA", (boyut, boyut), (0, 0, 0, 0))
-                p_ciz = ImageDraw.Draw(parlama)
-                p_ciz.ellipse((24, 24, boyut - 24, boyut - 24), fill=(0, 229, 255, 140))
-                parlama = parlama.filter(ImageFilter.GaussianBlur(14))
-                tuval = Image.alpha_composite(tuval, parlama)
-
-                beyaz_zemin = Image.new("RGBA", (boyut, boyut), (0, 0, 0, 0))
-                b_ciz = ImageDraw.Draw(beyaz_zemin)
-                b_ciz.ellipse((36, 36, boyut - 36, boyut - 36), fill=(255, 255, 255, 255))
-                tuval = Image.alpha_composite(tuval, beyaz_zemin)
-
-                ham_logo = Image.open("logo.png").convert("RGBA")
-                ic_boyut = 200
-                ham_logo = ham_logo.resize((ic_boyut, ic_boyut), Image.Resampling.LANCZOS)
-                maske = Image.new("L", (ic_boyut, ic_boyut), 0)
-                ImageDraw.Draw(maske).ellipse((0, 0, ic_boyut, ic_boyut), fill=255)
-                ofset = (boyut - ic_boyut) // 2
-                tuval.paste(ham_logo, (ofset, ofset), maske)
-
-                cerceve = Image.new("RGBA", (boyut, boyut), (0, 0, 0, 0))
-                c_ciz = ImageDraw.Draw(cerceve)
-                c_ciz.ellipse((36, 36, boyut - 36, boyut - 36), outline=(0, 229, 255, 255), width=8)
-                tuval = Image.alpha_composite(tuval, cerceve)
-
-                logo_tampon = io.BytesIO()
-                tuval.save(logo_tampon, format="PNG")
-                logo_tampon.seek(0)
-                c.drawImage(ImageReader(logo_tampon), 36, yukseklik - 80, width=56, height=56, mask="auto")
+            logo_buf = yuvarlak_logo_hazirla()
+            if logo_buf:
+                c.drawImage(ImageReader(logo_buf), 36, yukseklik - 80, width=56, height=56, mask="auto")
 
             c.setFillColor(colors.white)
             c.setFont(font_kalin, 20)
@@ -2789,7 +2833,6 @@ if st.session_state["aktif_ekran"] == "sunum":
             c.setFont(font_normal, 8.5)
             c.drawString(105, yukseklik - 80, "Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL  |  https://bulusotomasyon.com")
 
-            # Dinamik Font Boyutları (Varsayılan +1 Kademe Büyük)
             f_firma = 14 + font_fark
             f_hitap = 11 + font_fark
             f_giris = 10 + font_fark
@@ -2802,15 +2845,12 @@ if st.session_state["aktif_ekran"] == "sunum":
             y = yukseklik - 138
             c.setFillColor(colors.HexColor("#0F172A"))
             c.setFont(font_kalin, f_firma)
-
-            konum_pdf = f" ({hedef_konum})" if hedef_konum else ""
-            c.drawString(42, y, f"{gorunen_firma}{konum_pdf}")
+            c.drawString(42, y, f"{gorunen_firma}{konum_etiket}")
             y -= (18 + font_fark)
             c.setFillColor(colors.HexColor("#0284C7"))
             c.setFont(font_kalin, f_hitap)
             c.drawString(42, y, hitap_metni)
 
-            import textwrap
             y -= (24 + font_fark)
             c.setFillColor(colors.HexColor("#334155"))
             c.setFont(font_normal, f_giris)
@@ -2836,39 +2876,33 @@ if st.session_state["aktif_ekran"] == "sunum":
             for hb in secilen_hizmetler:
                 aciklama_satirlari = textwrap.wrap(hizmet_havuzu[hb], width=satir_genislik)
                 kutu_yukseklik = 24 + font_fark + (len(aciklama_satirlari) * satir_aralik)
-                
                 c.setFillColor(colors.HexColor("#F1F5F9"))
                 c.roundRect(42, y - kutu_yukseklik + 12, genislik - 84, kutu_yukseklik, 5, fill=1, stroke=0)
                 c.setFillColor(colors.HexColor("#0369A1"))
                 c.setFont(font_kalin, f_kart_baslik)
                 c.drawString(52, y - 2, f"• {hb}")
-                
                 c.setFillColor(colors.HexColor("#334155"))
                 c.setFont(font_normal, f_kart_aciklama)
                 satir_y = y - (16 + font_fark)
                 for sat in aciklama_satirlari:
                     c.drawString(60, satir_y, sat)
                     satir_y -= satir_aralik
-                
                 y -= (kutu_yukseklik + 9)
 
             if ozel_not.strip():
                 y -= 4
                 not_satirlari = textwrap.wrap(ozel_not.strip(), width=satir_genislik)
                 not_kutu_yukseklik = 24 + font_fark + (len(not_satirlari) * satir_aralik)
-                
                 c.setFillColor(colors.HexColor("#FEF9C3"))
                 c.roundRect(42, y - not_kutu_yukseklik + 12, genislik - 84, not_kutu_yukseklik, 5, fill=1, stroke=0)
                 c.setFillColor(colors.HexColor("#854D0E"))
                 c.setFont(font_kalin, f_kart_aciklama + 0.5)
                 c.drawString(52, y - 4, "İşletmenize Özel Teknik Notumuz:")
-                
                 c.setFont(font_normal, f_kart_aciklama)
                 not_y = y - (18 + font_fark)
                 for sat in not_satirlari:
                     c.drawString(52, not_y, sat)
                     not_y -= satir_aralik
-                
                 y -= (not_kutu_yukseklik + 9)
 
             c.setFillColor(colors.HexColor("#0F172A"))
@@ -2886,76 +2920,106 @@ if st.session_state["aktif_ekran"] == "sunum":
             c.save()
             tampon.seek(0)
             return tampon
-
-
         def kurumsal_word_olustur():
             from docx import Document
             from docx.shared import Pt, RGBColor, Inches
             from docx.enum.text import WD_ALIGN_PARAGRAPH
+            from docx.enum.table import WD_ALIGN_VERTICAL
             from docx.oxml import OxmlElement
             from docx.oxml.ns import qn
 
             doc = Document()
+            stil = doc.styles['Normal']
+            stil.font.name = 'Segoe UI'
+
             for section in doc.sections:
-                section.top_margin = Inches(0.55)
-                section.bottom_margin = Inches(0.55)
-                section.left_margin = Inches(0.65)
-                section.right_margin = Inches(0.65)
+                section.top_margin = Inches(0.5)
+                section.bottom_margin = Inches(0.5)
+                section.left_margin = Inches(0.6)
+                section.right_margin = Inches(0.6)
 
-            def hucre_arka_plan_ayarla(cell, hex_renk):
-                shading = OxmlElement('w:shd')
-                shading.set(qn('w:fill'), hex_renk)
-                cell._tc.get_or_add_tcPr().append(shading)
+            def hucre_stili_uygula(cell, dolgu_hex, sol_cizgi_hex=None, alt_cizgi_hex=None, ust_cizgi_hex=None):
+                tcPr = cell._tc.get_or_add_tcPr()
+                if dolgu_hex:
+                    shd = OxmlElement('w:shd')
+                    shd.set(qn('w:val'), 'clear')
+                    shd.set(qn('w:color'), 'auto')
+                    shd.set(qn('w:fill'), dolgu_hex)
+                    tcPr.append(shd)
 
-            # Üst Koyu Kurumsal Başlık Tablosu
+                tcBorders = OxmlElement('w:tcBorders')
+                for yon, renk in [('top', ust_cizgi_hex), ('bottom', alt_cizgi_hex), ('left', sol_cizgi_hex), ('right', None)]:
+                    el = OxmlElement(f'w:{yon}')
+                    if renk:
+                        el.set(qn('w:val'), 'single')
+                        el.set(qn('w:sz'), '24' if yon == 'left' else '16')
+                        el.set(qn('w:space'), '0')
+                        el.set(qn('w:color'), renk)
+                    else:
+                        el.set(qn('w:val'), 'none')
+                    tcBorders.append(el)
+                tcPr.append(tcBorders)
+
+                tcMar = OxmlElement('w:tcMar')
+                for m_yon, dgr in [('top', '110'), ('bottom', '110'), ('left', '160'), ('right', '140')]:
+                    m_el = OxmlElement(f'w:{m_yon}')
+                    m_el.set(qn('w:w'), dgr)
+                    m_el.set(qn('w:type'), 'dxa')
+                    tcMar.append(m_el)
+                tcPr.append(tcMar)
+
             ust_tablo = doc.add_table(rows=1, cols=2)
             ust_tablo.autofit = False
-            ust_tablo.columns[0].width = Inches(1.1)
-            ust_tablo.columns[1].width = Inches(5.9)
+            ust_tablo.columns[0].width = Inches(1.0)
+            ust_tablo.columns[1].width = Inches(6.2)
 
-            hucre_sol = ust_tablo.cell(0, 0)
-            hucre_sag = ust_tablo.cell(0, 1)
-            hucre_arka_plan_ayarla(hucre_sol, "0F172A")
-            hucre_arka_plan_ayarla(hucre_sag, "0F172A")
+            c_sol = ust_tablo.cell(0, 0)
+            c_sag = ust_tablo.cell(0, 1)
+            c_sol.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+            c_sag.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+            hucre_stili_uygula(c_sol, None, alt_cizgi_hex="0284C7")
+            hucre_stili_uygula(c_sag, None, alt_cizgi_hex="0284C7")
 
-            if os.path.exists("logo.png"):
-                p_logo = hucre_sol.paragraphs[0]
-                p_logo.alignment = WD_ALIGN_PARAGRAPH.CENTER
-                p_logo.add_run().add_picture("logo.png", width=Inches(0.75))
+            logo_buf = yuvarlak_logo_hazirla()
+            if logo_buf:
+                p_logo = c_sol.paragraphs[0]
+                p_logo.alignment = WD_ALIGN_PARAGRAPH.LEFT
+                p_logo.add_run().add_picture(logo_buf, width=Inches(0.8))
 
-            p_baslik = hucre_sag.paragraphs[0]
+            p_baslik = c_sag.paragraphs[0]
+            p_baslik.paragraph_format.space_after = Pt(2)
             r1 = p_baslik.add_run("BULUŞ OTOMASYON\n")
             r1.bold = True
-            r1.font.size = Pt(18)
-            r1.font.color.rgb = RGBColor(255, 255, 255)
+            r1.font.size = Pt(19)
+            r1.font.color.rgb = RGBColor(15, 23, 42)
 
             r2 = p_baslik.add_run("ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ\n")
             r2.bold = True
             r2.font.size = Pt(8.5)
-            r2.font.color.rgb = RGBColor(0, 229, 255)
+            r2.font.color.rgb = RGBColor(2, 132, 199)
 
             r3 = p_baslik.add_run("Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL  |  https://bulusotomasyon.com")
-            r3.font.size = Pt(8)
-            r3.font.color.rgb = RGBColor(203, 213, 225)
+            r3.font.size = Pt(8.5)
+            r3.font.color.rgb = RGBColor(100, 116, 139)
 
-            doc.add_paragraph()
-
-            # Hedef Firma ve Hitap
-            konum_w = f" ({hedef_konum})" if hedef_konum else ""
             p_firma = doc.add_paragraph()
-            rf = p_firma.add_run(f"{gorunen_firma}{konum_w}")
+            p_firma.paragraph_format.space_before = Pt(12)
+            p_firma.paragraph_format.space_after = Pt(2)
+            rf = p_firma.add_run(f"{gorunen_firma}{konum_etiket}")
             rf.bold = True
             rf.font.size = Pt(14 + font_fark)
             rf.font.color.rgb = RGBColor(15, 23, 42)
 
             p_hitap = doc.add_paragraph()
+            p_hitap.paragraph_format.space_after = Pt(8)
             rh = p_hitap.add_run(hitap_metni)
             rh.bold = True
             rh.font.size = Pt(11 + font_fark)
             rh.font.color.rgb = RGBColor(2, 132, 199)
 
-            # Giriş Metni
             p_giris = doc.add_paragraph()
+            p_giris.paragraph_format.line_spacing = 1.2
+            p_giris.paragraph_format.space_after = Pt(12)
             rg = p_giris.add_run(
                 "Buluş Otomasyon olarak hedefimiz; işletmenizin üretim faaliyetlerini kesintisiz sürdürmesini "
                 "ve maksimum verimlilikle çalışmasını sağlamaktır. Endüstriyel makina ve tezgahlarınızın "
@@ -2965,69 +3029,80 @@ if st.session_state["aktif_ekran"] == "sunum":
             rg.font.size = Pt(10 + font_fark)
             rg.font.color.rgb = RGBColor(51, 65, 85)
 
-            # Çözüm Alanları Başlığı
             p_uzmanlik = doc.add_paragraph()
+            p_uzmanlik.paragraph_format.space_after = Pt(6)
             ru = p_uzmanlik.add_run("UZMANLIK VE ÇÖZÜM ALANLARIMIZ")
             ru.bold = True
             ru.font.size = Pt(12 + font_fark)
             ru.font.color.rgb = RGBColor(15, 23, 42)
 
-            # Hizmet Kartları
             for hb in secilen_hizmetler:
                 tbl = doc.add_table(rows=1, cols=1)
                 tbl.autofit = False
-                tbl.columns[0].width = Inches(7.0)
+                tbl.columns[0].width = Inches(7.2)
                 c_kart = tbl.cell(0, 0)
-                hucre_arka_plan_ayarla(c_kart, "F1F5F9")
+                hucre_stili_uygula(c_kart, "F8FAFC", sol_cizgi_hex="0284C7")
                 p_k = c_kart.paragraphs[0]
+                p_k.paragraph_format.space_after = Pt(0)
+                p_k.paragraph_format.line_spacing = 1.15
+
                 rb = p_k.add_run(f"• {hb}\n")
                 rb.bold = True
                 rb.font.size = Pt(10.5 + font_fark)
                 rb.font.color.rgb = RGBColor(3, 105, 161)
 
                 ra = p_k.add_run(hizmet_havuzu[hb])
-                ra.font.size = Pt(9 + font_fark)
+                ra.font.size = Pt(9.5 + font_fark)
                 ra.font.color.rgb = RGBColor(51, 65, 85)
-                doc.add_paragraph().paragraph_format.space_after = Pt(2)
 
-            # Özel Teknik Not
+                p_bos = doc.add_paragraph()
+                p_bos.paragraph_format.space_before = Pt(0)
+                p_bos.paragraph_format.space_after = Pt(4)
+
             if ozel_not.strip():
                 tbl_not = doc.add_table(rows=1, cols=1)
                 tbl_not.autofit = False
-                tbl_not.columns[0].width = Inches(7.0)
+                tbl_not.columns[0].width = Inches(7.2)
                 c_not = tbl_not.cell(0, 0)
-                hucre_arka_plan_ayarla(c_not, "FEF9C3")
+                hucre_stili_uygula(c_not, "FEF9C3", sol_cizgi_hex="EAB308")
                 p_n = c_not.paragraphs[0]
+                p_n.paragraph_format.space_after = Pt(0)
+                p_n.paragraph_format.line_spacing = 1.15
+
                 rn1 = p_n.add_run("İşletmenize Özel Teknik Notumuz:\n")
                 rn1.bold = True
-                rn1.font.size = Pt(9.5 + font_fark)
+                rn1.font.size = Pt(10 + font_fark)
                 rn1.font.color.rgb = RGBColor(133, 77, 14)
 
                 rn2 = p_n.add_run(ozel_not.strip())
-                rn2.font.size = Pt(9 + font_fark)
-                rn2.font.color.rgb = RGBColor(133, 77, 14)
-                doc.add_paragraph()
+                rn2.font.size = Pt(9.5 + font_fark)
+                rn2.font.color.rgb = RGBColor(113, 63, 18)
 
-            # Alt İletişim Bilgisi (Footer)
+                p_bos2 = doc.add_paragraph()
+                p_bos2.paragraph_format.space_after = Pt(6)
+
             alt_tbl = doc.add_table(rows=1, cols=1)
             alt_tbl.autofit = False
-            alt_tbl.columns[0].width = Inches(7.0)
+            alt_tbl.columns[0].width = Inches(7.2)
             c_alt = alt_tbl.cell(0, 0)
-            hucre_arka_plan_ayarla(c_alt, "0F172A")
+            hucre_stili_uygula(c_alt, "F1F5F9", ust_cizgi_hex="0F172A")
             p_alt = c_alt.paragraphs[0]
+            p_alt.paragraph_format.space_after = Pt(0)
+            p_alt.paragraph_format.line_spacing = 1.15
 
             ralt1 = p_alt.add_run("7/24 TEKNİK DESTEK & İLETİŞİM  |  Bülent Görgü\n")
             ralt1.bold = True
             ralt1.font.size = Pt(10)
-            ralt1.font.color.rgb = RGBColor(0, 229, 255)
+            ralt1.font.color.rgb = RGBColor(15, 23, 42)
 
             ralt2 = p_alt.add_run("GSM: 0(536) 887 27 25   |   Tel: 0(216) 393 14 04   |   E-Posta: bulent@bulusotomasyon.com\n")
+            ralt2.bold = True
             ralt2.font.size = Pt(9.5)
-            ralt2.font.color.rgb = RGBColor(255, 255, 255)
+            ralt2.font.color.rgb = RGBColor(2, 132, 199)
 
             ralt3 = p_alt.add_run("Marka Bağımsız Garantili Onarım  •  %99 PLC Program Yedekleme Başarısı  •  Hızlı Test & Teslimat")
             ralt3.font.size = Pt(8.5)
-            ralt3.font.color.rgb = RGBColor(148, 163, 184)
+            ralt3.font.color.rgb = RGBColor(100, 116, 139)
 
             word_tampon = io.BytesIO()
             doc.save(word_tampon)
@@ -3035,11 +3110,6 @@ if st.session_state["aktif_ekran"] == "sunum":
             return word_tampon
 
         dosya_adi_temiz = re.sub(r"[^a-zA-Z0-9_-]", "_", ascii_normalize(gorunen_firma)).strip("_") or "Musteri"
-        dosya_formati = st.radio(
-            "📄 İndirilecek Dosya Formatını Seçin:",
-            ["📕 PDF Dosyası (.pdf)", "📘 Word Dosyası (.docx)"],
-            horizontal=True
-        )
 
         if "PDF" in dosya_formati:
             st.download_button(
