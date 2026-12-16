@@ -2588,3 +2588,232 @@ else:
 
             st.markdown("<div id='sayfa-en-alt'></div>", unsafe_allow_html=True)
 
+
+
+# BU ASAGIDAKI KOD PDF SUNUM OLUSTURMA OZELLIGI ACILIYOR
+
+
+
+
+if st.session_state["aktif_ekran"] == "sunum":
+    import io
+    import os
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.lib import colors
+
+    st.markdown(
+        """
+<div style="display: flex; align-items: center; gap: 10px; background: rgba(30, 41, 59, 0.65); border-left: 4px solid #00E5FF; padding: 8px 14px; border-radius: 0 8px 8px 0; margin-bottom: 14px;">
+<span style="font-size: 18px; font-weight: 600; color: #E2E8F0; font-family: 'Segoe UI', sans-serif;">🎯 Müşteri Sunum & Kurumsal PDF Tanıtım Stüdyosu</span>
+</div>
+""",
+        unsafe_allow_html=True
+    )
+
+    gercek_firmalar = [
+        k for k in tum_kayitlar
+        if k.get("durum") != "SabitKonum" and k.get("firma_adi")
+    ]
+    firma_secenekleri = ["✍️ Elle Yeni Firma Bilgisi Gir"] + [
+        f"{f.get('firma_adi')} ({f.get('il', '')}/{f.get('ilce', '')})" for f in gercek_firmalar
+    ]
+
+    col_sol, col_sag = st.columns((1.1, 1.3))
+
+    with col_sol:
+        st.subheader("1️⃣ Hedef Müşteri & Kapsam Seçimi")
+        secilen_etiket = st.selectbox("🏢 CRM'den Firma Seçin veya Elle Girin:", firma_secenekleri)
+
+        varsayilan_firma_ad = ""
+        varsayilan_konum = ""
+        if secilen_etiket != "✍️ Elle Yeni Firma Bilgisi Gir":
+            idx_f = firma_secenekleri.index(secilen_etiket) - 1
+            sec_f_obj = gercek_firmalar[idx_f]
+            varsayilan_firma_ad = sec_f_obj.get("firma_adi", "")
+            varsayilan_konum = f"{sec_f_obj.get('ilce', '')} / {sec_f_obj.get('il', '')}".strip(" /")
+
+        hedef_firma = st.text_input("🏭 Hedef Firma Adı:", value=varsayilan_firma_ad, placeholder="Örn: ABC Metal Sanayi A.Ş.")
+        hedef_yetkili = st.text_input("👤 Hitap Edilecek Yetkili / Birim:", value="Bakım, Onarım ve Yönetim Birimi")
+        hedef_konum = st.text_input("📍 Firma Lokasyonu:", value=varsayilan_konum, placeholder="Örn: Tuzla / İstanbul")
+
+        st.markdown("**🛠️ Sunumda Öne Çıkarılacak Çözüm Alanları:**")
+        hizmet_havuzu = {
+            "Endüstriyel Elektronik Kart Tamiri": "CNC Server, İndüksiyon Makinesi, Kompresör, İstif/Forklift ve Güç Kartlarının marka bağımsız garantili onarımı.",
+            "AC/DC, Servo Motor & Sürücü Tamiri": "Siemens Sinamics, Yaskawa, ABB, Fanuc, Omron, Schneider, Mitsubishi, Lenze, Sew, Indramat sürücü ve servo motor onarımı.",
+            "PLC, Operatör Paneli (HMI) & Veri Kurtarma": "%99 başarı oranıyla PLC program yedekleme, hafıza çipi kurtarma, sürücü parametre yedekleme ve panel onarımı.",
+            "Yeni Otomasyon Projeleri & Makine Revizyonu": "Üretim hatlarının kesintisiz ve maksimum verimlilikle çalışması için anahtar teslim otomasyon ve robotik çözümler.",
+            "Periyodik Bakım & 7/24 Acil Teknik Destek": "Üretim duruşlarını önleyen koruyucu bakım planlaması ve 7/24 kesintisiz teknik servis güvencesi."
+        }
+        secilen_hizmetler = []
+        for h_baslik in hizmet_havuzu.keys():
+            if st.checkbox(h_baslik, value=True, key=f"sunum_chk_{h_baslik}"):
+                secilen_hizmetler.append(h_baslik)
+
+        ozel_not = st.text_area(
+            "📝 Firmaya Özel Teknik Not / Mesaj (İsteğe Bağlı):",
+            value="",
+            height=90,
+            placeholder="Örn: Görüşmemizde belirttiğiniz üretim hattındaki sürücü ve kart revizyonu için teknik çözüm özetimizdir..."
+        )
+
+    with col_sag:
+        st.subheader("2️⃣ Canlı Sunum Önizleme & WhatsApp PDF Çıktısı")
+        gorunen_firma = hedef_firma.strip() if hedef_firma.strip() else "Değerli İş Ortağımız"
+
+        hizmet_kartlari_html = ""
+        for hb in secilen_hizmetler:
+            hizmet_kartlari_html += f'<div style="background: rgba(15, 23, 42, 0.85); border-left: 3px solid #00E5FF; padding: 10px 14px; border-radius: 6px; margin-bottom: 8px;"><div style="font-weight: 700; color: #38BDF8; font-size: 14px;">🔹 {hb}</div><div style="color: #CBD5E1; font-size: 12.5px; margin-top: 3px;">{hizmet_havuzu[hb]}</div></div>'
+
+        ozel_not_html = ""
+        if ozel_not.strip():
+            ozel_not_html = f'<div style="background: rgba(250, 204, 21, 0.12); border: 1px solid rgba(250, 204, 21, 0.4); padding: 10px 12px; border-radius: 6px; margin-top: 10px; color: #FEF08A; font-size: 13px;"><b>📌 İşletmenize Özel Notumuz:</b> {ozel_not.strip()}</div>'
+
+        konum_etiket = f"({hedef_konum})" if hedef_konum else ""
+        st.markdown(
+            f"""
+<div style="background: linear-gradient(145deg, #0F172A 0%, #1E293B 100%); border: 1px solid rgba(0, 229, 255, 0.35); border-radius: 14px; padding: 22px; box-shadow: 0 10px 25px rgba(0,0,0,0.4);">
+<div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 12px; margin-bottom: 14px;">
+<div>
+<div style="font-size: 20px; font-weight: 800; color: #FFFFFF;">BULUŞ OTOMASYON</div>
+<div style="font-size: 11px; color: #00E5FF; letter-spacing: 1.5px; font-weight: 700;">ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ</div>
+</div>
+<div style="text-align: right; font-size: 11.5px; color: #94A3B8;">
+<div>Tuzla / İSTANBUL</div>
+<div>https://bulusotomasyon.com</div>
+</div>
+</div>
+<div style="font-size: 16px; font-weight: 700; color: #F8FAFC; margin-bottom: 4px;">Sayın {gorunen_firma}</div>
+<div style="font-size: 13px; color: #38BDF8; margin-bottom: 12px;">{hedef_yetkili} {konum_etiket}</div>
+<p style="font-size: 13px; color: #E2E8F0; line-height: 1.55; margin-bottom: 14px;">Buluş Otomasyon olarak hedefimiz; işletmenizin üretim faaliyetlerini kesintisiz sürdürmesini ve maksimum verimlilikle çalışmasını sağlamaktır. Arızalı elektronik kart, motor sürücü ve PLC sistemlerinizin bakım, onarım ve testlerini en hızlı şekilde gerçekleştirerek hem zaman hem maliyet kaybınızı en aza indiriyoruz.</p>
+{hizmet_kartlari_html}
+{ozel_not_html}
+<div style="margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.12); display: flex; justify-content: space-between; font-size: 12px; color: #CBD5E1;">
+<div><b>Bülent Görgü</b> | GSM: 0(536) 887 27 25</div>
+<div>Tel: 0(216) 393 14 04 | bulent@bulusotomasyon.com</div>
+</div>
+</div>
+""",
+            unsafe_allow_html=True
+        )
+        st.markdown("<br>", unsafe_allow_html=True)
+        def kurumsal_pdf_olustur():
+            tampon = io.BytesIO()
+            c = canvas.Canvas(tampon, pagesize=A4)
+            genislik, yukseklik = A4
+
+            font_normal = "Helvetica"
+            font_kalin = "Helvetica-Bold"
+            olasi_fontlar = [
+                ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+                ("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"),
+            ]
+            for f_reg, f_bld in olasi_fontlar:
+                if os.path.exists(f_reg) and os.path.exists(f_bld):
+                    pdfmetrics.registerFont(TTFont("TRFont", f_reg))
+                    pdfmetrics.registerFont(TTFont("TRFontBold", f_bld))
+                    font_normal = "TRFont"
+                    font_kalin = "TRFontBold"
+                    break
+
+            c.setFillColor(colors.HexColor("#0F172A"))
+            c.rect(0, yukseklik - 105, genislik, 105, fill=1, stroke=0)
+
+            if os.path.exists("logo.png"):
+                c.setFillColor(colors.white)
+                c.circle(62, yukseklik - 52, 30, fill=1, stroke=0)
+                c.drawImage("logo.png", 38, yukseklik - 76, width=48, height=48, mask="auto", preserveAspectRatio=True)
+
+            c.setFillColor(colors.white)
+            c.setFont(font_kalin, 20)
+            c.drawString(105, yukseklik - 46, "BULUŞ OTOMASYON")
+            c.setFillColor(colors.HexColor("#00E5FF"))
+            c.setFont(font_kalin, 9)
+            c.drawString(105, yukseklik - 63, "ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ")
+            c.setFillColor(colors.HexColor("#CBD5E1"))
+            c.setFont(font_normal, 8.5)
+            c.drawString(105, yukseklik - 80, "Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL  |  https://bulusotomasyon.com")
+
+            y = yukseklik - 140
+            c.setFillColor(colors.HexColor("#0F172A"))
+            c.setFont(font_kalin, 14)
+            c.drawString(42, y, f"Sayın {gorunen_firma}")
+            y -= 18
+            c.setFillColor(colors.HexColor("#0284C7"))
+            c.setFont(font_kalin, 10.5)
+            konum_pdf = f" — {hedef_konum}" if hedef_konum else ""
+            c.drawString(42, y, f"{hedef_yetkili}{konum_pdf}")
+
+            y -= 26
+            c.setFillColor(colors.HexColor("#334155"))
+            c.setFont(font_normal, 10)
+            giris_satirlari = [
+                "Buluş Otomasyon olarak hedefimiz; işletmenizin üretim faaliyetlerini kesintisiz sürdürmesini",
+                "ve maksimum verimlilikle çalışmasını sağlamaktır. Endüstriyel makina ve tezgahlarınızın",
+                "elektronik kart, motor sürücü ve PLC sistemlerinin bakım, onarım ve testlerini en hızlı",
+                "şekilde gerçekleştirerek üretim duruşlarınızı ve maliyet kayıplarınızı en aza indiriyoruz."
+            ]
+            for sat in giris_satirlari:
+                c.drawString(42, y, sat)
+                y -= 15
+
+            y -= 12
+            c.setFillColor(colors.HexColor("#0F172A"))
+            c.setFont(font_kalin, 12)
+            c.drawString(42, y, "UZMANLIK VE ÇÖZÜM ALANLARIMIZ")
+            c.setStrokeColor(colors.HexColor("#0284C7"))
+            c.setLineWidth(1.5)
+            c.line(42, y - 5, genislik - 42, y - 5)
+            y -= 24
+
+            for hb in secilen_hizmetler:
+                c.setFillColor(colors.HexColor("#F1F5F9"))
+                c.roundRect(42, y - 26, genislik - 84, 38, 5, fill=1, stroke=0)
+                c.setFillColor(colors.HexColor("#0369A1"))
+                c.setFont(font_kalin, 10.5)
+                c.drawString(52, y - 2, f"• {hb}")
+                c.setFillColor(colors.HexColor("#334155"))
+                c.setFont(font_normal, 9)
+                aciklama = hizmet_havuzu[hb]
+                c.drawString(60, y - 16, aciklama[:98])
+                y -= 48
+
+            if ozel_not.strip():
+                y -= 6
+                c.setFillColor(colors.HexColor("#FEF9C3"))
+                c.roundRect(42, y - 34, genislik - 84, 44, 5, fill=1, stroke=0)
+                c.setFillColor(colors.HexColor("#854D0E"))
+                c.setFont(font_kalin, 9.5)
+                c.drawString(52, y - 8, "İşletmenize Özel Teknik Notumuz:")
+                c.setFont(font_normal, 9)
+                c.drawString(52, y - 23, ozel_not.strip()[:95])
+                y -= 50
+
+            c.setFillColor(colors.HexColor("#0F172A"))
+            c.rect(0, 0, genislik, 68, fill=1, stroke=0)
+            c.setFillColor(colors.HexColor("#00E5FF"))
+            c.setFont(font_kalin, 10)
+            c.drawString(42, 44, "7/24 TEKNİK DESTEK & İLETİŞİM  |  Bülent Görgü")
+            c.setFillColor(colors.white)
+            c.setFont(font_normal, 9.5)
+            c.drawString(42, 27, "GSM: 0(536) 887 27 25   |   Tel: 0(216) 393 14 04   |   E-Posta: bulent@bulusotomasyon.com")
+            c.setFillColor(colors.HexColor("#94A3B8"))
+            c.setFont(font_normal, 8.5)
+            c.drawString(42, 12, "Marka Bağımsız Garantili Onarım  •  %99 PLC Program Yedekleme Başarısı  •  Hızlı Test & Teslimat")
+
+            c.save()
+            tampon.seek(0)
+            return tampon
+
+        dosya_adi_temiz = re.sub(r"[^a-zA-Z0-9_-]", "_", ascii_normalize(gorunen_firma)).strip("_") or "Musteri"
+        st.download_button(
+            label="📥 WhatsApp / E-Posta İçin Kurumsal PDF İndir",
+            data=kurumsal_pdf_olustur(),
+            file_name=f"Bulus_Otomasyon_Sunum_{dosya_adi_temiz}.pdf",
+            mime="application/pdf",
+            type="primary",
+            use_container_width=True
+        )
+
