@@ -2821,17 +2821,18 @@ if st.session_state["aktif_ekran"] == "sunum":
 
             logo_buf = yuvarlak_logo_hazirla()
             if logo_buf:
-                c.drawImage(ImageReader(logo_buf), 36, yukseklik - 80, width=56, height=56, mask="auto")
+                c.drawImage(ImageReader(logo_buf), 68, yukseklik - 80, width=56, height=56, mask="auto")
 
             c.setFillColor(colors.white)
             c.setFont(font_kalin, 20)
-            c.drawString(105, yukseklik - 46, "BULUŞ OTOMASYON")
+            c.drawString(136, yukseklik - 46, "BULUŞ OTOMASYON")
             c.setFillColor(colors.HexColor("#00E5FF"))
             c.setFont(font_kalin, 9)
-            c.drawString(105, yukseklik - 63, "ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ")
+            c.drawString(136, yukseklik - 63, "ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ")
             c.setFillColor(colors.HexColor("#CBD5E1"))
             c.setFont(font_normal, 8.5)
-            c.drawString(105, yukseklik - 80, "Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL  |  https://bulusotomasyon.com")
+            c.drawString(136, yukseklik - 80, "Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL  |  https://bulusotomasyon.com")
+
 
             f_firma = 14 + font_fark
             f_hitap = 11 + font_fark
@@ -2909,13 +2910,14 @@ if st.session_state["aktif_ekran"] == "sunum":
             c.rect(0, 0, genislik, 68, fill=1, stroke=0)
             c.setFillColor(colors.HexColor("#00E5FF"))
             c.setFont(font_kalin, 10)
-            c.drawString(42, 44, "7/24 TEKNİK DESTEK & İLETİŞİM  |  Bülent Görgü")
+            c.drawString(68, 44, "7/24 TEKNİK DESTEK & İLETİŞİM  |  Bülent Görgü")
             c.setFillColor(colors.white)
             c.setFont(font_normal, 9.5)
-            c.drawString(42, 27, "GSM: 0(536) 887 27 25   |   Tel: 0(216) 393 14 04   |   E-Posta: bulent@bulusotomasyon.com")
+            c.drawString(68, 27, "GSM: 0(536) 887 27 25   |   Tel: 0(216) 393 14 04   |   E-Posta: bulent@bulusotomasyon.com")
             c.setFillColor(colors.HexColor("#94A3B8"))
             c.setFont(font_normal, 8.5)
-            c.drawString(42, 12, "Marka Bağımsız Garantili Onarım  •  %99 PLC Program Yedekleme Başarısı  •  Hızlı Test & Teslimat")
+            c.drawString(68, 12, "Marka Bağımsız Garantili Onarım  •  %99 PLC Program Yedekleme Başarısı  •  Hızlı Test & Teslimat")
+
 
             c.save()
             tampon.seek(0)
