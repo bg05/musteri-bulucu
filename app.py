@@ -2969,11 +2969,27 @@ if st.session_state["aktif_ekran"] == "sunum":
                 tcPr.append(tcMar)
 
 
-            ust_tablo = doc.add_table(rows=1, cols=2)
-            ust_tablo.autofit = False
+            from docx.enum.text import WD_TAB_ALIGNMENT
 
-            # Tüm dış ve iç tablo kenarlıklarını XML seviyesinde tamamen gizle
-            tblPr = ust_tablo._tbl.tblPr
+            # Tablo kullanmadan tek parça geniş antet (Word Studio'nun sütunları %50-%50 bölmesini engeller)
+            ust_tablo = doc.add_table(rows=1, cols=1)
+            ust_tablo.autofit = False
+            ust_tablo.columns[0].width = Inches(7.2)
+
+            c_tek = ust_tablo.cell(0, 0)
+            c_tek.width = Inches(7.2)
+            hucre_stili_uygula(c_tek, None, alt_cizgi_hex="0284C7")
+
+            # İç içe tablo: Sol hücreye sabit piksel genişliği (w:tcW) vererek kilitle
+            ic_tbl = c_tek.add_table(rows=1, cols=2)
+            ic_tbl.autofit = False
+
+            # Tablo düzenini 'fixed' yap (Word Studio dahil tüm editörleri genişliğe uymaya zorlar)
+            tblPr = ic_tbl._tbl.tblPr
+            tblLayout = OxmlElement('w:tblLayout')
+            tblLayout.set(qn('w:type'), 'fixed')
+            tblPr.append(tblLayout)
+
             tblBorders = OxmlElement('w:tblBorders')
             for b_yon in ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']:
                 b_el = OxmlElement(f'w:{b_yon}')
@@ -2981,53 +2997,31 @@ if st.session_state["aktif_ekran"] == "sunum":
                 tblBorders.append(b_el)
             tblPr.append(tblBorders)
 
-            # Sütun genişlikleri: Logo sola yaslı (1.15 inç), yazılar geniş alanda ortalı (6.05 inç)
-            ust_tablo.columns[0].width = Inches(1.15)
-            ust_tablo.columns[1].width = Inches(6.05)
+            # Sol hücre: 1.05 inç (1512 dxa), Sağ hücre: 6.05 inç (8712 dxa)
+            sol_hucre = ic_tbl.cell(0, 0)
+            sag_hucre = ic_tbl.cell(0, 1)
+            sol_hucre.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+            sag_hucre.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
 
-            c_sol = ust_tablo.cell(0, 0)
-            c_sag = ust_tablo.cell(0, 1)
-            c_sol.width = Inches(1.15)
-            c_sag.width = Inches(6.05)
-            c_sol.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-            c_sag.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+            for hucre, dxa_genislik in [(sol_hucre, "1512"), (sag_hucre, "8712")]:
+                tcPr = hucre._tc.get_or_add_tcPr()
+                tcW = OxmlElement('w:tcW')
+                tcW.set(qn('w:w'), dxa_genislik)
+                tcW.set(qn('w:type'), 'dxa')
+                tcPr.append(tcW)
 
-            # Hücre iç boşluklarını Paint görselindeki gibi sıkı ve dengeli ayarla
-            def antet_hucre_ayarla(cell, sag_bosluk="0"):
-                tcPr = cell._tc.get_or_add_tcPr()
-                tcBorders = OxmlElement('w:tcBorders')
-                for yon in ['top', 'left', 'right']:
-                    el = OxmlElement(f'w:{yon}')
-                    el.set(qn('w:val'), 'nil')
-                    tcBorders.append(el)
-                el_alt = OxmlElement('w:bottom')
-                el_alt.set(qn('w:val'), 'single')
-                el_alt.set(qn('w:sz'), '18')
-                el_alt.set(qn('w:space'), '0')
-                el_alt.set(qn('w:color'), '0284C7')
-                tcBorders.append(el_alt)
-                tcPr.append(tcBorders)
-
-                tcMar = OxmlElement('w:tcMar')
-                for m_yon, dgr in [('top', '60'), ('bottom', '120'), ('left', '20'), ('right', sag_bosluk)]:
-                    m_el = OxmlElement(f'w:{m_yon}')
-                    m_el.set(qn('w:w'), dgr)
-                    m_el.set(qn('w:type'), 'dxa')
-                    tcMar.append(m_el)
-                tcPr.append(tcMar)
-
-            antet_hucre_ayarla(c_sol, sag_bosluk="40")
-            antet_hucre_ayarla(c_sag, sag_bosluk="180")
+            # Dış hücredeki gereksiz ilk boş paragrafı sil
+            c_tek.paragraphs[0]._element.getparent().remove(c_tek.paragraphs[0]._element)
 
             logo_buf = yuvarlak_logo_hazirla()
             if logo_buf:
-                p_logo = c_sol.paragraphs[0]
+                p_logo = sol_hucre.paragraphs[0]
                 p_logo.alignment = WD_ALIGN_PARAGRAPH.LEFT
                 p_logo.paragraph_format.space_before = Pt(0)
                 p_logo.paragraph_format.space_after = Pt(0)
                 p_logo.add_run().add_picture(logo_buf, width=Inches(0.95))
 
-            p_baslik = c_sag.paragraphs[0]
+            p_baslik = sag_hucre.paragraphs[0]
             p_baslik.alignment = WD_ALIGN_PARAGRAPH.CENTER
             p_baslik.paragraph_format.space_before = Pt(0)
             p_baslik.paragraph_format.space_after = Pt(0)
@@ -3035,7 +3029,7 @@ if st.session_state["aktif_ekran"] == "sunum":
 
             r1 = p_baslik.add_run("BULUŞ OTOMASYON\n")
             r1.bold = True
-            r1.font.size = Pt(24)
+            r1.font.size = Pt(23)
             r1.font.color.rgb = RGBColor(15, 23, 42)
 
             r2 = p_baslik.add_run("ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ\n")
