@@ -2781,29 +2781,46 @@ if st.session_state["aktif_ekran"] == "sunum":
             c.line(42, y - 5, genislik - 42, y - 5)
             y -= 24
 
+            import textwrap
 
             for hb in secilen_hizmetler:
+                aciklama_satirlari = textwrap.wrap(hizmet_havuzu[hb], width=88)
+                kutu_yukseklik = 24 + (len(aciklama_satirlari) * 13)
+                
                 c.setFillColor(colors.HexColor("#F1F5F9"))
-                c.roundRect(42, y - 26, genislik - 84, 38, 5, fill=1, stroke=0)
+                c.roundRect(42, y - kutu_yukseklik + 12, genislik - 84, kutu_yukseklik, 5, fill=1, stroke=0)
                 c.setFillColor(colors.HexColor("#0369A1"))
                 c.setFont(font_kalin, 10.5)
                 c.drawString(52, y - 2, f"• {hb}")
+                
                 c.setFillColor(colors.HexColor("#334155"))
                 c.setFont(font_normal, 9)
-                aciklama = hizmet_havuzu[hb]
-                c.drawString(60, y - 16, aciklama[:98])
-                y -= 48
+                satir_y = y - 16
+                for sat in aciklama_satirlari:
+                    c.drawString(60, satir_y, sat)
+                    satir_y -= 13
+                
+                y -= (kutu_yukseklik + 10)
 
             if ozel_not.strip():
                 y -= 6
+                not_satirlari = textwrap.wrap(ozel_not.strip(), width=88)
+                not_kutu_yukseklik = 24 + (len(not_satirlari) * 13)
+                
                 c.setFillColor(colors.HexColor("#FEF9C3"))
-                c.roundRect(42, y - 34, genislik - 84, 44, 5, fill=1, stroke=0)
+                c.roundRect(42, y - not_kutu_yukseklik + 12, genislik - 84, not_kutu_yukseklik, 5, fill=1, stroke=0)
                 c.setFillColor(colors.HexColor("#854D0E"))
                 c.setFont(font_kalin, 9.5)
-                c.drawString(52, y - 8, "İşletmenize Özel Teknik Notumuz:")
+                c.drawString(52, y - 4, "İşletmenize Özel Teknik Notumuz:")
+                
                 c.setFont(font_normal, 9)
-                c.drawString(52, y - 23, ozel_not.strip()[:95])
-                y -= 50
+                not_y = y - 18
+                for sat in not_satirlari:
+                    c.drawString(52, not_y, sat)
+                    not_y -= 13
+                
+                y -= (not_kutu_yukseklik + 10)
+
 
             c.setFillColor(colors.HexColor("#0F172A"))
             c.rect(0, 0, genislik, 68, fill=1, stroke=0)
