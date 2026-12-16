@@ -2979,8 +2979,9 @@ if st.session_state["aktif_ekran"] == "sunum":
             # Sol tarafa yuvarlak neon çerçeveli logoyu yerleştir
             logo_buf = yuvarlak_logo_hazirla()
             if logo_buf:
-                logo_im = Image.open(logo_buf).convert("RGBA").resize((250, 250), Image.Resampling.LANCZOS)
-                antet_img.paste(logo_im, (20, 25), logo_im)
+                logo_im = Image.open(logo_buf).convert("RGBA").resize((215, 215), Image.Resampling.LANCZOS)
+                antet_img.paste(logo_im, (30, 42), logo_im)
+
 
             # Fontları yükle
             f_path_bold = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -3000,9 +3001,13 @@ if st.session_state["aktif_ekran"] == "sunum":
 
             # Yazıları logonun sağından sayfa sonuna kadar olan geniş alanda tam ortala (merkez X = 1220)
             merkez_x = 1220
-            ciz.text((merkez_x, 82), "BULUŞ OTOMASYON", fill=(15, 23, 42, 255), font=fnt_ana, anchor="mm")
-            ciz.text((merkez_x, 165), "ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ", fill=(2, 132, 199, 255), font=fnt_alt1, anchor="mm")
-            ciz.text((merkez_x, 222), "Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL  |  https://bulusotomasyon.com", fill=(71, 85, 105, 255), font=fnt_alt2, anchor="mm")
+
+            ciz.text((merkez_x, 86), "BULUŞ OTOMASYON", fill=(15, 23, 42, 255), font=fnt_ana, anchor="mm")
+            ciz.text((merkez_x, 162), "ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ", fill=(2, 132, 199, 255), font=fnt_alt1, anchor="mm")
+            ciz.text((merkez_x, 214), "Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL  |  https://bulusotomasyon.com", fill=(71, 85, 105, 255), font=fnt_alt2, anchor="mm")
+
+
+
 
             # Altına kurumsal turkuaz çizgi çek
             ciz.rectangle([(0, antet_h - 10), (antet_w, antet_h)], fill=(2, 132, 199, 255))
