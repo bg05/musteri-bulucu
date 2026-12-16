@@ -2729,11 +2729,21 @@ if st.session_state["aktif_ekran"] == "sunum":
             c.rect(0, yukseklik - 105, genislik, 105, fill=1, stroke=0)
 
             if os.path.exists("logo.png"):
+                merkez_x, merkez_y = 64, yukseklik - 52
+                # CRM'deki dış parlama (glow) efekti için katmanlı halkalar
+                c.setFillColor(colors.HexColor("#0A3A4A"))
+                c.circle(merkez_x, merkez_y, 28, fill=1, stroke=0)
+                c.setFillColor(colors.HexColor("#0E5A70"))
+                c.circle(merkez_x, merkez_y, 25.5, fill=1, stroke=0)
+                
+                # Ana beyaz daire ve keskin turkuaz çerçeve
                 c.setFillColor(colors.white)
                 c.setStrokeColor(colors.HexColor("#00E5FF"))
-                c.setLineWidth(1.8)
-                c.circle(62, yukseklik - 52, 29, fill=1, stroke=1)
-                c.drawImage("logo.png", 41, yukseklik - 73, width=42, height=42, mask="auto", preserveAspectRatio=True)
+                c.setLineWidth(1.5)
+                c.circle(merkez_x, merkez_y, 23, fill=1, stroke=1)
+                
+                # Küçültülmüş ve tam ortalanmış logo
+                c.drawImage("logo.png", merkez_x - 17, merkez_y - 17, width=34, height=34, mask="auto", preserveAspectRatio=True)
 
 
             c.setFillColor(colors.white)
