@@ -2888,18 +2888,175 @@ if st.session_state["aktif_ekran"] == "sunum":
             return tampon
 
 
+        def kurumsal_word_olustur():
+            from docx import Document
+            from docx.shared import Pt, RGBColor, Inches
+            from docx.enum.text import WD_ALIGN_PARAGRAPH
+            from docx.oxml import OxmlElement
+            from docx.oxml.ns import qn
 
+            doc = Document()
+            for section in doc.sections:
+                section.top_margin = Inches(0.55)
+                section.bottom_margin = Inches(0.55)
+                section.left_margin = Inches(0.65)
+                section.right_margin = Inches(0.65)
 
+            def hucre_arka_plan_ayarla(cell, hex_renk):
+                shading = OxmlElement('w:shd')
+                shading.set(qn('w:fill'), hex_renk)
+                cell._tc.get_or_add_tcPr().append(shading)
 
+            # Üst Koyu Kurumsal Başlık Tablosu
+            ust_tablo = doc.add_table(rows=1, cols=2)
+            ust_tablo.autofit = False
+            ust_tablo.columns[0].width = Inches(1.1)
+            ust_tablo.columns[1].width = Inches(5.9)
 
+            hucre_sol = ust_tablo.cell(0, 0)
+            hucre_sag = ust_tablo.cell(0, 1)
+            hucre_arka_plan_ayarla(hucre_sol, "0F172A")
+            hucre_arka_plan_ayarla(hucre_sag, "0F172A")
+
+            if os.path.exists("logo.png"):
+                p_logo = hucre_sol.paragraphs[0]
+                p_logo.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                p_logo.add_run().add_picture("logo.png", width=Inches(0.75))
+
+            p_baslik = hucre_sag.paragraphs[0]
+            r1 = p_baslik.add_run("BULUŞ OTOMASYON\n")
+            r1.bold = True
+            r1.font.size = Pt(18)
+            r1.font.color.rgb = RGBColor(255, 255, 255)
+
+            r2 = p_baslik.add_run("ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ\n")
+            r2.bold = True
+            r2.font.size = Pt(8.5)
+            r2.font.color.rgb = RGBColor(0, 229, 255)
+
+            r3 = p_baslik.add_run("Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL  |  https://bulusotomasyon.com")
+            r3.font.size = Pt(8)
+            r3.font.color.rgb = RGBColor(203, 213, 225)
+
+            doc.add_paragraph()
+
+            # Hedef Firma ve Hitap
+            konum_w = f" ({hedef_konum})" if hedef_konum else ""
+            p_firma = doc.add_paragraph()
+            rf = p_firma.add_run(f"{gorunen_firma}{konum_w}")
+            rf.bold = True
+            rf.font.size = Pt(14 + font_fark)
+            rf.font.color.rgb = RGBColor(15, 23, 42)
+
+            p_hitap = doc.add_paragraph()
+            rh = p_hitap.add_run(hitap_metni)
+            rh.bold = True
+            rh.font.size = Pt(11 + font_fark)
+            rh.font.color.rgb = RGBColor(2, 132, 199)
+
+            # Giriş Metni
+            p_giris = doc.add_paragraph()
+            rg = p_giris.add_run(
+                "Buluş Otomasyon olarak hedefimiz; işletmenizin üretim faaliyetlerini kesintisiz sürdürmesini "
+                "ve maksimum verimlilikle çalışmasını sağlamaktır. Endüstriyel makina ve tezgahlarınızın "
+                "elektronik kart, motor sürücü ve PLC sistemlerinin bakım, onarım ve testlerini en hızlı "
+                "şekilde gerçekleştirerek üretim duruşlarınızı ve maliyet kayıplarınızı en aza indiriyoruz."
+            )
+            rg.font.size = Pt(10 + font_fark)
+            rg.font.color.rgb = RGBColor(51, 65, 85)
+
+            # Çözüm Alanları Başlığı
+            p_uzmanlik = doc.add_paragraph()
+            ru = p_uzmanlik.add_run("UZMANLIK VE ÇÖZÜM ALANLARIMIZ")
+            ru.bold = True
+            ru.font.size = Pt(12 + font_fark)
+            ru.font.color.rgb = RGBColor(15, 23, 42)
+
+            # Hizmet Kartları
+            for hb in secilen_hizmetler:
+                tbl = doc.add_table(rows=1, cols=1)
+                tbl.autofit = False
+                tbl.columns[0].width = Inches(7.0)
+                c_kart = tbl.cell(0, 0)
+                hucre_arka_plan_ayarla(c_kart, "F1F5F9")
+                p_k = c_kart.paragraphs[0]
+                rb = p_k.add_run(f"• {hb}\n")
+                rb.bold = True
+                rb.font.size = Pt(10.5 + font_fark)
+                rb.font.color.rgb = RGBColor(3, 105, 161)
+
+                ra = p_k.add_run(hizmet_havuzu[hb])
+                ra.font.size = Pt(9 + font_fark)
+                ra.font.color.rgb = RGBColor(51, 65, 85)
+                doc.add_paragraph().paragraph_format.space_after = Pt(2)
+
+            # Özel Teknik Not
+            if ozel_not.strip():
+                tbl_not = doc.add_table(rows=1, cols=1)
+                tbl_not.autofit = False
+                tbl_not.columns[0].width = Inches(7.0)
+                c_not = tbl_not.cell(0, 0)
+                hucre_arka_plan_ayarla(c_not, "FEF9C3")
+                p_n = c_not.paragraphs[0]
+                rn1 = p_n.add_run("İşletmenize Özel Teknik Notumuz:\n")
+                rn1.bold = True
+                rn1.font.size = Pt(9.5 + font_fark)
+                rn1.font.color.rgb = RGBColor(133, 77, 14)
+
+                rn2 = p_n.add_run(ozel_not.strip())
+                rn2.font.size = Pt(9 + font_fark)
+                rn2.font.color.rgb = RGBColor(133, 77, 14)
+                doc.add_paragraph()
+
+            # Alt İletişim Bilgisi (Footer)
+            alt_tbl = doc.add_table(rows=1, cols=1)
+            alt_tbl.autofit = False
+            alt_tbl.columns[0].width = Inches(7.0)
+            c_alt = alt_tbl.cell(0, 0)
+            hucre_arka_plan_ayarla(c_alt, "0F172A")
+            p_alt = c_alt.paragraphs[0]
+
+            ralt1 = p_alt.add_run("7/24 TEKNİK DESTEK & İLETİŞİM  |  Bülent Görgü\n")
+            ralt1.bold = True
+            ralt1.font.size = Pt(10)
+            ralt1.font.color.rgb = RGBColor(0, 229, 255)
+
+            ralt2 = p_alt.add_run("GSM: 0(536) 887 27 25   |   Tel: 0(216) 393 14 04   |   E-Posta: bulent@bulusotomasyon.com\n")
+            ralt2.font.size = Pt(9.5)
+            ralt2.font.color.rgb = RGBColor(255, 255, 255)
+
+            ralt3 = p_alt.add_run("Marka Bağımsız Garantili Onarım  •  %99 PLC Program Yedekleme Başarısı  •  Hızlı Test & Teslimat")
+            ralt3.font.size = Pt(8.5)
+            ralt3.font.color.rgb = RGBColor(148, 163, 184)
+
+            word_tampon = io.BytesIO()
+            doc.save(word_tampon)
+            word_tampon.seek(0)
+            return word_tampon
 
         dosya_adi_temiz = re.sub(r"[^a-zA-Z0-9_-]", "_", ascii_normalize(gorunen_firma)).strip("_") or "Musteri"
-        st.download_button(
-            label="📥 WhatsApp / E-Posta İçin Kurumsal PDF İndir",
-            data=kurumsal_pdf_olustur(),
-            file_name=f"Bulus_Otomasyon_Sunum_{dosya_adi_temiz}.pdf",
-            mime="application/pdf",
-            type="primary",
-            use_container_width=True
+        dosya_formati = st.radio(
+            "📄 İndirilecek Dosya Formatını Seçin:",
+            ["📕 PDF Dosyası (.pdf)", "📘 Word Dosyası (.docx)"],
+            horizontal=True
         )
+
+        if "PDF" in dosya_formati:
+            st.download_button(
+                label="📥 WhatsApp / E-Posta İçin Kurumsal PDF İndir",
+                data=kurumsal_pdf_olustur(),
+                file_name=f"Bulus_Otomasyon_Sunum_{dosya_adi_temiz}.pdf",
+                mime="application/pdf",
+                type="primary",
+                use_container_width=True
+            )
+        else:
+            st.download_button(
+                label="📥 Düzenlenebilir Kurumsal Word (.docx) İndir",
+                data=kurumsal_word_olustur(),
+                file_name=f"Bulus_Otomasyon_Sunum_{dosya_adi_temiz}.docx",
+                mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                type="primary",
+                use_container_width=True
+            )
 
