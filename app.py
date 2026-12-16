@@ -2910,14 +2910,13 @@ if st.session_state["aktif_ekran"] == "sunum":
             c.rect(0, 0, genislik, 68, fill=1, stroke=0)
             c.setFillColor(colors.HexColor("#00E5FF"))
             c.setFont(font_kalin, 10)
-            c.drawString(68, 44, "7/24 TEKNİK DESTEK & İLETİŞİM  |  Bülent Görgü")
+            c.drawString(42, 44, "7/24 TEKNİK DESTEK & İLETİŞİM  |  Bülent Görgü")
             c.setFillColor(colors.white)
             c.setFont(font_normal, 9.5)
-            c.drawString(68, 27, "GSM: 0(536) 887 27 25   |   Tel: 0(216) 393 14 04   |   E-Posta: bulent@bulusotomasyon.com")
+            c.drawString(42, 27, "GSM: 0(536) 887 27 25   |   Tel: 0(216) 393 14 04   |   E-Posta: bulent@bulusotomasyon.com")
             c.setFillColor(colors.HexColor("#94A3B8"))
             c.setFont(font_normal, 8.5)
-            c.drawString(68, 12, "Marka Bağımsız Garantili Onarım  •  %99 PLC Program Yedekleme Başarısı  •  Hızlı Test & Teslimat")
-
+            c.drawString(42, 12, "Marka Bağımsız Garantili Onarım  •  %99 PLC Program Yedekleme Başarısı  •  Hızlı Test & Teslimat")
 
             c.save()
             tampon.seek(0)
