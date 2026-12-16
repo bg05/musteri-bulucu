@@ -2730,8 +2730,11 @@ if st.session_state["aktif_ekran"] == "sunum":
 
             if os.path.exists("logo.png"):
                 c.setFillColor(colors.white)
-                c.circle(62, yukseklik - 52, 30, fill=1, stroke=0)
-                c.drawImage("logo.png", 38, yukseklik - 76, width=48, height=48, mask="auto", preserveAspectRatio=True)
+                c.setStrokeColor(colors.HexColor("#00E5FF"))
+                c.setLineWidth(1.8)
+                c.circle(62, yukseklik - 52, 29, fill=1, stroke=1)
+                c.drawImage("logo.png", 41, yukseklik - 73, width=42, height=42, mask="auto", preserveAspectRatio=True)
+
 
             c.setFillColor(colors.white)
             c.setFont(font_kalin, 20)
