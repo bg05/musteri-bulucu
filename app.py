@@ -1009,18 +1009,10 @@ st.markdown(
 
 
 
-
-
-
-
-
-
 st.sidebar.title("🧭 CRM Menü")
 if st.sidebar.button("🏠 Ana Sayfa (Saat & Ajanda)", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "home" else "secondary"):
     st.session_state["aktif_ekran"] = "home"
     st.rerun()
-
-
     
 
 
@@ -1028,6 +1020,9 @@ if st.sidebar.button("🔍 Akıllı Firma Arama", use_container_width=True, type
     st.session_state["aktif_ekran"] = "arama"
     st.rerun()
 
+if st.sidebar.button("🎯 Müşteri Sunum & PDF", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "sunum" else "secondary"):
+    st.session_state["aktif_ekran"] = "sunum"
+    st.rerun()
 
 
 
