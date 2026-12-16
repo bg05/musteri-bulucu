@@ -2656,6 +2656,13 @@ if st.session_state["aktif_ekran"] == "sunum":
         st.subheader("2️⃣ Canlı Sunum Önizleme & WhatsApp PDF Çıktısı")
         gorunen_firma = hedef_firma.strip() if hedef_firma.strip() else "Değerli İş Ortağımız"
 
+        gorunen_firma = re.sub(r"\s*\[AI\]\s*", "", hedef_firma, flags=re.IGNORECASE).strip() if hedef_firma.strip() else "Değerli İş Ortağımız"
+        yetkili_temiz = hedef_yetkili.strip()
+        hitap_metni = f"Sayın {yetkili_temiz} Bey," if yetkili_temiz and len(yetkili_temiz.split()) <= 2 and "birim" not in yetkili_temiz.lower() and "müdür" not in yetkili_temiz.lower() and "bey" not in yetkili_temiz.lower() and "hanım" not in yetkili_temiz.lower() else (f"Sayın {yetkili_temiz}," if yetkili_temiz else "Sayın Yetkili,")
+
+
+
+
         hizmet_kartlari_html = ""
         for hb in secilen_hizmetler:
             hizmet_kartlari_html += f'<div style="background: rgba(15, 23, 42, 0.85); border-left: 3px solid #00E5FF; padding: 10px 14px; border-radius: 6px; margin-bottom: 8px;"><div style="font-weight: 700; color: #38BDF8; font-size: 14px;">🔹 {hb}</div><div style="color: #CBD5E1; font-size: 12.5px; margin-top: 3px;">{hizmet_havuzu[hb]}</div></div>'
@@ -2678,8 +2685,8 @@ if st.session_state["aktif_ekran"] == "sunum":
 <div>https://bulusotomasyon.com</div>
 </div>
 </div>
-<div style="font-size: 16px; font-weight: 700; color: #F8FAFC; margin-bottom: 4px;">Sayın {gorunen_firma}</div>
-<div style="font-size: 13px; color: #38BDF8; margin-bottom: 12px;">{hedef_yetkili} {konum_etiket}</div>
+<div style="font-size: 16px; font-weight: 700; color: #F8FAFC; margin-bottom: 4px;">{gorunen_firma} {konum_etiket}</div>
+<div style="font-size: 14px; font-weight: 600; color: #38BDF8; margin-bottom: 12px;">{hitap_metni}</div>
 <p style="font-size: 13px; color: #E2E8F0; line-height: 1.55; margin-bottom: 14px;">Buluş Otomasyon olarak hedefimiz; işletmenizin üretim faaliyetlerini kesintisiz sürdürmesini ve maksimum verimlilikle çalışmasını sağlamaktır. Arızalı elektronik kart, motor sürücü ve PLC sistemlerinizin bakım, onarım ve testlerini en hızlı şekilde gerçekleştirerek hem zaman hem maliyet kaybınızı en aza indiriyoruz.</p>
 {hizmet_kartlari_html}
 {ozel_not_html}
