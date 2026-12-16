@@ -2968,6 +2968,8 @@ if st.session_state["aktif_ekran"] == "sunum":
                     tcMar.append(m_el)
                 tcPr.append(tcMar)
 
+
+
             # Word Studio'nun tablo sütunlarını %50-%50 bölmesini tamamen aşmak için
             # Yüksek çözünürlüklü (2160x320 px - 300 DPI) tek parça kurumsal antet görseli oluştur
             from PIL import Image, ImageDraw, ImageFont
@@ -2976,12 +2978,11 @@ if st.session_state["aktif_ekran"] == "sunum":
             antet_img = Image.new("RGBA", (antet_w, antet_h), (255, 255, 255, 255))
             ciz = ImageDraw.Draw(antet_img)
 
-            # Sol tarafa yuvarlak neon çerçeveli logoyu yerleştir
+            # Logoyu yazıya yakın, temas etmeyecek şekilde ve dikeyde yukarı hizalı yerleştir
             logo_buf = yuvarlak_logo_hazirla()
             if logo_buf:
                 logo_im = Image.open(logo_buf).convert("RGBA").resize((215, 215), Image.Resampling.LANCZOS)
-                antet_img.paste(logo_im, (30, 42), logo_im)
-
+                antet_img.paste(logo_im, (270, 28), logo_im)
 
             # Fontları yükle
             f_path_bold = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -2999,15 +3000,11 @@ if st.session_state["aktif_ekran"] == "sunum":
                 fnt_alt1 = ImageFont.load_default()
                 fnt_alt2 = ImageFont.load_default()
 
-            # Yazıları logonun sağından sayfa sonuna kadar olan geniş alanda tam ortala (merkez X = 1220)
-            merkez_x = 1220
-
+            # Yazıları logo ile bir bütün halinde sayfada ortala
+            merkez_x = 1185
             ciz.text((merkez_x, 86), "BULUŞ OTOMASYON", fill=(15, 23, 42, 255), font=fnt_ana, anchor="mm")
             ciz.text((merkez_x, 162), "ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ", fill=(2, 132, 199, 255), font=fnt_alt1, anchor="mm")
             ciz.text((merkez_x, 214), "Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL  |  https://bulusotomasyon.com", fill=(71, 85, 105, 255), font=fnt_alt2, anchor="mm")
-
-
-
 
             # Altına kurumsal turkuaz çizgi çek
             ciz.rectangle([(0, antet_h - 10), (antet_w, antet_h)], fill=(2, 132, 199, 255))
@@ -3021,6 +3018,8 @@ if st.session_state["aktif_ekran"] == "sunum":
             p_antet.paragraph_format.space_before = Pt(0)
             p_antet.paragraph_format.space_after = Pt(6)
             p_antet.add_run().add_picture(antet_tampon, width=Inches(7.2))
+
+
 
 
 
