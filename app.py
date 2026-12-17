@@ -2733,7 +2733,7 @@ if st.session_state["aktif_ekran"] == "sunum":
 </div>
 <div style="font-size: 16px; font-weight: 700; color: #0F172A; margin-bottom: 2px;">{gorunen_firma}{konum_etiket}</div>
 <div style="font-size: 14px; font-weight: 600; color: #0284C7; margin-bottom: 12px;">{hitap_metni}</div>
-<p style="font-size: 13px; color: #334155; line-height: 1.55; margin-bottom: 14px;">Buluş Otomasyon olarak hedefimiz; işletmenizin üretim faaliyetlerini kesintisiz sürdürmesini ve maksimum verimlilikle çalışmasını sağlamaktır. Endüstriyel makina ve tezgahlarınızın elektronik kart, motor sürücü ve PLC sistemlerinin bakım, onarım ve testlerini en hızlı şekilde gerçekleştirerek üretim duruşlarınızı ve maliyet kayıplarınızı en aza indiriyoruz.</p>
+<p style="font-size: 13px; color: #334155; line-height: 1.55; margin-bottom: 14px;">{giris_metni_duzenle}</p>
 <div style="font-size: 13px; font-weight: 800; color: #0F172A; border-bottom: 1px solid #E2E8F0; padding-bottom: 4px; margin-bottom: 10px;">UZMANLIK VE ÇÖZÜM ALANLARIMIZ</div>
 {w_hizmet_html}
 {w_not_html}
@@ -2770,7 +2770,7 @@ if st.session_state["aktif_ekran"] == "sunum":
 </div>
 <div style="font-size: 16px; font-weight: 700; color: #F8FAFC; margin-bottom: 4px;">{gorunen_firma}{konum_etiket}</div>
 <div style="font-size: 14px; font-weight: 600; color: #38BDF8; margin-bottom: 12px;">{hitap_metni}</div>
-<p style="font-size: 13px; color: #E2E8F0; line-height: 1.55; margin-bottom: 14px;">Buluş Otomasyon olarak hedefimiz; işletmenizin üretim faaliyetlerini kesintisiz sürdürmesini ve maksimum verimlilikle çalışmasını sağlamaktır. Arızalı elektronik kart, motor sürücü ve PLC sistemlerinizin bakım, onarım ve testlerini en hızlı şekilde gerçekleştirerek hem zaman hem maliyet kaybınızı en aza indiriyoruz.</p>
+<p style="font-size: 13px; color: #E2E8F0; line-height: 1.55; margin-bottom: 14px;">{giris_metni_duzenle}</p>
 {hizmet_kartlari_html}
 {ozel_not_html}
 <div style="margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.12); display: flex; justify-content: space-between; font-size: 12px; color: #CBD5E1;">
@@ -2875,12 +2875,7 @@ if st.session_state["aktif_ekran"] == "sunum":
             y -= (24 + font_fark)
             c.setFillColor(colors.HexColor("#334155"))
             c.setFont(font_normal, f_giris)
-            giris_metni = (
-                "Buluş Otomasyon olarak hedefimiz; işletmenizin üretim faaliyetlerini kesintisiz sürdürmesini "
-                "ve maksimum verimlilikle çalışmasını sağlamaktır. Endüstriyel makina ve tezgahlarınızın "
-                "elektronik kart, motor sürücü ve PLC sistemlerinin bakım, onarım ve testlerini en hızlı "
-                "şekilde gerçekleştirerek üretim duruşlarınızı ve maliyet kayıplarınızı en aza indiriyoruz."
-            )
+            giris_metni = giris_metni_duzenle.strip()
             for sat in textwrap.wrap(giris_metni, width=int(86 - (font_fark * 5))):
                 c.drawString(42, y, sat)
                 y -= (15 + font_fark)
