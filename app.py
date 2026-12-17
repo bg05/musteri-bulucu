@@ -3247,7 +3247,7 @@ if st.session_state["aktif_ekran"] == "sunum":
 
         mail_not_kutu = f'<div style="background-color: #FEF9C3; border-left: 4px solid #EAB308; padding: 10px 14px; border-radius: 4px; margin: 10px 0; color: #854D0E; font-size: 13px;"><strong>📌 İşletmenize Özel Teknik Notumuz:</strong><br>{ozel_not.strip()}</div>' if ozel_not.strip() else ""
 
-        email_sablon_html = (
+        
         email_sablon_html = (
             f'<table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 660px; font-family: \'Segoe UI\', Tahoma, Arial, sans-serif; border: 1px solid #CBD5E1; border-radius: 10px; overflow: hidden; background-color: #FFFFFF; box-shadow: 0 4px 15px rgba(15, 23, 42, 0.08);">'
             f'<tr><td align="center" style="background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); background-color: #0F172A; padding: 16px 18px; border-bottom: 4px solid #00E5FF;">'
