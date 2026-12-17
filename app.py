@@ -2741,7 +2741,8 @@ if st.session_state["aktif_ekran"] == "sunum":
 <div>
 <div style="font-size: 20px; font-weight: 800; color: #0F172A;">BULUŞ OTOMASYON</div>
 <div style="font-size: 10.5px; color: #0284C7; letter-spacing: 1px; font-weight: 700;">ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ</div>
-<div style="font-size: 11px; color: #64748B; margin-top: 2px;">Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL | bulusotomasyon.com</div>
+<div style="font-size: 11px; color: #64748B; margin-top: 2px;">Marka Bağımsız Garantili Onarım • %99 PLC Program Yedekleme Başarısı • Hızlı Test & Teslimat</div>
+
 </div>
 </div>
 
@@ -2754,7 +2755,8 @@ if st.session_state["aktif_ekran"] == "sunum":
 <div style="margin-top: 16px; padding: 12px; background: #F1F5F9; border-top: 2px solid #0F172A; font-size: 12px; color: #1E293B;">
 <div style="font-weight: 700; color: #0F172A;">7/24 TEKNİK DESTEK & İLETİŞİM | Bülent Görgü</div>
 <div>GSM: 0(536) 887 27 25 &nbsp;|&nbsp; Tel: 0(216) 393 14 04 &nbsp;|&nbsp; E-Posta: bulent@bulusotomasyon.com</div>
-<div style="font-size: 11px; color: #64748B; margin-top: 2px;">Marka Bağımsız Garantili Onarım • %99 PLC Program Yedekleme Başarısı • Hızlı Test & Teslimat</div>
+<div style="font-size: 11px; color: #64748B; margin-top: 2px;">Adres: Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL | https://bulusotomasyon.com</div>
+
 </div>
 </div>
 """,
@@ -2772,29 +2774,28 @@ if st.session_state["aktif_ekran"] == "sunum":
             st.markdown(
                 f"""
 <div style="background: linear-gradient(145deg, #0F172A 0%, #1E293B 100%); border: 1px solid rgba(0, 229, 255, 0.35); border-radius: 14px; padding: 22px; box-shadow: 0 10px 25px rgba(0,0,0,0.4);">
-<div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 12px; margin-bottom: 14px;">
-<div style="display: flex; align-items: center; gap: 12px;">
+<div style="display: flex; align-items: center; gap: 12px; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 12px; margin-bottom: 14px;">
 {onizleme_logo_html}
 <div>
 <div style="font-size: 20px; font-weight: 800; color: #FFFFFF;">BULUŞ OTOMASYON</div>
-<div style="font-size: 11px; color: #00E5FF; letter-spacing: 1.5px; font-weight: 700;">ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ</div>
+<div style="font-size: 10.5px; color: #00E5FF; letter-spacing: 1.2px; font-weight: 700;">ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ</div>
+<div style="font-size: 10.5px; color: #CBD5E1; margin-top: 3px;">Marka Bağımsız Garantili Onarım • %99 PLC Program Yedekleme Başarısı • Hızlı Test & Teslimat</div>
 </div>
 </div>
 
-<div style="text-align: right; font-size: 11.5px; color: #94A3B8;">
-<div>Tuzla / İSTANBUL</div>
-<div>https://bulusotomasyon.com</div>
-</div>
-</div>
 <div style="font-size: 16px; font-weight: 700; color: #F8FAFC; margin-bottom: 4px;">{gorunen_firma}{konum_etiket}</div>
 <div style="font-size: 14px; font-weight: 600; color: #38BDF8; margin-bottom: 12px;">{hitap_metni}</div>
 <p style="font-size: 13px; color: #E2E8F0; line-height: 1.55; margin-bottom: 14px;">{giris_metni_duzenle}</p>
 {hizmet_kartlari_html}
 {ozel_not_html}
-<div style="margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.12); display: flex; justify-content: space-between; font-size: 12px; color: #CBD5E1;">
+<div style="margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.12); font-size: 12px; color: #CBD5E1;">
+<div style="display: flex; justify-content: space-between;">
 <div><b>Bülent Görgü</b> | GSM: 0(536) 887 27 25</div>
 <div>Tel: 0(216) 393 14 04 | bulent@bulusotomasyon.com</div>
 </div>
+<div style="font-size: 11px; color: #94A3B8; margin-top: 4px;">Adres: Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL | https://bulusotomasyon.com</div>
+</div>
+
 </div>
 """,
                 unsafe_allow_html=True
@@ -2947,11 +2948,12 @@ if st.session_state["aktif_ekran"] == "sunum":
             c.setFillColor(colors.white)
             c.setFont(font_normal, 9.5)
             c.drawString(42, 27, "GSM: 0(536) 887 27 25   |   Tel: 0(216) 393 14 04   |   E-Posta: bulent@bulusotomasyon.com")
-            c.setFillColor(colors.HexColor("#CBD5E1"))
-            c.setFont(font_normal, 8.2)
-            c.drawString(136, yukseklik - 80, "Marka Bağımsız Garantili Onarım  •  %99 PLC Program Yedekleme Başarısı  •  Hızlı Test & Teslimat")
+            c.setFillColor(colors.HexColor("#94A3B8"))
+            c.setFont(font_normal, 8.5)
+            c.drawString(42, 12, "Adres: Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL  |  https://bulusotomasyon.com")
 
             c.save()
+
             tampon.seek(0)
             return tampon
         def kurumsal_word_olustur():   # bu kod blogunun altına
@@ -3038,7 +3040,8 @@ if st.session_state["aktif_ekran"] == "sunum":
             merkez_x = 1185
             ciz.text((merkez_x, 86), "BULUŞ OTOMASYON", fill=(15, 23, 42, 255), font=fnt_ana, anchor="mm")
             ciz.text((merkez_x, 162), "ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ", fill=(2, 132, 199, 255), font=fnt_alt1, anchor="mm")
-            ciz.text((merkez_x, 214), "Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL  |  https://bulusotomasyon.com", fill=(71, 85, 105, 255), font=fnt_alt2, anchor="mm")
+            ciz.text((merkez_x, 214), "Marka Bağımsız Garantili Onarım  •  %99 PLC Program Yedekleme Başarısı  •  Hızlı Test & Teslimat", fill=(71, 85, 105, 255), font=fnt_alt2, anchor="mm")
+            
 
             # Altına kurumsal turkuaz çizgi çek
             ciz.rectangle([(0, antet_h - 10), (antet_w, antet_h)], fill=(2, 132, 199, 255))
@@ -3157,8 +3160,7 @@ if st.session_state["aktif_ekran"] == "sunum":
             ralt2.bold = True
             ralt2.font.size = Pt(9.5)
             ralt2.font.color.rgb = RGBColor(2, 132, 199)
-
-            ralt3 = p_alt.add_run("Marka Bağımsız Garantili Onarım  •  %99 PLC Program Yedekleme Başarısı  •  Hızlı Test & Teslimat")
+            ralt3 = p_alt.add_run("Adres: Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL  |  https://bulusotomasyon.com")    
             ralt3.font.size = Pt(8.5)
             ralt3.font.color.rgb = RGBColor(100, 116, 139)
 
