@@ -2614,10 +2614,42 @@ if st.session_state["aktif_ekran"] == "sunum":
         unsafe_allow_html=True
     )
 
+
     gercek_firmalar = [
         k for k in tum_kayitlar
-        if k.get("durum") != "SabitKonum" and k.get("firma_adi")
+        if k.get("durum") not in ("SabitKonum", "AlarmAjanda", "SunumArsiv") and k.get("firma_adi")
     ]
+
+    # Kayıtlı sunum ve e-posta arşivini çek
+    arsiv_kayitlari = [k for k in tum_kayitlar if k.get("durum") == "SunumArsiv"]
+
+    with st.expander(f"🗄️ Kayıtlı Sunum & E-Posta Geçmişi ({len(arsiv_kayitlari)} Kayıt)", expanded=False):
+        if not arsiv_kayitlari:
+            st.info("Henüz arşive kaydedilmiş bir sunum bulunmuyor. Hazırladığınız sunumu aşağıdaki '💾 Sunumu & E-Postayı Arşive Kaydet' butonuyla saklayabilirsiniz.")
+        else:
+            import json
+            arsiv_secenekleri = [f"{a.get('bolge', '')} | {a.get('firma_adi', '')} ({a.get('ilce', '')})" for a in arsiv_kayitlari]
+            sec_arsiv_label = st.selectbox("📂 Geri Yüklenecek Eski Kaydı Seçin:", arsiv_secenekleri, key="arsiv_sec_box")
+            sec_arsiv_obj = arsiv_kayitlari[arsiv_secenekleri.index(sec_arsiv_label)]
+
+            ac1, ac2 = st.columns((3, 1))
+            if ac1.button("🔄 Seçili Kaydı Ekrana Geri Yükle", type="primary", use_container_width=True, key="btn_arsiv_yukle"):
+                try:
+                    veri_paket = json.loads(sec_arsiv_obj.get("notlar") or "{}")
+                    st.session_state["yuklenen_arsiv"] = veri_paket
+                    st.success("✅ Eski sunum ve e-posta metni yüklendi!")
+                    time.sleep(0.5)
+                    st.rerun()
+                except Exception:
+                    st.error("Kayıt verisi okunamadı.")
+
+            if ac2.button("🗑️ Kaydı Sil", use_container_width=True, key="btn_arsiv_sil"):
+                supabase.table("firmalar").delete().eq("id", sec_arsiv_obj["id"]).execute()
+                st.rerun()
+
+
+
+
     firma_secenekleri = ["✍️ Elle Yeni Firma Bilgisi Gir"] + [
         f"{f.get('firma_adi')} ({f.get('il', '')}/{f.get('ilce', '')})" for f in gercek_firmalar
     ]
@@ -2636,17 +2668,33 @@ if st.session_state["aktif_ekran"] == "sunum":
             varsayilan_firma_ad = sec_f_obj.get("firma_adi", "")
             varsayilan_konum = f"{sec_f_obj.get('ilce', '')} / {sec_f_obj.get('il', '')}".strip(" /")
 
+
+        yuklenen = st.session_state.get("yuklenen_arsiv", {})
+        if yuklenen:
+            varsayilan_firma_ad = yuklenen.get("firma_adi", varsayilan_firma_ad)
+            varsayilan_konum = yuklenen.get("konum", varsayilan_konum)
+            varsayilan_yetkili = yuklenen.get("yetkili", "Bakım, Onarım ve Yönetim Birimi")
+            varsayilan_giris_metni = yuklenen.get("giris_metni", (
+                "Buluş Otomasyon olarak hedefimiz; işletmenizin üretim faaliyetlerini kesintisiz sürdürmesini "
+                "ve maksimum verimlilikle çalışmasını sağlamaktır. Endüstriyel makina ve tezgahlarınızın "
+                "elektronik kart, motor sürücü ve PLC sistemlerinin bakım, onarım ve testlerini en hızlı "
+                "şekilde gerçekleştirerek üretim duruşlarınızı ve maliyet kayıplarınızı en aza indiriyoruz."
+            ))
+            varsayilan_ozel_not = yuklenen.get("ozel_not", "")
+        else:
+            varsayilan_yetkili = "Bakım, Onarım ve Yönetim Birimi"
+            varsayilan_giris_metni = (
+                "Buluş Otomasyon olarak hedefimiz; işletmenizin üretim faaliyetlerini kesintisiz sürdürmesini "
+                "ve maksimum verimlilikle çalışmasını sağlamaktır. Endüstriyel makina ve tezgahlarınızın "
+                "elektronik kart, motor sürücü ve PLC sistemlerinin bakım, onarım ve testlerini en hızlı "
+                "şekilde gerçekleştirerek üretim duruşlarınızı ve maliyet kayıplarınızı en aza indiriyoruz."
+            )
+            varsayilan_ozel_not = ""
+
         hedef_firma = st.text_input("🏭 Hedef Firma Adı:", value=varsayilan_firma_ad, placeholder="Örn: ABC Metal Sanayi A.Ş.")
-        hedef_yetkili = st.text_input("👤 Hitap Edilecek Yetkili / Birim:", value="Bakım, Onarım ve Yönetim Birimi")
+        hedef_yetkili = st.text_input("👤 Hitap Edilecek Yetkili / Birim:", value=varsayilan_yetkili)
         hedef_konum = st.text_input("📍 Firma Lokasyonu:", value=varsayilan_konum, placeholder="Örn: Tuzla / İstanbul")
 
-
-        varsayilan_giris_metni = (
-            "Buluş Otomasyon olarak hedefimiz; işletmenizin üretim faaliyetlerini kesintisiz sürdürmesini "
-            "ve maksimum verimlilikle çalışmasını sağlamaktır. Endüstriyel makina ve tezgahlarınızın "
-            "elektronik kart, motor sürücü ve PLC sistemlerinin bakım, onarım ve testlerini en hızlı "
-            "şekilde gerçekleştirerek üretim duruşlarınızı ve maliyet kayıplarınızı en aza indiriyoruz."
-        )
         giris_metni_duzenle = st.text_area(
             "📝 Ana Tanıtım / Giriş Metni:",
             value=varsayilan_giris_metni,
@@ -2671,7 +2719,7 @@ if st.session_state["aktif_ekran"] == "sunum":
 
         ozel_not = st.text_area(
             "📝 Firmaya Özel Teknik Not / Mesaj (İsteğe Bağlı):",
-            value="",
+            value=varsayilan_ozel_not,
             height=90,
             placeholder="Örn: Görüşmemizde belirttiğiniz üretim hattındaki sürücü ve kart revizyonu için teknik çözüm özetimizdir..."
         )
@@ -3289,7 +3337,7 @@ if st.session_state["aktif_ekran"] == "sunum":
             height=48
         )
 
-        varsayilan_mail_metni = (
+        varsayilan_mail_metni = yuklenen.get("mail_metni") if yuklenen.get("mail_metni") else (
             "Buluş Otomasyon olarak; işletmenizin üretim hatlarındaki endüstriyel elektronik kart, AC/DC ve servo motor sürücü, "
             "PLC ve operatör paneli (HMI) sistemlerinin bakım, onarım ve revizyon süreçlerinde profesyonel teknik destek sunuyoruz.\n\n"
             "Üretim duruşlarınızı ve maliyet kayıplarınızı en aza indirmek amacıyla hazırladığımız kurumsal tanıtım ve teknik çözüm "
@@ -3299,9 +3347,50 @@ if st.session_state["aktif_ekran"] == "sunum":
         mail_icerik_metni = st.text_area(
             "✍️ E-Posta Mesaj Metniniz (Dilediğiniz gibi düzenleyebilirsiniz):",
             value=varsayilan_mail_metni,
-            height=175,
+            height=155,
             key="karizmatik_mail_metin"
         )
+
+        if st.button("💾 Sunumu & E-Postayı Bulut Arşive Kaydet", type="primary", use_container_width=True, key="btn_arsiv_kaydet"):
+            import json
+            kayit_zamani_str = (datetime.utcnow() + timedelta(hours=3)).strftime("%d.%m.%Y %H:%M")
+            arsiv_paketi = {
+                "firma_adi": gorunen_firma,
+                "yetkili": hedef_yetkili.strip(),
+                "konum": hedef_konum.strip(),
+                "giris_metni": giris_metni_duzenle.strip(),
+                "hizmetler": secilen_hizmetler,
+                "ozel_not": ozel_not.strip(),
+                "konu": duzenlenen_konu.strip(),
+                "mail_metni": mail_icerik_metni.strip()
+            }
+            arsiv_satiri = {
+                "place_id": f"arsiv_{int(time.time() * 1000)}",
+                "firma_adi": gorunen_firma,
+                "kategori_basligi": "SunumArsiv",
+                "bolge": kayit_zamani_str,
+                "il": "Arşiv",
+                "ilce": hedef_yetkili.strip() or "Yetkili",
+                "alt_klasor": "Arşiv",
+                "telefon": "Yok",
+                "email": "Yok",
+                "adres": duzenlenen_konu.strip()[:120],
+                "web_sitesi": "",
+                "enlem": None,
+                "boylam": None,
+                "durum": "SunumArsiv",
+                "notlar": json.dumps(arsiv_paketi, ensure_ascii=False)
+            }
+            supabase.table("firmalar").upsert([arsiv_satiri], on_conflict="place_id").execute()
+            st.session_state.pop("yuklenen_arsiv", None)
+            st.success(f"✅ '{gorunen_firma}' için sunum ve e-posta kaydı Supabase bulut arşivine eklendi!")
+            time.sleep(0.8)
+            st.rerun()
+
+
+
+
+
 
     with mail_sag_col:
         # ADIM 1'DE GITHUB'DAN KOPYALADIĞINIZ TAM LİNKİ AŞAĞIDAKİ TIRNAKLARIN İÇİNE YAPIŞTIRIN:
