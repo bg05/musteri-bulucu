@@ -3322,7 +3322,7 @@ if st.session_state["aktif_ekran"] == "sunum":
                 margin-bottom: 14px;
                 width: 100%;
                 box-shadow: 0 4px 10px rgba(2, 132, 199, 0.3);
-            ">📋 Karizmatik E-Posta Şablonunu Tek Tıkla Kopyala (Outlook / Gmail İçin)</button>
+            ">📋 E-Posta Şablonunu Kopyala (Outlook / Gmail İçin)</button>
             <div id="sablonAlani">{email_sablon_html}</div>
             <script>
             function kopyalaSablon() {{
