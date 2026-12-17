@@ -1592,9 +1592,33 @@ if st.session_state["aktif_ekran"] == "home":
                 placeholder="Buraya notlarınızı ve tıklanabilir linklerinizi (örn: https://google.com) yazın..."
             )
 
+
+            yedek_nd_pid = f"yedek_nd_{sk_place_id}"
+            yedek_nd_kayit = next((k for k in tum_kayitlar if k.get("place_id") == yedek_nd_pid), None)
+
             btn_k1, btn_k2 = st.columns((4, 1))
             if btn_k1.button("💾 Kaydet ve Görünüme Dön", type="primary", use_container_width=True, key=f"btn_nd_kaydet_{sk_id}"):
                 stil_etiketi = f"[DEFTER_STIL:{sec_font}|{sec_boyut}|{sec_kalin}|{sec_yazi_renk}|{sec_arka_renk}]\n"
+                yeni_tam_icerik = stil_etiketi + girilen_defter_notu
+                if ham_defter_verisi.strip() and ham_defter_verisi.strip() != yeni_tam_icerik.strip():
+                    supabase.table("firmalar").upsert([{
+                        "place_id": yedek_nd_pid,
+                        "firma_adi": "YEDEK - NOT SEKMESİ",
+                        "kategori_basligi": "Yedek",
+                        "bolge": "Sabit",
+                        "il": "Sabit",
+                        "ilce": "Sabit",
+                        "alt_klasor": "Sabit",
+                        "telefon": "Yok",
+                        "email": "Yok",
+                        "adres": "Sabit",
+                        "web_sitesi": "",
+                        "enlem": None,
+                        "boylam": None,
+                        "durum": "SabitKonum",
+                        "notlar": ham_defter_verisi
+                    }], on_conflict="place_id").execute()
+
                 veri_nd = {
                     "place_id": sk_place_id,
                     "firma_adi": "SABİT - NOT SEKMESİ",
@@ -1610,13 +1634,19 @@ if st.session_state["aktif_ekran"] == "home":
                     "enlem": None,
                     "boylam": None,
                     "durum": "SabitKonum",
-                    "notlar": stil_etiketi + girilen_defter_notu
+                    "notlar": yeni_tam_icerik
                 }
                 supabase.table("firmalar").upsert([veri_nd], on_conflict="place_id").execute()
                 st.session_state["nd_panel_acik"] = True
                 st.session_state["nd_aktif_place_id"] = sk_place_id
                 st.session_state[duzenleme_key] = False
                 st.rerun()
+
+
+
+
+
+
 
             if temiz_defter_metni.strip():
                 if btn_k2.button("✖️ İptal", use_container_width=True, key=f"btn_nd_iptal_{sk_id}"):
@@ -1655,6 +1685,32 @@ if st.session_state["aktif_ekran"] == "home":
             )
 
 
+
+            if yedek_nd_kayit and yedek_nd_kayit.get("notlar"):
+                st.write("")
+                if st.button("↩️ Bu Sekmenin Önceki Notunu Geri Getir", key=f"btn_nd_geri_{sk_id}"):
+                    eski_nd_veri = yedek_nd_kayit.get("notlar")
+                    supabase.table("firmalar").update({"notlar": eski_nd_veri}).eq("place_id", sk_place_id).execute()
+                    supabase.table("firmalar").upsert([{
+                        "place_id": yedek_nd_pid,
+                        "firma_adi": "YEDEK - NOT SEKMESİ",
+                        "kategori_basligi": "Yedek",
+                        "bolge": "Sabit",
+                        "il": "Sabit",
+                        "ilce": "Sabit",
+                        "alt_klasor": "Sabit",
+                        "telefon": "Yok",
+                        "email": "Yok",
+                        "adres": "Sabit",
+                        "web_sitesi": "",
+                        "enlem": None,
+                        "boylam": None,
+                        "durum": "SabitKonum",
+                        "notlar": ham_defter_verisi
+                    }], on_conflict="place_id").execute()
+                    st.session_state["nd_panel_acik"] = True
+                    st.session_state["nd_aktif_place_id"] = sk_place_id
+                    st.rerun()
 
 
 
@@ -2528,15 +2584,37 @@ else:
                         supabase.table("firmalar").update({"durum": "Görüşüldü" if yeni_gor_durum else "Kaydedildi"}).eq("id", firma["id"]).execute()
                         st.rerun()
 # 20. PARÇA
+
                 temiz_not_metni = re.sub(r"^\[STIL:.*?\]\n?", "", firma.get("notlar") or "", flags=re.DOTALL)
+                yedek_pid_firma = f"yedek_not_{firma['id']}"
+                yedek_kayit_firma = next((k for k in tum_kayitlar if k.get("place_id") == yedek_pid_firma), None)
+
                 c_not, c_aksiyon = st.columns((4.5, 2.2))
                 with c_not:
                     yeni_not = st.text_area("Not:", value=temiz_not_metni, key=f"not_{firma['id']}", height=75, label_visibility="collapsed", placeholder="Görüşme notu yazın...")
+                    if yedek_kayit_firma and yedek_kayit_firma.get("notlar") is not None:
+                        if st.button("↩️ Önceki Notu Geri Getir", key=f"btn_geri_not_{firma['id']}"):
+                            eski_not_degeri = yedek_kayit_firma.get("notlar", "")
+                            supabase.table("firmalar").update({"notlar": eski_not_degeri}).eq("id", firma["id"]).execute()
+                            # Mevcut hatalı hali de yedekle ki tekrar geri dönebilesiniz
+                            supabase.table("firmalar").upsert([{"place_id": yedek_pid_firma, "firma_adi": "YEDEK - NOT", "kategori_basligi": "Yedek", "bolge": "Yedek", "il": "Yedek", "ilce": "Yedek", "alt_klasor": "Yedek", "telefon": "Yok", "email": "Yok", "adres": "Yedek", "web_sitesi": "", "enlem": None, "boylam": None, "durum": "SabitKonum", "notlar": temiz_not_metni}], on_conflict="place_id").execute()
+                            st.toast("↩️ Önceki not geri yüklendi!")
+                            time.sleep(0.5)
+                            st.rerun()
+
                 with c_aksiyon:
                     b_col1, b_col2 = st.columns(2)
                     if b_col1.button("💾 Not Kaydet", key=f"btn_not_{firma['id']}", use_container_width=True):
+                        if temiz_not_metni.strip() and temiz_not_metni.strip() != yeni_not.strip():
+                            supabase.table("firmalar").upsert([{"place_id": yedek_pid_firma, "firma_adi": "YEDEK - NOT", "kategori_basligi": "Yedek", "bolge": "Yedek", "il": "Yedek", "ilce": "Yedek", "alt_klasor": "Yedek", "telefon": "Yok", "email": "Yok", "adres": "Yedek", "web_sitesi": "", "enlem": None, "boylam": None, "durum": "SabitKonum", "notlar": temiz_not_metni}], on_conflict="place_id").execute()
                         supabase.table("firmalar").update({"notlar": yeni_not}).eq("id", firma["id"]).execute()
-                        st.toast("✅ Not kaydedildi!")
+                        st.toast("✅ Not kaydedildi (Eski hali yedeklendi)!")
+                        time.sleep(0.4)
+                        st.rerun()
+
+
+
+
                     if b_col2.button("🤖 AI Özet", key=f"btn_ai_{firma['id']}", use_container_width=True):
                         with st.spinner("Yapay zeka firmayı inceliyor..."):
                             web_metin = ""
