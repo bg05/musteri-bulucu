@@ -3155,3 +3155,50 @@ if st.session_state["aktif_ekran"] == "sunum":
                 use_container_width=True
             )
 
+
+
+        st.markdown("---")
+        st.markdown("##### 📤 Hızlı Paylaşım (WhatsApp & E-Posta)")
+
+        import urllib.parse
+
+        # Müşteriye gidecek hazır kurumsal özet metni
+        secilen_liste_metni = "\n".join([f"• {h}" for h in secilen_hizmetler])
+        ozel_not_satiri = f"\n📌 *Özel Notumuz:* {ozel_not.strip()}\n" if ozel_not.strip() else ""
+
+        paylasim_mesaji = (
+            f"{hitap_metni}\n\n"
+            f"*{gorunen_firma}* işletmenizin üretim faaliyetlerini kesintisiz ve maksimum verimlilikle "
+            f"sürdürmesi için *Buluş Otomasyon* olarak sunduğumuz teknik çözümler ekteki kurumsal dosyamızda yer almaktadır.\n\n"
+            f"*Uzmanlık ve Çözüm Alanlarımız:*\n"
+            f"{secilen_liste_metni}\n"
+            f"{ozel_not_satiri}\n"
+            f"7/24 Teknik Destek & İletişim:\n"
+            f"Bülent Görgü | 0(536) 887 27 25\n"
+            f"bulent@bulusotomasyon.com | https://bulusotomasyon.com"
+        )
+
+        # WhatsApp ve E-Posta linklerini oluştur
+        wa_metin_kodlu = urllib.parse.quote(paylasim_mesaji)
+        wa_link = f"https://whatsapp.com{wa_metin_kodlu}"
+
+        eposta_konu = urllib.parse.quote(f"Buluş Otomasyon - Kurumsal Tanıtım ve Teknik Çözüm Sunumu ({gorunen_firma})")
+        eposta_govde = urllib.parse.quote(paylasim_mesaji.replace("*", ""))
+        mailto_link = f"mailto:?subject={eposta_konu}&body={eposta_govde}"
+
+        col_wa, col_mail = st.columns(2)
+        with col_wa:
+            st.link_button(
+                "💬 WhatsApp ile Paylaş",
+                url=wa_link,
+                use_container_width=True
+            )
+        with col_mail:
+            st.link_button(
+                "✉️ E-Posta ile Gönder",
+                url=mailto_link,
+                use_container_width=True
+            )
+
+        st.caption("💡 İpucu: Önce yukarıdan PDF/Word dosyanızı indirin, ardından paylaşım butonuna basıp açılan pencereye dosyayı sürükleyip gönderin.")
+         
