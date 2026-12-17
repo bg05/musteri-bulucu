@@ -3238,7 +3238,8 @@ if st.session_state["aktif_ekran"] == "sunum":
         logo_buf_mail = yuvarlak_logo_hazirla()
         if logo_buf_mail:
             b64_str = base64.b64encode(logo_buf_mail.getvalue()).decode("utf-8")
-            logo_b64_html = f'<img src="data:image/png;base64,{b64_str}" width="64" height="64" style="border-radius: 50%; display: block; border: 2px solid #00E5FF;" alt="Buluş Otomasyon" />'
+            logo_b64_html = f'<img src="data:image/png;base64,{b64_str}" width="54" height="54" style="border-radius: 50%; display: block; margin: 0 auto;" alt="Buluş Otomasyon" />'
+
 
         mail_paragraflar = "".join(
             [f'<p style="font-size: 13.5px; color: #334155; line-height: 1.55; margin: 0 0 10px 0;">{satir.strip()}</p>' for satir in mail_icerik_metni.split("\n") if satir.strip()]
@@ -3247,13 +3248,14 @@ if st.session_state["aktif_ekran"] == "sunum":
         mail_not_kutu = f'<div style="background-color: #FEF9C3; border-left: 4px solid #EAB308; padding: 10px 14px; border-radius: 4px; margin: 10px 0; color: #854D0E; font-size: 13px;"><strong>📌 İşletmenize Özel Teknik Notumuz:</strong><br>{ozel_not.strip()}</div>' if ozel_not.strip() else ""
 
         email_sablon_html = (
+        email_sablon_html = (
             f'<table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 660px; font-family: \'Segoe UI\', Tahoma, Arial, sans-serif; border: 1px solid #CBD5E1; border-radius: 10px; overflow: hidden; background-color: #FFFFFF; box-shadow: 0 4px 15px rgba(15, 23, 42, 0.08);">'
-            f'<tr><td style="background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); background-color: #0F172A; padding: 14px 18px; border-bottom: 4px solid #00E5FF;">'
-            f'<table width="100%" cellpadding="0" cellspacing="0" border="0"><tr>'
-            f'<td width="70" valign="middle">{logo_b64_html}</td>'
-            f'<td valign="middle" style="padding-left: 12px;">'
-            f'<div style="font-size: 19px; font-weight: 800; color: #FFFFFF; letter-spacing: 0.4px; white-space: nowrap;">BULUŞ OTOMASYON</div>'
-            f'<div style="font-size: 9.5px; font-weight: 700; color: #00E5FF; letter-spacing: 0.5px; margin-top: 3px; line-height: 1.3;">ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ</div>'
+            f'<tr><td align="center" style="background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); background-color: #0F172A; padding: 16px 18px; border-bottom: 4px solid #00E5FF;">'
+            f'<table cellpadding="0" cellspacing="0" border="0" style="margin: 0 auto;"><tr>'
+            f'<td width="60" valign="middle" align="center">{logo_b64_html}</td>'
+            f'<td valign="middle" align="left" style="padding-left: 14px;">'
+            f'<div style="font-size: 19px; font-weight: 800; color: #FFFFFF; letter-spacing: 0.5px; white-space: nowrap; line-height: 1.15;">BULUŞ OTOMASYON</div>'
+            f'<div style="font-size: 9.5px; font-weight: 700; color: #00E5FF; letter-spacing: 0.5px; margin-top: 4px; line-height: 1.25;">ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ</div>'
             f'</td></tr></table></td></tr>'
             f'<tr><td style="padding: 18px 22px; color: #1E293B; background-color: #FFFFFF;">'
             f'<div style="font-size: 15.5px; font-weight: 800; color: #0F172A;">{gorunen_firma}{konum_etiket}</div>'
