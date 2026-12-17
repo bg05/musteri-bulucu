@@ -2722,6 +2722,8 @@ if st.session_state["aktif_ekran"] == "sunum":
         konum_etiket = f" ({hedef_konum})" if hedef_konum else ""
         onizleme_logo_url = "https://github.com/bg05/musteri-bulucu/blob/main/yuvarlak_logo.png?raw=true"
         onizleme_logo_html = f'<img src="{onizleme_logo_url}" width="54" height="54" style="border-radius: 50%; flex-shrink: 0; display: block;" />'
+        import urllib.parse
+        onizleme_harita_url = "https://www.google." + "com/maps/search/?api=1&query=" + urllib.parse.quote("Buluş Otomasyon Aydıntepe Mah. Coşkun Sok. No:21 Tuzla İstanbul")
 
 
         if "Word" in dosya_formati:
@@ -2755,7 +2757,7 @@ if st.session_state["aktif_ekran"] == "sunum":
 <div style="margin-top: 16px; padding: 12px; background: #F1F5F9; border-top: 2px solid #0F172A; font-size: 12px; color: #1E293B;">
 <div style="font-weight: 700; color: #0F172A;">7/24 TEKNİK DESTEK & İLETİŞİM | Bülent Görgü</div>
 <div>GSM: 0(536) 887 27 25 &nbsp;|&nbsp; Tel: 0(216) 393 14 04 &nbsp;|&nbsp; E-Posta: bulent@bulusotomasyon.com</div>
-<div style="font-size: 11px; color: #64748B; margin-top: 2px;"><a href="https://google.com" target="_blank" rel="noopener noreferrer" style="color: #64748B; text-decoration: none;">📍 Adres: Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL</a> | <a href="https://bulusotomasyon.com" target="_blank" rel="noopener noreferrer" style="color: #0284C7; text-decoration: none;">https://bulusotomasyon.com</a></div>
+<div style="font-size: 11px; color: #64748B; margin-top: 2px;"><a href="{onizleme_harita_url}" target="_blank" rel="noopener noreferrer" style="color: #64748B; text-decoration: none;">📍 Adres: Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL</a> | <a href="https://bulusotomasyon.com" target="_blank" rel="noopener noreferrer" style="color: #0284C7; text-decoration: none;">https://bulusotomasyon.com</a></div>
 
 
 </div>
@@ -2794,7 +2796,7 @@ if st.session_state["aktif_ekran"] == "sunum":
 <div><b>Bülent Görgü</b> | GSM: 0(536) 887 27 25</div>
 <div>Tel: 0(216) 393 14 04 | bulent@bulusotomasyon.com</div>
 </div>
-<div style="font-size: 11px; color: #94A3B8; margin-top: 4px;"><a href="https://google.com" target="_blank" rel="noopener noreferrer" style="color: #94A3B8; text-decoration: none;">📍 Adres: Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL</a> | <a href="https://bulusotomasyon.com" target="_blank" rel="noopener noreferrer" style="color: #38BDF8; text-decoration: none;">https://bulusotomasyon.com</a></div>
+<div style="font-size: 11px; color: #94A3B8; margin-top: 4px;"><a href="{onizleme_harita_url}" target="_blank" rel="noopener noreferrer" style="color: #94A3B8; text-decoration: none;">📍 Adres: Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL</a> | <a href="https://bulusotomasyon.com" target="_blank" rel="noopener noreferrer" style="color: #38BDF8; text-decoration: none;">https://bulusotomasyon.com</a></div>
 
 </div>
 
