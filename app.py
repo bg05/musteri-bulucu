@@ -3192,8 +3192,14 @@ if st.session_state["aktif_ekran"] == "sunum":
         st.subheader("1️⃣ E-Posta Konu & Mesaj Düzenleme")
         st.caption("Sol üstten seçtiğiniz firma ve hitap bilgileri otomatik yerleşir. Konuyu ve görsel şablonu ayrı ayrı tek tıkla kopyalayabilirsiniz.")
 
+
         varsayilan_konu = f"{gorunen_firma} Üretim Hatları İçin Elektronik Kart, Sürücü & PLC Çözümleri | Buluş Otomasyon"
-        duzenlenen_konu = st.text_input("📌 E-Posta Konu Başlığı:", value=varsayilan_konu, key="mail_konu_kutu")
+        if st.session_state.get("son_mail_firma") != gorunen_firma:
+            st.session_state["mail_konu_kutu"] = varsayilan_konu
+            st.session_state["son_mail_firma"] = gorunen_firma
+
+        duzenlenen_konu = st.text_input("📌 E-Posta Konu Başlığı:", key="mail_konu_kutu")
+
 
         components.html(
             f"""
