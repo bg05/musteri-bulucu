@@ -2640,6 +2640,22 @@ if st.session_state["aktif_ekran"] == "sunum":
         hedef_yetkili = st.text_input("👤 Hitap Edilecek Yetkili / Birim:", value="Bakım, Onarım ve Yönetim Birimi")
         hedef_konum = st.text_input("📍 Firma Lokasyonu:", value=varsayilan_konum, placeholder="Örn: Tuzla / İstanbul")
 
+
+        varsayilan_giris_metni = (
+            "Buluş Otomasyon olarak hedefimiz; işletmenizin üretim faaliyetlerini kesintisiz sürdürmesini "
+            "ve maksimum verimlilikle çalışmasını sağlamaktır. Endüstriyel makina ve tezgahlarınızın "
+            "elektronik kart, motor sürücü ve PLC sistemlerinin bakım, onarım ve testlerini en hızlı "
+            "şekilde gerçekleştirerek üretim duruşlarınızı ve maliyet kayıplarınızı en aza indiriyoruz."
+        )
+        giris_metni_duzenle = st.text_area(
+            "📝 Ana Tanıtım / Giriş Metni:",
+            value=varsayilan_giris_metni,
+            height=115
+        )
+
+
+
+
         st.markdown("**🛠️ Sunumda Öne Çıkarılacak Çözüm Alanları:**")
         hizmet_havuzu = {
             "Endüstriyel Elektronik Kart Tamiri": "CNC Server, İndüksiyon Makinesi, Kompresör, İstif/Forklift ve Güç Kartlarının marka bağımsız garantili onarımı.",
@@ -2660,17 +2676,6 @@ if st.session_state["aktif_ekran"] == "sunum":
             placeholder="Örn: Görüşmemizde belirttiğiniz üretim hattındaki sürücü ve kart revizyonu için teknik çözüm özetimizdir..."
         )
 
-        varsayilan_giris_metni = (
-            "Buluş Otomasyon olarak hedefimiz; işletmenizin üretim faaliyetlerini kesintisiz sürdürmesini "
-            "ve maksimum verimlilikle çalışmasını sağlamaktır. Endüstriyel makina ve tezgahlarınızın "
-            "elektronik kart, motor sürücü ve PLC sistemlerinin bakım, onarım ve testlerini en hızlı "
-            "şekilde gerçekleştirerek üretim duruşlarınızı ve maliyet kayıplarınızı en aza indiriyoruz."
-        )
-        giris_metni_duzenle = st.text_area(
-            "📝 Ana Tanıtım / Giriş Metni:",
-            value=varsayilan_giris_metni,
-            height=115
-        )
 
 
 
