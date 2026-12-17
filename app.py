@@ -3244,68 +3244,38 @@ if st.session_state["aktif_ekran"] == "sunum":
             [f'<p style="font-size: 13.5px; color: #334155; line-height: 1.55; margin: 0 0 10px 0;">{satir.strip()}</p>' for satir in mail_icerik_metni.split("\n") if satir.strip()]
         )
 
-        mail_not_kutu = ""
-        if ozel_not.strip():
-            mail_not_kutu = f"""
-            <div style="background-color: #FEF9C3; border-left: 4px solid #EAB308; padding: 10px 14px; border-radius: 4px; margin: 10px 0; color: #854D0E; font-size: 13px;">
-                <strong>📌 İşletmenize Özel Teknik Notumuz:</strong><br>{ozel_not.strip()}
-            </div>
-            """
+        mail_not_kutu = f'<div style="background-color: #FEF9C3; border-left: 4px solid #EAB308; padding: 10px 14px; border-radius: 4px; margin: 10px 0; color: #854D0E; font-size: 13px;"><strong>📌 İşletmenize Özel Teknik Notumuz:</strong><br>{ozel_not.strip()}</div>' if ozel_not.strip() else ""
 
-        email_sablon_html = f"""
-<table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 660px; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; border: 1px solid #CBD5E1; border-radius: 10px; overflow: hidden; background-color: #FFFFFF; box-shadow: 0 4px 15px rgba(15, 23, 42, 0.08);">
-    <tr>
-        <td style="background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); background-color: #0F172A; padding: 14px 18px; border-bottom: 4px solid #00E5FF;">
-            <table width="100%" cellpadding="0" cellspacing="0" border="0">
-                <tr>
-                    <td width="70" valign="middle">{logo_b64_html}</td>
-                    <td valign="middle" style="padding-left: 12px;">
-                        <div style="font-size: 19px; font-weight: 800; color: #FFFFFF; letter-spacing: 0.4px; white-space: nowrap;">BULUŞ OTOMASYON</div>
-                        <div style="font-size: 9.5px; font-weight: 700; color: #00E5FF; letter-spacing: 0.5px; margin-top: 3px; line-height: 1.3;">ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ</div>
-                    </td>
-                </tr>
-            </table>
-        </td>
-    </tr>
-    <tr>
-        <td style="padding: 18px 22px; color: #1E293B; background-color: #FFFFFF;">
-            <div style="font-size: 15.5px; font-weight: 800; color: #0F172A;">{gorunen_firma}{konum_etiket}</div>
-            <div style="font-size: 14px; font-weight: 700; color: #0284C7; margin: 3px 0 12px 0;">{hitap_metni}</div>
-            {mail_paragraflar}
-            {mail_not_kutu}
-        </td>
-    </tr>
-    <tr>
-        <td style="background-color: #F0F9FF; padding: 8px 22px; border-top: 1px solid #BAE6FD; border-bottom: 1px solid #BAE6FD; text-align: center;">
-            <span style="font-size: 11px; font-weight: 700; color: #0369A1; letter-spacing: 0.3px;">
-                ⚡ Marka Bağımsız Garantili Onarım &nbsp;&bull;&nbsp; 🛡️ %99 PLC Program Yedekleme Başarısı &nbsp;&bull;&nbsp; 🚀 Hızlı Test &amp; Teslimat
-            </span>
-        </td>
-    </tr>
-    <tr>
-        <td style="background-color: #0F172A; padding: 14px 22px; color: #E2E8F0;">
-            <table width="100%" cellpadding="0" cellspacing="0" border="0">
-                <tr>
-                    <td valign="top">
-                        <div style="font-size: 14.5px; font-weight: 800; color: #FFFFFF;">Bülent Görgü</div>
-                        <div style="font-size: 11px; font-weight: 600; color: #00E5FF; margin-bottom: 6px;">7/24 Teknik Destek &amp; Proje Koordinatörü</div>
-                        <div style="font-size: 12px; color: #F8FAFC; line-height: 1.5;">
-                            <strong>GSM:</strong> 0(536) 887 27 25 &nbsp;|&nbsp; <strong>Tel:</strong> 0(216) 393 14 04<br>
-                            <strong>E-Posta:</strong> <a href="mailto:bulent@bulusotomasyon.com" style="color: #38BDF8; text-decoration: none;">bulent@bulusotomasyon.com</a> &nbsp;|&nbsp;
-                            <strong>Web:</strong> <a href="https://bulusotomasyon.com" style="color: #38BDF8; text-decoration: none;">bulusotomasyon.com</a>
-                        </div>
-                        <div style="font-size: 10.5px; color: #94A3B8; margin-top: 6px; border-top: 1px solid rgba(255,255,255,0.12); padding-top: 5px;">
-                            📍 Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL
-                        </div>
-                    </td>
-                </tr>
-            </table>
-        </td>
-    </tr>
-</table>
-"""
+        email_sablon_html = (
+            f'<table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 660px; font-family: \'Segoe UI\', Tahoma, Arial, sans-serif; border: 1px solid #CBD5E1; border-radius: 10px; overflow: hidden; background-color: #FFFFFF; box-shadow: 0 4px 15px rgba(15, 23, 42, 0.08);">'
+            f'<tr><td style="background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); background-color: #0F172A; padding: 14px 18px; border-bottom: 4px solid #00E5FF;">'
+            f'<table width="100%" cellpadding="0" cellspacing="0" border="0"><tr>'
+            f'<td width="70" valign="middle">{logo_b64_html}</td>'
+            f'<td valign="middle" style="padding-left: 12px;">'
+            f'<div style="font-size: 19px; font-weight: 800; color: #FFFFFF; letter-spacing: 0.4px; white-space: nowrap;">BULUŞ OTOMASYON</div>'
+            f'<div style="font-size: 9.5px; font-weight: 700; color: #00E5FF; letter-spacing: 0.5px; margin-top: 3px; line-height: 1.3;">ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ</div>'
+            f'</td></tr></table></td></tr>'
+            f'<tr><td style="padding: 18px 22px; color: #1E293B; background-color: #FFFFFF;">'
+            f'<div style="font-size: 15.5px; font-weight: 800; color: #0F172A;">{gorunen_firma}{konum_etiket}</div>'
+            f'<div style="font-size: 14px; font-weight: 700; color: #0284C7; margin: 3px 0 12px 0;">{hitap_metni}</div>'
+            f'{mail_paragraflar}{mail_not_kutu}</td></tr>'
+            f'<tr><td style="background-color: #F0F9FF; padding: 8px 22px; border-top: 1px solid #BAE6FD; border-bottom: 1px solid #BAE6FD; text-align: center;">'
+            f'<span style="font-size: 11px; font-weight: 700; color: #0369A1; letter-spacing: 0.3px;">'
+            f'⚡ Marka Bağımsız Garantili Onarım &nbsp;&bull;&nbsp; 🛡️ %99 PLC Program Yedekleme Başarısı &nbsp;&bull;&nbsp; 🚀 Hızlı Test &amp; Teslimat'
+            f'</span></td></tr>'
+            f'<tr><td style="background-color: #0F172A; padding: 14px 22px; color: #E2E8F0;">'
+            f'<div style="font-size: 14.5px; font-weight: 800; color: #FFFFFF;">Bülent Görgü</div>'
+            f'<div style="font-size: 11px; font-weight: 600; color: #00E5FF; margin-bottom: 6px;">7/24 Teknik Destek &amp; Proje Koordinatörü</div>'
+            f'<div style="font-size: 12px; color: #F8FAFC; line-height: 1.5;">'
+            f'<strong>GSM:</strong> 0(536) 887 27 25 &nbsp;|&nbsp; <strong>Tel:</strong> 0(216) 393 14 04<br>'
+            f'<strong>E-Posta:</strong> <a href="mailto:bulent@bulusotomasyon.com" style="color: #38BDF8; text-decoration: none;">bulent@bulusotomasyon.com</a> &nbsp;|&nbsp; '
+            f'<strong>Web:</strong> <a href="https://bulusotomasyon.com" style="color: #38BDF8; text-decoration: none;">bulusotomasyon.com</a>'
+            f'</div>'
+            f'<div style="font-size: 10.5px; color: #94A3B8; margin-top: 6px; border-top: 1px solid rgba(255,255,255,0.12); padding-top: 5px;">'
+            f'📍 Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL'
+            f'</div></td></tr></table>'
+        )
 
-        # Başlık solda, Kopyala butonu hemen sağındaki boşlukta yan yana
         m_ust_c1, m_ust_c2 = st.columns((1.6, 1.2))
         with m_ust_c1:
             st.subheader("2️⃣ E-Posta Önizleme")
@@ -3313,7 +3283,6 @@ if st.session_state["aktif_ekran"] == "sunum":
             st.write("")
             components.html(
                 f"""
-                <textarea id="gizliHtmlKopya" style="position:fixed; left:-9999px;">{email_sablon_html}</textarea>
                 <div id="gizliGorselKopya" style="position:fixed; left:-9999px;">{email_sablon_html}</div>
                 <button onclick="kopyalaSablon()" id="btnKopyala" style="
                     background: linear-gradient(90deg, #0284C7 0%, #0369A1 100%);
@@ -3350,6 +3319,4 @@ if st.session_state["aktif_ekran"] == "sunum":
                 height=44
             )
 
-        # Kaydırma çubuğu olmadan kompakt önizleme kartı
         st.markdown(email_sablon_html, unsafe_allow_html=True)
-
