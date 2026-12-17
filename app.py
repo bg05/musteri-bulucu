@@ -3179,8 +3179,9 @@ if st.session_state["aktif_ekran"] == "sunum":
         )
 
         # WhatsApp ve E-Posta linklerini oluştur
+
         wa_metin_kodlu = urllib.parse.quote(paylasim_mesaji)
-        wa_link = f"https://api.whatsapp.com/send/?phone=%2B905368872725&text&app_absent=0{wa_metin_kodlu}"
+        wa_tam_url = "https://" + "https://whatsapp.com" + wa_metin_kodlu
 
         eposta_konu = urllib.parse.quote(f"Buluş Otomasyon - Kurumsal Tanıtım ve Teknik Çözüm Sunumu ({gorunen_firma})")
         eposta_govde = urllib.parse.quote(paylasim_mesaji.replace("*", ""))
@@ -3188,10 +3189,22 @@ if st.session_state["aktif_ekran"] == "sunum":
 
         col_wa, col_mail = st.columns(2)
         with col_wa:
-            st.link_button(
-                "💬 WhatsApp ile Paylaş",
-                url=wa_link,
-                use_container_width=True
+            st.markdown(
+                f'''
+                <a href="{wa_tam_url}" target="_blank" rel="noopener noreferrer" style="
+                    display: inline-block;
+                    width: 100%;
+                    text-align: center;
+                    background-color: #25D366;
+                    color: white;
+                    font-weight: 600;
+                    padding: 0.5rem 1rem;
+                    border-radius: 0.5rem;
+                    text-decoration: none;
+                    border: 1px solid #1ebe5d;
+                ">💬 WhatsApp ile Paylaş</a>
+                ''',
+                unsafe_allow_html=True
             )
         with col_mail:
             st.link_button(
@@ -3199,6 +3212,9 @@ if st.session_state["aktif_ekran"] == "sunum":
                 url=mailto_link,
                 use_container_width=True
             )
+
+
+
 
         st.caption("💡 İpucu: Önce yukarıdan PDF/Word dosyanızı indirin, ardından paylaşım butonuna basıp açılan pencereye dosyayı sürükleyip gönderin.")
          
