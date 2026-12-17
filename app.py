@@ -2720,6 +2720,9 @@ if st.session_state["aktif_ekran"] == "sunum":
 
 
         konum_etiket = f" ({hedef_konum})" if hedef_konum else ""
+        onizleme_logo_url = "https://github.com/bg05/musteri-bulucu/blob/main/yuvarlak_logo.png?raw=true"
+        onizleme_logo_html = f'<img src="{onizleme_logo_url}" width="54" height="54" style="border-radius: 50%; flex-shrink: 0; display: block;" />'
+
 
         if "Word" in dosya_formati:
             w_hizmet_html = ""
@@ -2733,11 +2736,15 @@ if st.session_state["aktif_ekran"] == "sunum":
             st.markdown(
                 f"""
 <div style="background: #FFFFFF; color: #0F172A; border: 1px solid #CBD5E1; border-radius: 8px; padding: 26px; box-shadow: 0 8px 20px rgba(0,0,0,0.25);">
-<div style="border-bottom: 2px solid #0284C7; padding-bottom: 12px; margin-bottom: 16px;">
+<div style="display: flex; align-items: center; gap: 14px; border-bottom: 2px solid #0284C7; padding-bottom: 12px; margin-bottom: 16px;">
+{onizleme_logo_html}
+<div>
 <div style="font-size: 20px; font-weight: 800; color: #0F172A;">BULUŞ OTOMASYON</div>
 <div style="font-size: 10.5px; color: #0284C7; letter-spacing: 1px; font-weight: 700;">ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ</div>
 <div style="font-size: 11px; color: #64748B; margin-top: 2px;">Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL | bulusotomasyon.com</div>
 </div>
+</div>
+
 <div style="font-size: 16px; font-weight: 700; color: #0F172A; margin-bottom: 2px;">{gorunen_firma}{konum_etiket}</div>
 <div style="font-size: 14px; font-weight: 600; color: #0284C7; margin-bottom: 12px;">{hitap_metni}</div>
 <p style="font-size: 13px; color: #334155; line-height: 1.55; margin-bottom: 14px;">{giris_metni_duzenle}</p>
@@ -2766,10 +2773,14 @@ if st.session_state["aktif_ekran"] == "sunum":
                 f"""
 <div style="background: linear-gradient(145deg, #0F172A 0%, #1E293B 100%); border: 1px solid rgba(0, 229, 255, 0.35); border-radius: 14px; padding: 22px; box-shadow: 0 10px 25px rgba(0,0,0,0.4);">
 <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 12px; margin-bottom: 14px;">
+<div style="display: flex; align-items: center; gap: 12px;">
+{onizleme_logo_html}
 <div>
 <div style="font-size: 20px; font-weight: 800; color: #FFFFFF;">BULUŞ OTOMASYON</div>
 <div style="font-size: 11px; color: #00E5FF; letter-spacing: 1.5px; font-weight: 700;">ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ</div>
 </div>
+</div>
+
 <div style="text-align: right; font-size: 11.5px; color: #94A3B8;">
 <div>Tuzla / İSTANBUL</div>
 <div>https://bulusotomasyon.com</div>
