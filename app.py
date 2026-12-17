@@ -3173,49 +3173,83 @@ if st.session_state["aktif_ekran"] == "sunum":
 
 # e-posta sablonu
 
-            st.markdown("---")
-        with st.expander("✉️ Karizmatik Kurumsal E-Posta Şablonu Oluştur (Outlook / Gmail)", expanded=True):
-            st.caption("Sol tarafta seçtiğiniz firma ve hitap bilgileri otomatik yerleşir. Aşağıdaki butona basıp Outlook veya Gmail mesaj alanına Ctrl+V ile yapıştırmanız yeterlidir.")
+    st.divider()
+    st.markdown(
+        """
+<div style="display: flex; align-items: center; gap: 10px; background: rgba(30, 41, 59, 0.65); border-left: 4px solid #00E5FF; padding: 8px 14px; border-radius: 0 8px 8px 0; margin-bottom: 14px;">
+<span style="font-size: 18px; font-weight: 600; color: #E2E8F0; font-family: 'Segoe UI', sans-serif;">✉️ Karizmatik Kurumsal E-Posta Stüdyosu (Outlook / Gmail)</span>
+</div>
+""",
+        unsafe_allow_html=True
+    )
 
-            import base64
-            import streamlit.components.v1 as components
+    import base64
+    import streamlit.components.v1 as components
 
-            logo_b64_html = ""
-            logo_buf_mail = yuvarlak_logo_hazirla()
-            if logo_buf_mail:
-                b64_str = base64.b64encode(logo_buf_mail.getvalue()).decode("utf-8")
-                logo_b64_html = f'<img src="data:image/png;base64,{b64_str}" width="72" height="72" style="border-radius: 50%; display: block; border: 2px solid #00E5FF;" alt="Buluş Otomasyon" />'
+    mail_sol_col, mail_sag_col = st.columns((1.1, 1.3))
 
-            varsayilan_mail_metni = (
-                "Buluş Otomasyon olarak; işletmenizin üretim hatlarındaki endüstriyel elektronik kart, AC/DC ve servo motor sürücü, "
-                "PLC ve operatör paneli (HMI) sistemlerinin bakım, onarım ve revizyon süreçlerinde profesyonel teknik destek sunuyoruz.\n\n"
-                "Üretim duruşlarınızı ve maliyet kayıplarınızı en aza indirmek amacıyla hazırladığımız kurumsal tanıtım ve teknik çözüm "
-                "sunumumuzu ekte incelemenize sunar, tanışmak ve yerinde teknik destek sağlamak üzere iletişime geçmenizi temenni ederiz."
-            )
+    with mail_sol_col:
+        st.subheader("1️⃣ E-Posta Konu & Mesaj Düzenleme")
+        st.caption("Sol üstten seçtiğiniz firma ve hitap bilgileri otomatik yerleşir. Konuyu ve görsel şablonu ayrı ayrı tek tıkla kopyalayabilirsiniz.")
 
-            mail_icerik_metni = st.text_area(
-                "✍️ E-Posta Mesaj Metniniz (Dilediğiniz gibi düzenleyebilirsiniz):",
-                value=varsayilan_mail_metni,
-                height=120,
-                key="karizmatik_mail_metin"
-            )
+        varsayilan_konu = f"{gorunen_firma} Üretim Hatları İçin Elektronik Kart, Sürücü & PLC Çözümleri | Buluş Otomasyon"
+        duzenlenen_konu = st.text_input("📌 E-Posta Konu Başlığı:", value=varsayilan_konu, key="mail_konu_kutu")
 
-            mail_paragraflar = "".join(
-                [f'<p style="font-size: 14px; color: #334155; line-height: 1.65; margin: 0 0 12px 0;">{satir.strip()}</p>' for satir in mail_icerik_metni.split("\n") if satir.strip()]
-            )
+        components.html(
+            f"""
+            <button onclick="navigator.clipboard.writeText({duzenlenen_konu!r}); this.innerText='✅ Konu Başlığı Kopyalandı!'; this.style.backgroundColor='#16A34A'; setTimeout(()=>{{this.innerText='📌 Konu Başlığını Tek Tıkla Kopyala'; this.style.backgroundColor='#334155';}}, 2500);" style="
+                background-color: #334155;
+                color: white;
+                border: none;
+                padding: 10px 16px;
+                font-size: 13.5px;
+                font-weight: 600;
+                border-radius: 8px;
+                cursor: pointer;
+                width: 100%;
+                font-family: 'Segoe UI', sans-serif;
+            ">📌 Konu Başlığını Tek Tıkla Kopyala</button>
+            """,
+            height=48
+        )
 
-            mail_not_kutu = ""
-            if ozel_not.strip():
-                mail_not_kutu = f"""
-                <div style="background-color: #FEF9C3; border-left: 4px solid #EAB308; padding: 12px 16px; border-radius: 4px; margin: 14px 0; color: #854D0E; font-size: 13.5px;">
-                    <strong>📌 İşletmenize Özel Teknik Notumuz:</strong><br>{ozel_not.strip()}
-                </div>
-                """
+        varsayilan_mail_metni = (
+            "Buluş Otomasyon olarak; işletmenizin üretim hatlarındaki endüstriyel elektronik kart, AC/DC ve servo motor sürücü, "
+            "PLC ve operatör paneli (HMI) sistemlerinin bakım, onarım ve revizyon süreçlerinde profesyonel teknik destek sunuyoruz.\n\n"
+            "Üretim duruşlarınızı ve maliyet kayıplarınızı en aza indirmek amacıyla hazırladığımız kurumsal tanıtım ve teknik çözüm "
+            "sunumumuzu ekte incelemenize sunar, tanışmak ve yerinde teknik destek sağlamak üzere iletişime geçmenizi temenni ederiz."
+        )
 
-            email_sablon_html = f"""
+        mail_icerik_metni = st.text_area(
+            "✍️ E-Posta Mesaj Metniniz (Dilediğiniz gibi düzenleyebilirsiniz):",
+            value=varsayilan_mail_metni,
+            height=175,
+            key="karizmatik_mail_metin"
+        )
+
+    with mail_sag_col:
+        st.subheader("2️⃣ Canlı E-Posta Önizleme & Tek Tıkla Kopyala")
+
+        logo_b64_html = ""
+        logo_buf_mail = yuvarlak_logo_hazirla()
+        if logo_buf_mail:
+            b64_str = base64.b64encode(logo_buf_mail.getvalue()).decode("utf-8")
+            logo_b64_html = f'<img src="data:image/png;base64,{b64_str}" width="66" height="66" style="border-radius: 50%; display: block; border: 2px solid #00E5FF;" alt="Buluş Otomasyon" />'
+
+        mail_paragraflar = "".join(
+            [f'<p style="font-size: 14px; color: #334155; line-height: 1.65; margin: 0 0 12px 0;">{satir.strip()}</p>' for satir in mail_icerik_metni.split("\n") if satir.strip()]
+        )
+
+        mail_not_kutu = ""
+        if ozel_not.strip():
+            mail_not_kutu = f"""
+            <div style="background-color: #FEF9C3; border-left: 4px solid #EAB308; padding: 12px 16px; border-radius: 4px; margin: 14px 0; color: #854D0E; font-size: 13.5px;">
+                <strong>📌 İşletmenize Özel Teknik Notumuz:</strong><br>{ozel_not.strip()}
+            </div>
+            """
+
+        email_sablon_html = f"""
 <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 660px; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; border: 1px solid #CBD5E1; border-radius: 10px; overflow: hidden; background-color: #FFFFFF; box-shadow: 0 4px 15px rgba(15, 23, 42, 0.08);">
-
-    <!-- Üst Kurumsal Banner -->
     <tr>
         <td style="background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); background-color: #0F172A; padding: 18px 20px; border-bottom: 4px solid #00E5FF;">
             <table width="100%" cellpadding="0" cellspacing="0" border="0">
@@ -3229,29 +3263,23 @@ if st.session_state["aktif_ekran"] == "sunum":
             </table>
         </td>
     </tr>
-
-    <!-- Ana Mesaj Gövdesi -->
     <tr>
-        <td style="padding: 26px 28px; color: #1E293B; background-color: #FFFFFF;">
+        <td style="padding: 24px 26px; color: #1E293B; background-color: #FFFFFF;">
             <div style="font-size: 16px; font-weight: 800; color: #0F172A;">{gorunen_firma}{konum_etiket}</div>
             <div style="font-size: 14.5px; font-weight: 700; color: #0284C7; margin: 4px 0 16px 0;">{hitap_metni}</div>
             {mail_paragraflar}
             {mail_not_kutu}
         </td>
     </tr>
-
-    <!-- Kurumsal Vurgu Şeridi -->
     <tr>
-        <td style="background-color: #F0F9FF; padding: 10px 28px; border-top: 1px solid #BAE6FD; border-bottom: 1px solid #BAE6FD; text-align: center;">
+        <td style="background-color: #F0F9FF; padding: 10px 26px; border-top: 1px solid #BAE6FD; border-bottom: 1px solid #BAE6FD; text-align: center;">
             <span style="font-size: 11.5px; font-weight: 700; color: #0369A1; letter-spacing: 0.3px;">
                 ⚡ Marka Bağımsız Garantili Onarım &nbsp;&bull;&nbsp; 🛡️ %99 PLC Program Yedekleme Başarısı &nbsp;&bull;&nbsp; 🚀 Hızlı Test &amp; Teslimat
             </span>
         </td>
     </tr>
-
-    <!-- Alt Kurumsal Kartvizit & İletişim -->
     <tr>
-        <td style="background-color: #0F172A; padding: 18px 28px; color: #E2E8F0;">
+        <td style="background-color: #0F172A; padding: 18px 26px; color: #E2E8F0;">
             <table width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                     <td valign="top">
@@ -3272,45 +3300,41 @@ if st.session_state["aktif_ekran"] == "sunum":
     </tr>
 </table>
 """
-            konu_basligi = f"{gorunen_firma} Üretim Hatları İçin Elektronik Kart, Sürücü & PLC Çözümleri | Buluş Otomasyon"
-            # konu_basligi = f"Buluş Otomasyon - Kurumsal Tanıtım ve Teknik Çözüm Sunumu ({gorunen_firma})"
-            st.text_input("📌 Kopyalanabilir E-Posta Konu Başlığı:", value=konu_basligi, key="mail_konu_kutu")
 
-            kopyala_bilesen = f"""
-            <div style="font-family: 'Segoe UI', sans-serif;">
-                <button onclick="kopyalaSablon()" id="btnKopyala" style="
-                    background: linear-gradient(90deg, #0284C7 0%, #0369A1 100%);
-                    color: white;
-                    border: none;
-                    padding: 12px 20px;
-                    font-size: 14px;
-                    font-weight: 700;
-                    border-radius: 8px;
-                    cursor: pointer;
-                    margin-bottom: 14px;
-                    width: 100%;
-                    box-shadow: 0 4px 10px rgba(2, 132, 199, 0.3);
-                ">📋 Karizmatik E-Posta Şablonunu Tek Tıkla Kopyala (Outlook / Gmail İçin)</button>
-                <div id="sablonAlani">{email_sablon_html}</div>
-                <script>
-                function kopyalaSablon() {{
-                    const alan = document.getElementById('sablonAlani');
-                    const range = document.createRange();
-                    range.selectNode(alan);
-                    window.getSelection().removeAllRanges();
-                    window.getSelection().addRange(range);
-                    document.execCommand('copy');
-                    window.getSelection().removeAllRanges();
-                    const btn = document.getElementById('btnKopyala');
-                    btn.innerText = '✅ Kopyalandı! Şimdi Outlook veya Gmail mesaj kutusuna yapıştırın (Ctrl+V)';
-                    btn.style.background = '#16A34A';
-                    setTimeout(() => {{
-                        btn.innerText = '📋 Karizmatik E-Posta Şablonunu Tek Tıkla Kopyala (Outlook / Gmail İçin)';
-                        btn.style.background = 'linear-gradient(90deg, #0284C7 0%, #0369A1 100%)';
-                    }}, 3500);
-                }}
-                </script>
-            </div>
-            """
-            components.html(kopyala_bilesen, height=580, scrolling=True)
-
+        kopyala_bilesen = f"""
+        <div style="font-family: 'Segoe UI', sans-serif;">
+            <button onclick="kopyalaSablon()" id="btnKopyala" style="
+                background: linear-gradient(90deg, #0284C7 0%, #0369A1 100%);
+                color: white;
+                border: none;
+                padding: 12px 20px;
+                font-size: 14px;
+                font-weight: 700;
+                border-radius: 8px;
+                cursor: pointer;
+                margin-bottom: 14px;
+                width: 100%;
+                box-shadow: 0 4px 10px rgba(2, 132, 199, 0.3);
+            ">📋 Karizmatik E-Posta Şablonunu Tek Tıkla Kopyala (Outlook / Gmail İçin)</button>
+            <div id="sablonAlani">{email_sablon_html}</div>
+            <script>
+            function kopyalaSablon() {{
+                const alan = document.getElementById('sablonAlani');
+                const range = document.createRange();
+                range.selectNode(alan);
+                window.getSelection().removeAllRanges();
+                window.getSelection().addRange(range);
+                document.execCommand('copy');
+                window.getSelection().removeAllRanges();
+                const btn = document.getElementById('btnKopyala');
+                btn.innerText = '✅ Kopyalandı! Şimdi Outlook veya Gmail mesaj kutusuna yapıştırın (Ctrl+V)';
+                btn.style.background = '#16A34A';
+                setTimeout(() => {{
+                    btn.innerText = '📋 Karizmatik E-Posta Şablonunu Tek Tıkla Kopyala (Outlook / Gmail İçin)';
+                    btn.style.background = 'linear-gradient(90deg, #0284C7 0%, #0369A1 100%)';
+                }}, 3500);
+            }}
+            </script>
+        </div>
+        """
+        components.html(kopyala_bilesen, height=580, scrolling=True)
