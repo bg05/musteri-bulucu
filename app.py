@@ -3337,7 +3337,7 @@ if st.session_state["aktif_ekran"] == "sunum":
                 btn.innerText = '✅ Kopyalandı! Şimdi Outlook veya Gmail mesaj kutusuna yapıştırın (Ctrl+V)';
                 btn.style.background = '#16A34A';
                 setTimeout(() => {{
-                    btn.innerText = '📋 Karizmatik E-Posta Şablonunu Tek Tıkla Kopyala (Outlook / Gmail İçin)';
+                    btn.innerText = '📋 E-Posta Şablonunu Kopyala (Outlook / Gmail İçin)';
                     btn.style.background = 'linear-gradient(90deg, #0284C7 0%, #0369A1 100%)';
                 }}, 3500);
             }}
