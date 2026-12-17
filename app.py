@@ -3171,4 +3171,145 @@ if st.session_state["aktif_ekran"] == "sunum":
                 use_container_width=True
             )
 
+# e-posta sablonu
+
+            st.markdown("---")
+        with st.expander("✉️ Karizmatik Kurumsal E-Posta Şablonu Oluştur (Outlook / Gmail)", expanded=True):
+            st.caption("Sol tarafta seçtiğiniz firma ve hitap bilgileri otomatik yerleşir. Aşağıdaki butona basıp Outlook veya Gmail mesaj alanına Ctrl+V ile yapıştırmanız yeterlidir.")
+
+            import base64
+            import streamlit.components.v1 as components
+
+            logo_b64_html = ""
+            logo_buf_mail = yuvarlak_logo_hazirla()
+            if logo_buf_mail:
+                b64_str = base64.b64encode(logo_buf_mail.getvalue()).decode("utf-8")
+                logo_b64_html = f'<img src="data:image/png;base64,{b64_str}" width="72" height="72" style="border-radius: 50%; display: block; border: 2px solid #00E5FF;" alt="Buluş Otomasyon" />'
+
+            varsayilan_mail_metni = (
+                "Buluş Otomasyon olarak; işletmenizin üretim hatlarındaki endüstriyel elektronik kart, AC/DC ve servo motor sürücü, "
+                "PLC ve operatör paneli (HMI) sistemlerinin bakım, onarım ve revizyon süreçlerinde profesyonel teknik destek sunuyoruz.\n\n"
+                "Üretim duruşlarınızı ve maliyet kayıplarınızı en aza indirmek amacıyla hazırladığımız kurumsal tanıtım ve teknik çözüm "
+                "sunumumuzu ekte incelemenize sunar, tanışmak ve yerinde teknik destek sağlamak üzere iletişime geçmenizi temenni ederiz."
+            )
+
+            mail_icerik_metni = st.text_area(
+                "✍️ E-Posta Mesaj Metniniz (Dilediğiniz gibi düzenleyebilirsiniz):",
+                value=varsayilan_mail_metni,
+                height=120,
+                key="karizmatik_mail_metin"
+            )
+
+            mail_paragraflar = "".join(
+                [f'<p style="font-size: 14px; color: #334155; line-height: 1.65; margin: 0 0 12px 0;">{satir.strip()}</p>' for satir in mail_icerik_metni.split("\n") if satir.strip()]
+            )
+
+            mail_not_kutu = ""
+            if ozel_not.strip():
+                mail_not_kutu = f"""
+                <div style="background-color: #FEF9C3; border-left: 4px solid #EAB308; padding: 12px 16px; border-radius: 4px; margin: 14px 0; color: #854D0E; font-size: 13.5px;">
+                    <strong>📌 İşletmenize Özel Teknik Notumuz:</strong><br>{ozel_not.strip()}
+                </div>
+                """
+
+            email_sablon_html = f"""
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 660px; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; border: 1px solid #CBD5E1; border-radius: 10px; overflow: hidden; background-color: #FFFFFF; box-shadow: 0 4px 15px rgba(15, 23, 42, 0.08);">
+    <!-- Üst Kurumsal Banner -->
+    <tr>
+        <td style="background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); background-color: #0F172A; padding: 22px 26px; border-bottom: 4px solid #00E5FF;">
+            <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                    <td width="82" valign="middle">{logo_b64_html}</td>
+                    <td valign="middle" style="padding-left: 14px;">
+                        <div style="font-size: 22px; font-weight: 800; color: #FFFFFF; letter-spacing: 0.8px;">BULUŞ OTOMASYON</div>
+                        <div style="font-size: 10.5px; font-weight: 700; color: #00E5FF; letter-spacing: 1px; margin-top: 4px;">ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ</div>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+
+    <!-- Ana Mesaj Gövdesi -->
+    <tr>
+        <td style="padding: 26px 28px; color: #1E293B; background-color: #FFFFFF;">
+            <div style="font-size: 16px; font-weight: 800; color: #0F172A;">{gorunen_firma}{konum_etiket}</div>
+            <div style="font-size: 14.5px; font-weight: 700; color: #0284C7; margin: 4px 0 16px 0;">{hitap_metni}</div>
+            {mail_paragraflar}
+            {mail_not_kutu}
+        </td>
+    </tr>
+
+    <!-- Kurumsal Vurgu Şeridi -->
+    <tr>
+        <td style="background-color: #F0F9FF; padding: 10px 28px; border-top: 1px solid #BAE6FD; border-bottom: 1px solid #BAE6FD; text-align: center;">
+            <span style="font-size: 11.5px; font-weight: 700; color: #0369A1; letter-spacing: 0.3px;">
+                ⚡ Marka Bağımsız Garantili Onarım &nbsp;&bull;&nbsp; 🛡️ %99 PLC Program Yedekleme Başarısı &nbsp;&bull;&nbsp; 🚀 Hızlı Test &amp; Teslimat
+            </span>
+        </td>
+    </tr>
+
+    <!-- Alt Kurumsal Kartvizit & İletişim -->
+    <tr>
+        <td style="background-color: #0F172A; padding: 18px 28px; color: #E2E8F0;">
+            <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                    <td valign="top">
+                        <div style="font-size: 15px; font-weight: 800; color: #FFFFFF;">Bülent Görgü</div>
+                        <div style="font-size: 11.5px; font-weight: 600; color: #00E5FF; margin-bottom: 8px;">7/24 Teknik Destek &amp; Proje Koordinatörü</div>
+                        <div style="font-size: 12.5px; color: #F8FAFC; line-height: 1.6;">
+                            <strong>GSM:</strong> 0(536) 887 27 25 &nbsp;|&nbsp; <strong>Tel:</strong> 0(216) 393 14 04<br>
+                            <strong>E-Posta:</strong> <a href="mailto:bulent@bulusotomasyon.com" style="color: #38BDF8; text-decoration: none;">bulent@bulusotomasyon.com</a> &nbsp;|&nbsp;
+                            <strong>Web:</strong> <a href="https://bulusotomasyon.com" style="color: #38BDF8; text-decoration: none;">bulusotomasyon.com</a>
+                        </div>
+                        <div style="font-size: 11px; color: #94A3B8; margin-top: 8px; border-top: 1px solid rgba(255,255,255,0.12); padding-top: 6px;">
+                            📍 Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL
+                        </div>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+"""
+
+            konu_basligi = f"Buluş Otomasyon - Kurumsal Tanıtım ve Teknik Çözüm Sunumu ({gorunen_firma})"
+            st.text_input("📌 Kopyalanabilir E-Posta Konu Başlığı:", value=konu_basligi, key="mail_konu_kutu")
+
+            kopyala_bilesen = f"""
+            <div style="font-family: 'Segoe UI', sans-serif;">
+                <button onclick="kopyalaSablon()" id="btnKopyala" style="
+                    background: linear-gradient(90deg, #0284C7 0%, #0369A1 100%);
+                    color: white;
+                    border: none;
+                    padding: 12px 20px;
+                    font-size: 14px;
+                    font-weight: 700;
+                    border-radius: 8px;
+                    cursor: pointer;
+                    margin-bottom: 14px;
+                    width: 100%;
+                    box-shadow: 0 4px 10px rgba(2, 132, 199, 0.3);
+                ">📋 Karizmatik E-Posta Şablonunu Tek Tıkla Kopyala (Outlook / Gmail İçin)</button>
+                <div id="sablonAlani">{email_sablon_html}</div>
+                <script>
+                function kopyalaSablon() {{
+                    const alan = document.getElementById('sablonAlani');
+                    const range = document.createRange();
+                    range.selectNode(alan);
+                    window.getSelection().removeAllRanges();
+                    window.getSelection().addRange(range);
+                    document.execCommand('copy');
+                    window.getSelection().removeAllRanges();
+                    const btn = document.getElementById('btnKopyala');
+                    btn.innerText = '✅ Kopyalandı! Şimdi Outlook veya Gmail mesaj kutusuna yapıştırın (Ctrl+V)';
+                    btn.style.background = '#16A34A';
+                    setTimeout(() => {{
+                        btn.innerText = '📋 Karizmatik E-Posta Şablonunu Tek Tıkla Kopyala (Outlook / Gmail İçin)';
+                        btn.style.background = 'linear-gradient(90deg, #0284C7 0%, #0369A1 100%)';
+                    }}, 3500);
+                }}
+                </script>
+            </div>
+            """
+            components.html(kopyala_bilesen, height=580, scrolling=True)
 
