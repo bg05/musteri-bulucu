@@ -2704,13 +2704,14 @@ if st.session_state["aktif_ekran"] == "sunum":
         yetkili_temiz = hedef_yetkili.strip()
 
         if not yetkili_temiz:
-            hitap_metni = "Sayın Yetkili,"
+            hitap_metni = "Sayın Yetkili"
         elif any(k in yetkili_temiz.lower() for k in ["bey", "hanım", "birim", "müdür", "departman", "yetkili"]):
-            hitap_metni = f"Sayın {yetkili_temiz},"
+            hitap_metni = f"Sayın {yetkili_temiz}"
         elif len(yetkili_temiz.split()) <= 2:
-            hitap_metni = f"Sayın {yetkili_temiz} Bey,"
+            hitap_metni = f"Sayın {yetkili_temiz} Bey"
         else:
-            hitap_metni = f"Sayın {yetkili_temiz},"
+            hitap_metni = f"Sayın {yetkili_temiz}"
+
 
         konum_etiket = f" ({hedef_konum})" if hedef_konum else ""
 
