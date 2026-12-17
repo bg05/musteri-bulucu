@@ -2694,11 +2694,17 @@ if st.session_state["aktif_ekran"] == "sunum":
 
     with col_sag:
         st.subheader("2️⃣ Dosya Formatı, Canlı Önizleme & İndirme")
-        dosya_formati = st.radio(
-            "📄 Hazırlanacak Belge Formatını Seçin:",
-            ["📕 PDF Dosyası (.pdf)", "📘 Word Dosyası (.docx)"],
-            horizontal=True
-        )
+        ust_sec_col, ust_btn_col = st.columns((2.2, 1.1))
+        with ust_sec_col:
+            dosya_formati = st.radio(
+                "📄 Belge Formatı Seçin:",
+                ["📕 PDF Dosyası (.pdf)", "📘 Word Dosyası (.docx)"],
+                horizontal=True
+            )
+        with ust_btn_col:
+            st.write("")
+            ust_indir_yeri = st.empty()
+
 
         gorunen_firma = re.sub(r"\s*\[AI\]\s*", "", hedef_firma, flags=re.IGNORECASE).strip() if hedef_firma.strip() else "Değerli İş Ortağımız"
         yetkili_temiz = hedef_yetkili.strip()
@@ -2937,7 +2943,7 @@ if st.session_state["aktif_ekran"] == "sunum":
             c.save()
             tampon.seek(0)
             return tampon
-        def kurumsal_word_olustur():
+        def kurumsal_word_olustur():   # bu kod blogunun altına
             from docx import Document
             from docx.shared import Pt, RGBColor, Inches
             from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -3152,24 +3158,26 @@ if st.session_state["aktif_ekran"] == "sunum":
 
         dosya_adi_temiz = re.sub(r"[^a-zA-Z0-9_-]", "_", ascii_normalize(gorunen_firma)).strip("_") or "Musteri"
 
-        if "PDF" in dosya_formati:
-            st.download_button(
-                label="📥 WhatsApp / E-Posta İçin Kurumsal PDF İndir",
-                data=kurumsal_pdf_olustur(),
-                file_name=f"Bulus_Otomasyon_Sunum_{dosya_adi_temiz}.pdf",
-                mime="application/pdf",
-                type="primary",
-                use_container_width=True
-            )
-        else:
-            st.download_button(
-                label="📥 Düzenlenebilir Kurumsal Word (.docx) İndir",
-                data=kurumsal_word_olustur(),
-                file_name=f"Bulus_Otomasyon_Sunum_{dosya_adi_temiz}.docx",
-                mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                type="primary",
-                use_container_width=True
-            )
+        with ust_indir_yeri:
+            if "PDF" in dosya_formati:
+                st.download_button(
+                    label="📥 Sunumu İndir",
+                    data=kurumsal_pdf_olustur(),
+                    file_name=f"Bulus_Otomasyon_Sunum_{dosya_adi_temiz}.pdf",
+                    mime="application/pdf",
+                    type="primary",
+                    use_container_width=True
+                )
+            else:
+                st.download_button(
+                    label="📥 Sunumu İndir",
+                    data=kurumsal_word_olustur(),
+                    file_name=f"Bulus_Otomasyon_Sunum_{dosya_adi_temiz}.docx",
+                    mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    type="primary",
+                    use_container_width=True
+                )
+
 
 # e-posta sablonu
 
