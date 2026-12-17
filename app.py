@@ -3351,7 +3351,7 @@ if st.session_state["aktif_ekran"] == "sunum":
             f'<tr><td style="font-size: 12px; color: #F1F5F9 !important; line-height: 1.6;"><span style="color: #F1F5F9 !important;">'
             f'<strong>GSM:</strong> 0(536) 887 27 25 &nbsp;|&nbsp; <strong>Tel:</strong> 0(216) 393 14 04<br>'
             f'<strong>E-Posta:</strong> <a href="mailto:bulent@bulusotomasyon.com" style="color: #38BDF8 !important; text-decoration: none;"><span style="color: #38BDF8 !important;">bulent@bulusotomasyon.com</span></a> &nbsp;|&nbsp; '
-            f'<strong>Web:</strong> <a href="https://bulusotomasyon.com" style="color: #38BDF8 !important; text-decoration: none;"><span style="color: #38BDF8 !important;">bulusotomasyon.com</span></a>'
+            f'<strong>Web:</strong> <a href="https://bulusotomasyon.com" target="_blank" rel="noopener noreferrer" style="color: #38BDF8 !important; text-decoration: none;"><span style="color: #38BDF8 !important;">bulusotomasyon.com</span></a>'         
             f'</span></td></tr>'
             f'<tr><td style="font-size: 10.5px; color: #CBD5E1 !important; padding-top: 8px;">'   
             f'<a href="{harita_tam_url}" target="_blank" style="color: #CBD5E1 !important; text-decoration: none;"><span style="color: #CBD5E1 !important;">📍 Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL</span></a>'        
