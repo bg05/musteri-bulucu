@@ -2868,8 +2868,8 @@ if st.session_state["aktif_ekran"] == "sunum":
             c.setFont(font_kalin, 9)
             c.drawString(136, yukseklik - 63, "ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ")
             c.setFillColor(colors.HexColor("#CBD5E1"))
-            c.setFont(font_normal, 8.5)
-            c.drawString(136, yukseklik - 80, "Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL  |  https://bulusotomasyon.com")
+            c.setFont(font_normal, 8.2)
+            c.drawString(136, yukseklik - 80, "Marka Bağımsız Garantili Onarım  •  %99 PLC Program Yedekleme Başarısı  •  Hızlı Test & Teslimat")
 
 
             f_firma = 14 + font_fark
@@ -2947,9 +2947,9 @@ if st.session_state["aktif_ekran"] == "sunum":
             c.setFillColor(colors.white)
             c.setFont(font_normal, 9.5)
             c.drawString(42, 27, "GSM: 0(536) 887 27 25   |   Tel: 0(216) 393 14 04   |   E-Posta: bulent@bulusotomasyon.com")
-            c.setFillColor(colors.HexColor("#94A3B8"))
-            c.setFont(font_normal, 8.5)
-            c.drawString(42, 12, "Marka Bağımsız Garantili Onarım  •  %99 PLC Program Yedekleme Başarısı  •  Hızlı Test & Teslimat")
+            c.setFillColor(colors.HexColor("#CBD5E1"))
+            c.setFont(font_normal, 8.2)
+            c.drawString(136, yukseklik - 80, "Marka Bağımsız Garantili Onarım  •  %99 PLC Program Yedekleme Başarısı  •  Hızlı Test & Teslimat")
 
             c.save()
             tampon.seek(0)
