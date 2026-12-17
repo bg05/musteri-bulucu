@@ -2948,9 +2948,16 @@ if st.session_state["aktif_ekran"] == "sunum":
             c.setFillColor(colors.white)
             c.setFont(font_normal, 9.5)
             c.drawString(42, 27, "GSM: 0(536) 887 27 25   |   Tel: 0(216) 393 14 04   |   E-Posta: bulent@bulusotomasyon.com")
+           
+            import urllib.parse
             c.setFillColor(colors.HexColor("#94A3B8"))
             c.setFont(font_normal, 8.5)
-            c.drawString(42, 12, "Adres: Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL  |  https://bulusotomasyon.com")
+            adres_yazi_pdf = "Adres: Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL  |  https://bulusotomasyon.com"
+            c.drawString(42, 12, adres_yazi_pdf)
+            harita_url_pdf = "https://www.google." + "com/maps/search/?api=1&query=" + urllib.parse.quote("Buluş Otomasyon Aydıntepe Mah. Coşkun Sok. No:21 Tuzla İstanbul")
+            c.linkURL(harita_url_pdf, (42, 8, 385, 22), relative=0)
+            c.linkURL("https://bulusotomasyon.com", (395, 8, 535, 22), relative=0)
+           
 
             c.save()
 
@@ -3160,9 +3167,54 @@ if st.session_state["aktif_ekran"] == "sunum":
             ralt2.bold = True
             ralt2.font.size = Pt(9.5)
             ralt2.font.color.rgb = RGBColor(2, 132, 199)
-            ralt3 = p_alt.add_run("Adres: Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL  |  https://bulusotomasyon.com")    
-            ralt3.font.size = Pt(8.5)
-            ralt3.font.color.rgb = RGBColor(100, 116, 139)
+          
+
+            import urllib.parse
+            from docx.oxml.shared import qn as qn_shared
+            import docx.opc.constants
+
+            def word_link_ekle(paragraf, gorunen_metin, hedef_url, renk_hex="0369A1"):
+                part = paragraf.part
+                r_id = part.relate_to(hedef_url, docx.opc.constants.RELATIONSHIP_TYPE.HYPERLINK, is_external=True)
+                hyperlink = OxmlElement('w:hyperlink')
+                hyperlink.set(qn_shared('r:id'), r_id)
+
+                yeni_run = OxmlElement('w:r')
+                rPr = OxmlElement('w:rPr')
+
+                rFonts = OxmlElement('w:rFonts')
+                rFonts.set(qn_shared('w:ascii'), 'Segoe UI')
+                rFonts.set(qn_shared('w:hAnsi'), 'Segoe UI')
+                rPr.append(rFonts)
+
+                c_el = OxmlElement('w:color')
+                c_el.set(qn_shared('w:val'), renk_hex)
+                rPr.append(c_el)
+
+                u_el = OxmlElement('w:u')
+                u_el.set(qn_shared('w:val'), 'single')
+                rPr.append(u_el)
+
+                sz_el = OxmlElement('w:sz')
+                sz_el.set(qn_shared('w:val'), '17')
+                rPr.append(sz_el)
+
+                yeni_run.append(rPr)
+                t_el = OxmlElement('w:t')
+                t_el.text = gorunen_metin
+                yeni_run.append(t_el)
+                hyperlink.append(yeni_run)
+                paragraf._p.append(hyperlink)
+
+            harita_url_word = "https://www.google." + "com/maps/search/?api=1&query=" + urllib.parse.quote("Buluş Otomasyon Aydıntepe Mah. Coşkun Sok. No:21 Tuzla İstanbul")
+            word_link_ekle(p_alt, "📍 Adres: Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL", harita_url_word, renk_hex="475569")
+
+            r_ayrac = p_alt.add_run("   |   ")
+            r_ayrac.font.size = Pt(8.5)
+            r_ayrac.font.color.rgb = RGBColor(100, 116, 139)
+
+            word_link_ekle(p_alt, "https://bulusotomasyon.com", "https://bulusotomasyon.com", renk_hex="0284C7")
+
 
             word_tampon = io.BytesIO()
             doc.save(word_tampon)
@@ -3264,6 +3316,8 @@ if st.session_state["aktif_ekran"] == "sunum":
         )
 
         mail_not_kutu = f'<div style="background-color: #FEF9C3; border-left: 4px solid #EAB308; padding: 10px 14px; border-radius: 4px; margin: 10px 0; color: #854D0E; font-size: {f_mail_not}px;"><span style="color: #854D0E;"><strong>📌 İşletmenize Özel Teknik Notumuz:</strong><br>{ozel_not.strip()}</span></div>' if ozel_not.strip() else ""
+        import urllib.parse
+        harita_tam_url = "https://www.google." + "com/maps/search/?api=1&query=" + urllib.parse.quote("Buluş Otomasyon Aydıntepe Mah. Coşkun Sok. No:21 Tuzla İstanbul")
 
         email_sablon_html = (
             f'<table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FEFEFE" style="max-width: 660px; font-family: \'Segoe UI\', Tahoma, Arial, sans-serif; border: 1px solid #CBD5E1; border-radius: 10px; overflow: hidden; background-color: #FEFEFE;">'
@@ -3295,9 +3349,9 @@ if st.session_state["aktif_ekran"] == "sunum":
             f'<strong>E-Posta:</strong> <a href="mailto:bulent@bulusotomasyon.com" style="color: #38BDF8 !important; text-decoration: none;"><span style="color: #38BDF8 !important;">bulent@bulusotomasyon.com</span></a> &nbsp;|&nbsp; '
             f'<strong>Web:</strong> <a href="https://bulusotomasyon.com" style="color: #38BDF8 !important; text-decoration: none;"><span style="color: #38BDF8 !important;">bulusotomasyon.com</span></a>'
             f'</span></td></tr>'
-            f'<tr><td style="font-size: 10.5px; color: #CBD5E1 !important; padding-top: 8px;"><span style="color: #CBD5E1 !important;">'
-            f'📍 Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL'
-            f'</span></td></tr>'
+            f'<tr><td style="font-size: 10.5px; color: #CBD5E1 !important; padding-top: 8px;">'   
+            f'<a href="{harita_tam_url}" target="_blank" style="color: #CBD5E1 !important; text-decoration: none;"><span style="color: #CBD5E1 !important;">📍 Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL</span></a>'        
+            f'</td></tr>'
             f'</table></td></tr></table>'
         )
 
