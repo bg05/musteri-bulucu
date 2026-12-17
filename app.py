@@ -1546,6 +1546,8 @@ if st.session_state["aktif_ekran"] == "home":
 
 
 
+        yedek_nd_pid = f"yedek_nd_{sk_place_id}"
+        yedek_nd_kayit = next((k for k in tum_kayitlar if k.get("place_id") == yedek_nd_pid), None)
 
 
         if st.session_state[duzenleme_key]:
@@ -1592,9 +1594,6 @@ if st.session_state["aktif_ekran"] == "home":
                 placeholder="Buraya notlarınızı ve tıklanabilir linklerinizi (örn: https://google.com) yazın..."
             )
 
-
-            yedek_nd_pid = f"yedek_nd_{sk_place_id}"
-            yedek_nd_kayit = next((k for k in tum_kayitlar if k.get("place_id") == yedek_nd_pid), None)
 
             btn_k1, btn_k2 = st.columns((4, 1))
             if btn_k1.button("💾 Kaydet ve Görünüme Dön", type="primary", use_container_width=True, key=f"btn_nd_kaydet_{sk_id}"):
