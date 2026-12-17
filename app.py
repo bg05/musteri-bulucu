@@ -2660,6 +2660,21 @@ if st.session_state["aktif_ekran"] == "sunum":
             placeholder="Örn: Görüşmemizde belirttiğiniz üretim hattındaki sürücü ve kart revizyonu için teknik çözüm özetimizdir..."
         )
 
+        varsayilan_giris_metni = (
+            "Buluş Otomasyon olarak hedefimiz; işletmenizin üretim faaliyetlerini kesintisiz sürdürmesini "
+            "ve maksimum verimlilikle çalışmasını sağlamaktır. Endüstriyel makina ve tezgahlarınızın "
+            "elektronik kart, motor sürücü ve PLC sistemlerinin bakım, onarım ve testlerini en hızlı "
+            "şekilde gerçekleştirerek üretim duruşlarınızı ve maliyet kayıplarınızı en aza indiriyoruz."
+        )
+        giris_metni_duzenle = st.text_area(
+            "📝 Ana Tanıtım / Giriş Metni:",
+            value=varsayilan_giris_metni,
+            height=115
+        )
+
+
+
+
 
         pdf_yazi_olcek = st.select_slider(
             "🔠 PDF Yazı Boyutu Ayarı:",
