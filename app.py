@@ -3214,15 +3214,16 @@ if st.session_state["aktif_ekran"] == "sunum":
 
             email_sablon_html = f"""
 <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 660px; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; border: 1px solid #CBD5E1; border-radius: 10px; overflow: hidden; background-color: #FFFFFF; box-shadow: 0 4px 15px rgba(15, 23, 42, 0.08);">
+
     <!-- Üst Kurumsal Banner -->
     <tr>
-        <td style="background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); background-color: #0F172A; padding: 22px 26px; border-bottom: 4px solid #00E5FF;">
+        <td style="background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); background-color: #0F172A; padding: 18px 20px; border-bottom: 4px solid #00E5FF;">
             <table width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
-                    <td width="82" valign="middle">{logo_b64_html}</td>
-                    <td valign="middle" style="padding-left: 14px;">
-                        <div style="font-size: 22px; font-weight: 800; color: #FFFFFF; letter-spacing: 0.8px;">BULUŞ OTOMASYON</div>
-                        <div style="font-size: 10.5px; font-weight: 700; color: #00E5FF; letter-spacing: 1px; margin-top: 4px;">ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ</div>
+                    <td width="72" valign="middle">{logo_b64_html}</td>
+                    <td valign="middle" style="padding-left: 12px;">
+                        <div style="font-size: 19px; font-weight: 800; color: #FFFFFF; letter-spacing: 0.4px; white-space: nowrap;">BULUŞ OTOMASYON</div>
+                        <div style="font-size: 9.5px; font-weight: 700; color: #00E5FF; letter-spacing: 0.5px; margin-top: 4px; line-height: 1.3;">ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ</div>
                     </td>
                 </tr>
             </table>
@@ -3271,8 +3272,8 @@ if st.session_state["aktif_ekran"] == "sunum":
     </tr>
 </table>
 """
-
-            konu_basligi = f"Buluş Otomasyon - Kurumsal Tanıtım ve Teknik Çözüm Sunumu ({gorunen_firma})"
+            konu_basligi = f"{gorunen_firma} Üretim Hatları İçin Elektronik Kart, Sürücü & PLC Çözümleri | Buluş Otomasyon"
+            # konu_basligi = f"Buluş Otomasyon - Kurumsal Tanıtım ve Teknik Çözüm Sunumu ({gorunen_firma})"
             st.text_input("📌 Kopyalanabilir E-Posta Konu Başlığı:", value=konu_basligi, key="mail_konu_kutu")
 
             kopyala_bilesen = f"""
