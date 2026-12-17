@@ -3181,7 +3181,7 @@ if st.session_state["aktif_ekran"] == "sunum":
         # WhatsApp ve E-Posta linklerini oluştur
 
         wa_metin_kodlu = urllib.parse.quote(paylasim_mesaji)
-        wa_tam_url = "https://" + "https://whatsapp.com" + wa_metin_kodlu
+        wa_tam_url = "https://api.whatsapp.com" + wa_metin_kodlu
 
         eposta_konu = urllib.parse.quote(f"Buluş Otomasyon - Kurumsal Tanıtım ve Teknik Çözüm Sunumu ({gorunen_firma})")
         eposta_govde = urllib.parse.quote(paylasim_mesaji.replace("*", ""))
