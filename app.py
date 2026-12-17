@@ -2693,7 +2693,7 @@ if st.session_state["aktif_ekran"] == "sunum":
 # buradan baslar
 
     with col_sag:
-        st.subheader("2️⃣ Dosya Formatı,Önizleme & İndirme")
+        st.subheader("2️⃣ Dosya Formatı, Önizleme & İndirme")
         ust_sec_col, ust_btn_col = st.columns((2.2, 1.1))
         with ust_sec_col:
             dosya_formati = st.radio(
