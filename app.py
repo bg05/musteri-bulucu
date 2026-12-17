@@ -3235,18 +3235,22 @@ if st.session_state["aktif_ekran"] == "sunum":
         )
 
     with mail_sag_col:
-        logo_b64_html = ""
-        logo_buf_mail = yuvarlak_logo_hazirla()
-        if logo_buf_mail:
-            b64_str = base64.b64encode(logo_buf_mail.getvalue()).decode("utf-8")
-            logo_b64_html = f'<img src="data:image/png;base64,{b64_str}" width="56" height="56" style="border-radius: 50%; display: block; border: 0; outline: none;" alt="Buluş Otomasyon" />'
+        # ADIM 1'DE GITHUB'DAN KOPYALADIĞINIZ TAM LİNKİ AŞAĞIDAKİ TIRNAKLARIN İÇİNE YAPIŞTIRIN:
+        GITHUB_YUVARLAK_LOGO_URL = "https://github.com/bg05/musteri-bulucu/blob/main/yuvarlak_logo.png?raw=true"
+
+        logo_b64_html = f'<img src="{GITHUB_YUVARLAK_LOGO_URL}" width="56" height="56" style="border-radius: 50%; display: block; border: 0; outline: none;" alt="Buluş Otomasyon" />'
+
+        # Sol taraftaki yazı boyutu kaydırıcısına (font_fark) tam bağlı dinamik boyutlar
+        f_mail_firma = 15.5 + font_fark
+        f_mail_hitap = 14.0 + font_fark
+        f_mail_metin = 13.5 + font_fark
+        f_mail_not = 13.0 + font_fark
 
         mail_paragraflar = "".join(
-            [f'<p style="font-size: 13.5px; color: #334155; line-height: 1.55; margin: 0 0 10px 0;">{satir.strip()}</p>' for satir in mail_icerik_metni.split("\n") if satir.strip()]
+            [f'<p style="font-size: {f_mail_metin}px; color: #334155; line-height: 1.55; margin: 0 0 10px 0;"><span style="color: #334155;">{satir.strip()}</span></p>' for satir in mail_icerik_metni.split("\n") if satir.strip()]
         )
 
-        mail_not_kutu = f'<div style="background-color: #FEF9C3; border-left: 4px solid #EAB308; padding: 10px 14px; border-radius: 4px; margin: 10px 0; color: #854D0E; font-size: 13px;"><strong>📌 İşletmenize Özel Teknik Notumuz:</strong><br>{ozel_not.strip()}</div>' if ozel_not.strip() else ""
-
+        mail_not_kutu = f'<div style="background-color: #FEF9C3; border-left: 4px solid #EAB308; padding: 10px 14px; border-radius: 4px; margin: 10px 0; color: #854D0E; font-size: {f_mail_not}px;"><span style="color: #854D0E;"><strong>📌 İşletmenize Özel Teknik Notumuz:</strong><br>{ozel_not.strip()}</span></div>' if ozel_not.strip() else ""
 
         email_sablon_html = (
             f'<table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FEFEFE" style="max-width: 660px; font-family: \'Segoe UI\', Tahoma, Arial, sans-serif; border: 1px solid #CBD5E1; border-radius: 10px; overflow: hidden; background-color: #FEFEFE;">'
@@ -3262,8 +3266,8 @@ if st.session_state["aktif_ekran"] == "sunum":
             f'<td width="8%">&nbsp;</td>'
             f'</tr></table></td></tr>'
             f'<tr><td bgcolor="#FEFEFE" style="padding: 20px 24px; color: #1E293B; background-color: #FEFEFE;">'
-            f'<div style="font-size: 15.5px; font-weight: 800; color: #0F172A;"><span style="color: #0F172A;">{gorunen_firma}{konum_etiket}</span></div>'
-            f'<div style="font-size: 14px; font-weight: 700; color: #0284C7; margin: 3px 0 12px 0;"><span style="color: #0284C7;">{hitap_metni}</span></div>'
+            f'<div style="font-size: {f_mail_firma}px; font-weight: 800; color: #0F172A;"><span style="color: #0F172A;">{gorunen_firma}{konum_etiket}</span></div>'
+            f'<div style="font-size: {f_mail_hitap}px; font-weight: 700; color: #0284C7; margin: 3px 0 12px 0;"><span style="color: #0284C7;">{hitap_metni}</span></div>'
             f'{mail_paragraflar}{mail_not_kutu}</td></tr>'
             f'<tr><td bgcolor="#F0F9FF" align="center" style="background-color: #F0F9FF; padding: 9px 12px; border-top: 1px solid #BAE6FD; border-bottom: 1px solid #BAE6FD; text-align: center;">'
             f'<span style="font-size: 10.5px; font-weight: 700; color: #0369A1 !important; white-space: nowrap;">'
@@ -3283,10 +3287,6 @@ if st.session_state["aktif_ekran"] == "sunum":
             f'</span></td></tr>'
             f'</table></td></tr></table>'
         )
-
-
-
-
 
         sabit_ust_ve_onizleme = f"""
         <div style="font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0;">
