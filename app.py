@@ -3182,14 +3182,7 @@ if st.session_state["aktif_ekran"] == "sunum":
 # e-posta sablonu
 
     st.divider()
-    st.markdown(
-        """
-<div style="display: flex; align-items: center; gap: 10px; background: rgba(30, 41, 59, 0.65); border-left: 4px solid #00E5FF; padding: 8px 14px; border-radius: 0 8px 8px 0; margin-bottom: 14px;">
-<span style="font-size: 18px; font-weight: 600; color: #E2E8F0; font-family: 'Segoe UI', sans-serif;">✉️ Karizmatik Kurumsal E-Posta Stüdyosu (Outlook / Gmail)</span>
-</div>
-""",
-        unsafe_allow_html=True
-    )
+
 
     import base64
     import streamlit.components.v1 as components
@@ -3242,7 +3235,7 @@ if st.session_state["aktif_ekran"] == "sunum":
         )
 
     with mail_sag_col:
-        st.subheader("2️⃣ Canlı E-Posta Önizleme & Tek Tıkla Kopyala")
+        st.subheader("2️⃣ E-Posta Önizleme & Kopyala")
 
         logo_b64_html = ""
         logo_buf_mail = yuvarlak_logo_hazirla()
