@@ -2944,11 +2944,23 @@ if st.session_state["aktif_ekran"] == "sunum":
                         st.session_state["sunum_havuzu_idleri"].discard(sf_item["id"])
                         st.session_state[f"ana_sunum_chk_{sf_item['id']}"] = False
                         st.rerun()
+# buradan
+        def _sunum_kutularini_sifirla():
+            st.session_state.pop("yuklenen_arsiv", None)
+            st.session_state.pop("sunum_kayitli_yetkili_sec", None)
+            for k_sil in ["sunum_hedef_firma_inp", "sunum_hedef_yetkili_inp", "sunum_hedef_konum_inp", "sunum_giris_metni_inp", "sunum_ozel_not_inp", "karizmatik_mail_metin", "sunum_crm_not_kutusu", "mail_konu_kutu"]:
+                st.session_state.pop(k_sil, None)
+
+        def _yetkili_kutusunu_sifirla():
+            st.session_state.pop("sunum_hedef_yetkili_inp", None)
 
         st.subheader("1️⃣ Hedef Müşteri & Kapsam Seçimi")
-        secilen_etiket = st.selectbox("🏢 CRM'den Firma Seçin veya Elle Girin:", firma_secenekleri, key="sunum_ana_firma_selectbox")
-
-
+        secilen_etiket = st.selectbox(
+            "🏢 CRM'den Firma Seçin veya Elle Girin:",
+            firma_secenekleri,
+            key="sunum_ana_firma_selectbox",
+            on_change=_sunum_kutularini_sifirla
+        )
 
         yuklenen_on = st.session_state.get("yuklenen_arsiv", {})
         varsayilan_firma_ad = ""
@@ -2964,7 +2976,6 @@ if st.session_state["aktif_ekran"] == "sunum":
             varsayilan_konum = f"{sec_f_obj.get('ilce', '')} / {sec_f_obj.get('il', '')}".strip(" /")
             secili_firma_yetkilileri, secili_firma_crm_notu = nottan_yetkilileri_ayir(sec_f_obj.get("notlar"))
 
-        # Arşivden kayıt yüklendiyse arşivdeki yetkili listesini ve notları önceliklendir
         if yuklenen_on:
             if yuklenen_on.get("yetkili_listesi"):
                 secili_firma_yetkilileri = yuklenen_on.get("yetkili_listesi")
@@ -2974,26 +2985,22 @@ if st.session_state["aktif_ekran"] == "sunum":
                 secili_firma_crm_notu = yuklenen_on.get("crm_notu")
 
         secilen_yetkili_hazir = ""
-        arsiv_imza_eki = yuklenen_on.get("firma_adi", "") if yuklenen_on else ""
         if secili_firma_yetkilileri:
             y_secenekler = [
                 f"{y.get('ad', '')} ({y.get('unvan')})" if y.get("unvan") else y.get("ad", "")
                 for y in secili_firma_yetkilileri
             ] + ["✍️ Farklı Bir Yetkili / Birim Yaz"]
-            sec_y_etiket = st.selectbox("👤 Kayıtlı Yetkili Kişi Seçin:", y_secenekler, key="sunum_kayitli_yetkili_sec")
+            sec_y_etiket = st.selectbox(
+                "👤 Kayıtlı Yetkili Kişi Seçin:",
+                y_secenekler,
+                key="sunum_kayitli_yetkili_sec",
+                on_change=_yetkili_kutusunu_sifirla
+            )
             if sec_y_etiket != "✍️ Farklı Bir Yetkili / Birim Yaz":
                 sec_y_obj = secili_firma_yetkilileri[y_secenekler.index(sec_y_etiket)]
                 secilen_yetkili_hazir = sec_y_obj.get("ad", "")
-
-            y_imza = f"{secilen_etiket}_{arsiv_imza_eki}_{sec_y_etiket}"
-            if st.session_state.get("son_yetkili_secim_imzasi") != y_imza:
-                st.session_state["sunum_hedef_yetkili_inp"] = yuklenen_on.get("yetkili") if (yuklenen_on and yuklenen_on.get("yetkili")) else (secilen_yetkili_hazir if secilen_yetkili_hazir else "")
-                st.session_state["son_yetkili_secim_imzasi"] = y_imza
         else:
-            y_imza_yok = f"{secilen_etiket}_{arsiv_imza_eki}_yok"
-            if st.session_state.get("son_yetkili_secim_imzasi") != y_imza_yok:
-                st.session_state["sunum_hedef_yetkili_inp"] = yuklenen_on.get("yetkili", "Bakım, Onarım ve Yönetim Birimi") if yuklenen_on else "Bakım, Onarım ve Yönetim Birimi"
-                st.session_state["son_yetkili_secim_imzasi"] = y_imza_yok
+            secilen_yetkili_hazir = yuklenen_on.get("yetkili", "Bakım, Onarım ve Yönetim Birimi") if yuklenen_on else "Bakım, Onarım ve Yönetim Birimi"
 
 
 
@@ -3176,13 +3183,10 @@ if st.session_state["aktif_ekran"] == "sunum":
 
         gorunen_firma = re.sub(r"\s*\[AI\]\s*", "", hedef_firma, flags=re.IGNORECASE).strip() if hedef_firma.strip() else "Değerli İş Ortağımız"
         yetkili_temiz = hedef_yetkili.strip()
-
         if not yetkili_temiz:
             hitap_metni = "Sayın Yetkili"
-        elif any(k in yetkili_temiz.lower() for k in ["bey", "hanım", "birim", "müdür", "departman", "yetkili"]):
-            hitap_metni = f"Sayın {yetkili_temiz}"
-        elif len(yetkili_temiz.split()) <= 2:
-            hitap_metni = f"Sayın {yetkili_temiz} Bey"
+        elif yetkili_temiz.lower().startswith("sayın "):
+            hitap_metni = yetkili_temiz
         else:
             hitap_metni = f"Sayın {yetkili_temiz}"
 
