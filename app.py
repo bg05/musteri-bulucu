@@ -38,6 +38,11 @@ if not st.session_state["giris_yapildi"]:
         else:
             st.error("Hatalı şifre!")
     st.stop()
+_orijinal_rerun = st.rerun
+def _hizli_rerun():
+    st.cache_data.clear()
+    _orijinal_rerun()
+st.rerun = _hizli_rerun
 
 @st.cache_resource
 def init_clients():
@@ -764,9 +769,16 @@ def ai_ile_derin_firma_kesfet(il_adi, ilce_adi, semt_adi, sektor_adi, ozel_kelim
 
 
 # 9. PARÇA
-sabit_ve_alarm_res = supabase.table("firmalar").select("*").in_("durum", ["SabitKonum", "AlarmAjanda"]).execute()
-tum_kayitlar_res = supabase.table("firmalar").select("*").not_.in_("durum", ["SabitKonum", "AlarmAjanda"]).order("olusturulma_tarihi", desc=True).limit(10000).execute()
-tum_kayitlar = (sabit_ve_alarm_res.data or []) + (tum_kayitlar_res.data or [])
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def veritabanindan_tumunu_cek():
+    sabit_res = supabase.table("firmalar").select("*").in_("durum", ["SabitKonum", "AlarmAjanda"]).execute()
+    kayit_res = supabase.table("firmalar").select("*").not_.in_("durum", ["SabitKonum", "AlarmAjanda"]).order("olusturulma_tarihi", desc=True).limit(10000).execute()
+    return (sabit_res.data or []) + (kayit_res.data or [])
+
+tum_kayitlar = veritabanindan_tumunu_cek()
+
 
 
 ozel_klasor_kaydi = next((k for k in tum_kayitlar if k.get("place_id") == "sabit_ozel_ana_klasorler"), None)
@@ -2111,16 +2123,20 @@ else:
                     st.session_state[f"ai_ele_chk_{f['id']}"] = (idx in tum_elenen_indeksler)
                 st.success(f"**{len(tum_elenen_indeksler)}** uygun olmayan firma işaretlendi.")
 
-            def ai_ele_hepsini_degistir():
-                for item in filtrelenmis:
-                    st.session_state[f"ai_ele_chk_{item['id']}"] = st.session_state["ai_ele_tumunu_sec"]
+            if st.toggle(f"🤖 AI Eleme Listesini Göster ({len(filtrelenmis)} Firma)", key="ai_ele_listesi_ac"):
+                def ai_ele_hepsini_degistir():
+                    for item in filtrelenmis:
+                        st.session_state[f"ai_ele_chk_{item['id']}"] = st.session_state["ai_ele_tumunu_sec"]
 
-            st.checkbox(f"☑️ Tümünü Seç / Kaldır ({len(filtrelenmis)})", key="ai_ele_tumunu_sec", on_change=ai_ele_hepsini_degistir)
-            secilen_elenen_idler = [f["id"] for f in filtrelenmis if st.checkbox(f"{f['firma_adi']} — ({f.get('adres', '')})", key=f"ai_ele_chk_{f['id']}")]
-            if secilen_elenen_idler and st.button(f"🗂️ İşaretli {len(secilen_elenen_idler)} Firmayı '{hedef_eleme_klasoru}' Klasörüne Taşı", type="primary"):
-                for e_id in secilen_elenen_idler:
-                    supabase.table("firmalar").update({"durum": hedef_eleme_klasoru}).eq("id", e_id).execute()
-                st.rerun()
+                st.checkbox(f"☑️ Tümünü Seç / Kaldır ({len(filtrelenmis)})", key="ai_ele_tumunu_sec", on_change=ai_ele_hepsini_degistir)
+                secilen_elenen_idler = [f["id"] for f in filtrelenmis if st.checkbox(f"{f['firma_adi']} — ({f.get('adres', '')})", key=f"ai_ele_chk_{f['id']}")]
+                if secilen_elenen_idler and st.button(f"🗂️ İşaretli {len(secilen_elenen_idler)} Firmayı '{hedef_eleme_klasoru}' Klasörüne Taşı", type="primary"):
+                    for e_id in secilen_elenen_idler:
+                        supabase.table("firmalar").update({"durum": hedef_eleme_klasoru}).eq("id", e_id).execute()
+                    st.rerun()
+            else:
+                st.info("Klasörün hızlı açılması için eleme listesi gizlendi. Listeyi görmek için yukarıdaki anahtarı açın.")
+ 
 # 16. PARÇA
         with tab_tasi:
             st.info("Seçtiğiniz firmaları isterseniz sol menüdeki bir **Üst Klasöre (Ana Klasör)** isterseniz bir **Alt Klasöre** taşıyabilir, aynı ekrandan yeni klasör oluşturabilirsiniz:")
@@ -2209,38 +2225,46 @@ else:
                             st.success(f"'{y_alt}' alt klasörü oluşturuldu!")
                             time.sleep(0.5)
                             st.rerun()
+# buradan
+            if st.toggle(f"📂 Taşınacak Firma Listesini Yükle ({len(filtrelenmis)} Firma)", key="tasi_listesi_ac"):
+                def tasi_hepsini_degistir():
+                    for item in filtrelenmis:
+                        st.session_state[f"tasi_chk_{item['id']}"] = st.session_state["tasi_tumunu_sec"]
 
-            def tasi_hepsini_degistir():
-                for item in filtrelenmis:
-                    st.session_state[f"tasi_chk_{item['id']}"] = st.session_state["tasi_tumunu_sec"]
+                st.checkbox(f"☑️ Tümünü Seç ({len(filtrelenmis)} Firma)", key="tasi_tumunu_sec", on_change=tasi_hepsini_degistir)
+                tasinacak_idler = []
+                for f in filtrelenmis:
+                    mevcut_durum_ad = "Kayıtlı Firmalar" if f.get("durum") == "Kaydedildi" else ("Görüşülen Firmalar" if f.get("durum") == "Görüşüldü" else f.get("durum"))
+                    if st.checkbox(f"{f['firma_adi']} [{mevcut_durum_ad} > {f.get('alt_klasor') or 'Genel'}]", key=f"tasi_chk_{f['id']}"):
+                        tasinacak_idler.append(f["id"])
 
-            st.checkbox(f"☑️ Tümünü Seç ({len(filtrelenmis)} Firma)", key="tasi_tumunu_sec", on_change=tasi_hepsini_degistir)
-            tasinacak_idler = []
-            for f in filtrelenmis:
-                mevcut_durum_ad = "Kayıtlı Firmalar" if f.get("durum") == "Kaydedildi" else ("Görüşülen Firmalar" if f.get("durum") == "Görüşüldü" else f.get("durum"))
-                if st.checkbox(f"{f['firma_adi']} [{mevcut_durum_ad} > {f.get('alt_klasor') or 'Genel'}]", key=f"tasi_chk_{f['id']}"):
-                    tasinacak_idler.append(f["id"])
+                if tasinacak_idler:
+                    hedef_gosterim = ust_klasor_etiketleri.get(secilen_hedef_kod, secilen_hedef_kod) if tasi_tur == "📂 Üst Klasöre Taşı (Ana Klasör)" else secilen_hedef_kod
+                    if st.button(f"📂 Seçili {len(tasinacak_idler)} Firmayı '{hedef_gosterim}' Klasörüne Taşı", type="primary"):
+                        guncelleme = {"durum": secilen_hedef_kod} if tasi_tur == "📂 Üst Klasöre Taşı (Ana Klasör)" else {"alt_klasor": secilen_hedef_kod}
+                        for t_id in tasinacak_idler:
+                            supabase.table("firmalar").update(guncelleme).eq("id", t_id).execute()
+                        st.success(f"{len(tasinacak_idler)} firma '{hedef_gosterim}' klasörüne taşındı!")
+                        time.sleep(0.7)
+                        st.rerun()
+            else:
+                st.info("Klasörün hızlı açılması için taşıma listesi gizlendi. Seçim yapmak için yukarıdaki anahtarı açın.")
 
-            if tasinacak_idler:
-                hedef_gosterim = ust_klasor_etiketleri.get(secilen_hedef_kod, secilen_hedef_kod) if tasi_tur == "📂 Üst Klasöre Taşı (Ana Klasör)" else secilen_hedef_kod
-                if st.button(f"📂 Seçili {len(tasinacak_idler)} Firmayı '{hedef_gosterim}' Klasörüne Taşı", type="primary"):
-                    guncelleme = {"durum": secilen_hedef_kod} if tasi_tur == "📂 Üst Klasöre Taşı (Ana Klasör)" else {"alt_klasor": secilen_hedef_kod}
-                    for t_id in tasinacak_idler:
-                        supabase.table("firmalar").update(guncelleme).eq("id", t_id).execute()
-                    st.success(f"{len(tasinacak_idler)} firma '{hedef_gosterim}' klasörüne taşındı!")
-                    time.sleep(0.7)
-                    st.rerun()
         
-
         with tab_sil:
-            def sil_hepsini_degistir():
-                for item in filtrelenmis:
-                    st.session_state[f"sil_chk_{item['id']}"] = st.session_state["sil_tumunu_sec"]
+            if st.toggle(f"🗑️ Toplu Silme Listesini Yükle ({len(filtrelenmis)} Firma)", key="sil_listesi_ac"):
+                def sil_hepsini_degistir():
+                    for item in filtrelenmis:
+                        st.session_state[f"sil_chk_{item['id']}"] = st.session_state["sil_tumunu_sec"]
 
-            st.checkbox(f"☑️ Tümünü Seç ({len(filtrelenmis)})", key="sil_tumunu_sec", on_change=sil_hepsini_degistir)
-            secilen_idler = [f["id"] for f in filtrelenmis if st.checkbox(f"{f['firma_adi']} - {f.get('adres', '')}", key=f"sil_chk_{f['id']}")]
-            if secilen_idler and st.button(f"🚨 Seçili {len(secilen_idler)} Firmayı Sil", type="primary"):
-                silme_onay_penceresi(secilen_idler, f"{len(secilen_idler)} adet firma")
+                st.checkbox(f"☑️ Tümünü Seç ({len(filtrelenmis)})", key="sil_tumunu_sec", on_change=sil_hepsini_degistir)
+                secilen_idler = [f["id"] for f in filtrelenmis if st.checkbox(f"{f['firma_adi']} - {f.get('adres', '')}", key=f"sil_chk_{f['id']}")]
+                if secilen_idler and st.button(f"🚨 Seçili {len(secilen_idler)} Firmayı Sil", type="primary"):
+                    silme_onay_penceresi(secilen_idler, f"{len(secilen_idler)} adet firma")
+            else:
+                st.info("Klasörün hızlı açılması için liste gizlendi. Toplu silme yapmak için yukarıdaki anahtarı açın.")
+
+
 # 17. PARÇA
         with tab_rota:
             ev_kayit = next((k for k in tum_kayitlar if k.get("place_id") == "sabit_konum_ev"), None)
@@ -2536,11 +2560,38 @@ else:
                 """,
                 unsafe_allow_html=True
             )
-
             if "rota_havuzu_idleri" not in st.session_state:
                 st.session_state["rota_havuzu_idleri"] = set()
 
-            for firma in filtrelenmis:
+            sayfa_boyutu = 25
+            toplam_kayit_sayisi = len(filtrelenmis)
+            toplam_sayfa = max(1, math.ceil(toplam_kayit_sayisi / sayfa_boyutu))
+            sayfa_anahtari = f"sayfa_no_{aktif_durum}_{sec_il}_{sec_ilce}_{sec_ak}"
+            if sayfa_anahtari not in st.session_state:
+                st.session_state[sayfa_anahtari] = 1
+            if st.session_state[sayfa_anahtari] > toplam_sayfa:
+                st.session_state[sayfa_anahtari] = toplam_sayfa
+
+            if toplam_sayfa > 1:
+                sp_c1, sp_c2, sp_c3 = st.columns((1.2, 2.5, 1.2))
+                if sp_c1.button("⬅️ Önceki Sayfa", disabled=(st.session_state[sayfa_anahtari] <= 1), key=f"prev_{sayfa_anahtari}", use_container_width=True):
+                    st.session_state[sayfa_anahtari] -= 1
+                    st.rerun()
+                sp_c2.markdown(
+                    f"<div style='text-align:center; padding-top:6px; font-weight:700;'>📄 Sayfa {st.session_state[sayfa_anahtari]} / {toplam_sayfa} &nbsp;(Toplam {toplam_kayit_sayisi} Firma)</div>",
+                    unsafe_allow_html=True
+                )
+                if sp_c3.button("Sonraki Sayfa ➡️", disabled=(st.session_state[sayfa_anahtari] >= toplam_sayfa), key=f"next_{sayfa_anahtari}", use_container_width=True):
+                    st.session_state[sayfa_anahtari] += 1
+                    st.rerun()
+
+            baslangic_idx = (st.session_state[sayfa_anahtari] - 1) * sayfa_boyutu
+            gosterilecek_sayfa_firmalari = filtrelenmis[baslangic_idx : baslangic_idx + sayfa_boyutu]
+
+            for firma in gosterilecek_sayfa_firmalari:
+
+
+
                 ak_rozet = f" | 🏷️ {firma.get('alt_klasor') or 'Genel'}"
                 web_bilgi = f" &nbsp;|&nbsp; 🌐 <a href='{firma['web_sitesi']}' target='_blank'>Web Sitesi</a>" if firma.get("web_sitesi") else ""
                 gorusuldu_mu = (firma.get("durum") == "Görüşüldü")
