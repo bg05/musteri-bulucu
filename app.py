@@ -2945,14 +2945,14 @@ if st.session_state["aktif_ekran"] == "sunum":
                         st.session_state[f"ana_sunum_chk_{sf_item['id']}"] = False
                         st.rerun()
 # buradan
+
         def _sunum_kutularini_sifirla():
             st.session_state.pop("yuklenen_arsiv", None)
-            st.session_state.pop("sunum_kayitli_yetkili_sec", None)
-            for k_sil in ["sunum_hedef_firma_inp", "sunum_hedef_yetkili_inp", "sunum_hedef_konum_inp", "sunum_giris_metni_inp", "sunum_ozel_not_inp", "karizmatik_mail_metin", "sunum_crm_not_kutusu", "mail_konu_kutu"]:
+            for anahtar_s in list(st.session_state.keys()):
+                if anahtar_s.startswith("sunum_kayitli_yetkili_sec") or anahtar_s.startswith("sunum_hedef_yetkili_inp"):
+                    st.session_state.pop(anahtar_s, None)
+            for k_sil in ["sunum_hedef_firma_inp", "sunum_hedef_konum_inp", "sunum_giris_metni_inp", "sunum_ozel_not_inp", "karizmatik_mail_metin", "sunum_crm_not_kutusu", "mail_konu_kutu"]:
                 st.session_state.pop(k_sil, None)
-
-        def _yetkili_kutusunu_sifirla():
-            st.session_state.pop("sunum_hedef_yetkili_inp", None)
 
         st.subheader("1️⃣ Hedef Müşteri & Kapsam Seçimi")
         secilen_etiket = st.selectbox(
@@ -2962,7 +2962,7 @@ if st.session_state["aktif_ekran"] == "sunum":
             on_change=_sunum_kutularini_sifirla
         )
 
-        yuklenen_on = st.session_state.get("yuklenen_arsiv", {})
+        yuklenen = st.session_state.get("yuklenen_arsiv", {})
         varsayilan_firma_ad = ""
         varsayilan_konum = ""
         secili_firma_yetkilileri = []
@@ -2976,15 +2976,21 @@ if st.session_state["aktif_ekran"] == "sunum":
             varsayilan_konum = f"{sec_f_obj.get('ilce', '')} / {sec_f_obj.get('il', '')}".strip(" /")
             secili_firma_yetkilileri, secili_firma_crm_notu = nottan_yetkilileri_ayir(sec_f_obj.get("notlar"))
 
-        if yuklenen_on:
-            if yuklenen_on.get("yetkili_listesi"):
-                secili_firma_yetkilileri = yuklenen_on.get("yetkili_listesi")
-            elif yuklenen_on.get("yetkili") and yuklenen_on.get("yetkili") != "Bakım, Onarım ve Yönetim Birimi":
-                secili_firma_yetkilileri = [{"ad": yuklenen_on.get("yetkili"), "unvan": "", "tel": "", "email": ""}]
-            if yuklenen_on.get("crm_notu") is not None:
-                secili_firma_crm_notu = yuklenen_on.get("crm_notu")
+        if yuklenen:
+            varsayilan_firma_ad = yuklenen.get("firma_adi", varsayilan_firma_ad)
+            varsayilan_konum = yuklenen.get("konum", varsayilan_konum)
+            if yuklenen.get("yetkili_listesi"):
+                secili_firma_yetkilileri = yuklenen.get("yetkili_listesi")
+            elif yuklenen.get("yetkili") and yuklenen.get("yetkili") != "Bakım, Onarım ve Yönetim Birimi":
+                secili_firma_yetkilileri = [{"ad": yuklenen.get("yetkili"), "unvan": "", "tel": "", "email": ""}]
+            if yuklenen.get("crm_notu") is not None:
+                secili_firma_crm_notu = yuklenen.get("crm_notu")
+
+        # Her firma için benzersiz anahtar kullanarak eski firmanın yetkili listesinin kesinlikle karışmamasını sağla
+        firma_benzersiz_kod = ascii_normalize(varsayilan_firma_ad or secilen_etiket)[:25] or "elle"
 
         secilen_yetkili_hazir = ""
+        sec_y_etiket = "yok"
         if secili_firma_yetkilileri:
             y_secenekler = [
                 f"{y.get('ad', '')} ({y.get('unvan')})" if y.get("unvan") else y.get("ad", "")
@@ -2993,44 +2999,42 @@ if st.session_state["aktif_ekran"] == "sunum":
             sec_y_etiket = st.selectbox(
                 "👤 Kayıtlı Yetkili Kişi Seçin:",
                 y_secenekler,
-                key="sunum_kayitli_yetkili_sec",
-                on_change=_yetkili_kutusunu_sifirla
+                key=f"sunum_kayitli_yetkili_sec_{firma_benzersiz_kod}"
             )
             if sec_y_etiket != "✍️ Farklı Bir Yetkili / Birim Yaz":
                 sec_y_obj = secili_firma_yetkilileri[y_secenekler.index(sec_y_etiket)]
                 secilen_yetkili_hazir = sec_y_obj.get("ad", "")
         else:
-            secilen_yetkili_hazir = yuklenen_on.get("yetkili", "Bakım, Onarım ve Yönetim Birimi") if yuklenen_on else "Bakım, Onarım ve Yönetim Birimi"
+            secilen_yetkili_hazir = yuklenen.get("yetkili", "Bakım, Onarım ve Yönetim Birimi") if yuklenen else "Bakım, Onarım ve Yönetim Birimi"
 
-
-
-
-        yuklenen = st.session_state.get("yuklenen_arsiv", {})
-        if yuklenen:
-            varsayilan_firma_ad = yuklenen.get("firma_adi", varsayilan_firma_ad)
-            varsayilan_konum = yuklenen.get("konum", varsayilan_konum)
-            varsayilan_yetkili = yuklenen.get("yetkili", "Bakım, Onarım ve Yönetim Birimi")
-            varsayilan_giris_metni = yuklenen.get("giris_metni", (
-                "Buluş Otomasyon olarak hedefimiz; işletmenizin üretim faaliyetlerini kesintisiz sürdürmesini "
-                "ve maksimum verimlilikle çalışmasını sağlamaktır. Endüstriyel makina ve tezgahlarınızın "
-                "elektronik kart, motor sürücü ve PLC sistemlerinin bakım, onarım ve testlerini en hızlı "
-                "şekilde gerçekleştirerek üretim duruşlarınızı ve maliyet kayıplarınızı en aza indiriyoruz."
-            ))
-            varsayilan_ozel_not = yuklenen.get("ozel_not", "")
+        if yuklenen and yuklenen.get("yetkili"):
+            varsayilan_yetkili = yuklenen.get("yetkili")
+        elif sec_y_etiket == "✍️ Farklı Bir Yetkili / Birim Yaz":
+            varsayilan_yetkili = ""
         else:
             varsayilan_yetkili = secilen_yetkili_hazir if secilen_yetkili_hazir else "Bakım, Onarım ve Yönetim Birimi"
 
-            varsayilan_giris_metni = (
-                "Buluş Otomasyon olarak hedefimiz; işletmenizin üretim faaliyetlerini kesintisiz sürdürmesini "
-                "ve maksimum verimlilikle çalışmasını sağlamaktır. Endüstriyel makina ve tezgahlarınızın "
-                "elektronik kart, motor sürücü ve PLC sistemlerinin bakım, onarım ve testlerini en hızlı "
-                "şekilde gerçekleştirerek üretim duruşlarınızı ve maliyet kayıplarınızı en aza indiriyoruz."
-            )
-            varsayilan_ozel_not = ""
+        yetkili_input_key = f"sunum_hedef_yetkili_inp_{firma_benzersiz_kod}_{ascii_normalize(sec_y_etiket)[:20]}"
+        hedef_yetkili = st.text_input(
+            "👤 Hitap Edilecek Yetkili / Birim:",
+            value=varsayilan_yetkili,
+            key=yetkili_input_key,
+            placeholder="Listeden seçin veya doğrudan elle yazın..."
+        )
 
-        hedef_firma = st.text_input("🏭 Hedef Firma Adı:", value=varsayilan_firma_ad, placeholder="Örn: ABC Metal Sanayi A.Ş.")
-        hedef_yetkili = st.text_input("👤 Hitap Edilecek Yetkili / Birim:", value=varsayilan_yetkili, key="sunum_hedef_yetkili_inp", placeholder="Listeden seçin veya doğrudan elle yazın...")
-        hedef_konum = st.text_input("📍 Firma Lokasyonu:", value=varsayilan_konum, placeholder="Örn: Tuzla / İstanbul")
+        varsayilan_giris_metni = yuklenen.get("giris_metni") if yuklenen else (
+            "Buluş Otomasyon olarak hedefimiz; işletmenizin üretim faaliyetlerini kesintisiz sürdürmesini "
+            "ve maksimum verimlilikle çalışmasını sağlamaktır. Endüstriyel makina ve tezgahlarınızın "
+            "elektronik kart, motor sürücü ve PLC sistemlerinin bakım, onarım ve testlerini en hızlı "
+            "şekilde gerçekleştirerek üretim duruşlarınızı ve maliyet kayıplarınızı en aza indiriyoruz."
+        )
+        varsayilan_ozel_not = yuklenen.get("ozel_not", "") if yuklenen else ""
+
+        hedef_firma = st.text_input("🏭 Hedef Firma Adı:", value=varsayilan_firma_ad, placeholder="Örn: ABC Metal Sanayi A.Ş.", key=f"sunum_hedef_firma_inp_{firma_benzersiz_kod}")
+        hedef_konum = st.text_input("📍 Firma Lokasyonu:", value=varsayilan_konum, placeholder="Örn: Tuzla / İstanbul", key=f"sunum_hedef_konum_inp_{firma_benzersiz_kod}")
+
+
+
 
         if secilen_etiket == "✍️ Elle Yeni Firma Bilgisi Gir":
             with st.expander("💾 Bu Yeni Firmayı CRM Üst Klasörüne Kaydet", expanded=False):
