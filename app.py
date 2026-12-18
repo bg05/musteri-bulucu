@@ -2963,8 +2963,6 @@ if st.session_state["aktif_ekran"] == "sunum":
             secili_firma_yetkilileri, secili_firma_crm_notu = nottan_yetkilileri_ayir(sec_f_obj.get("notlar"))
 
 
-
-
         secilen_yetkili_hazir = ""
         if secili_firma_yetkilileri:
             y_secenekler = [
@@ -2975,6 +2973,18 @@ if st.session_state["aktif_ekran"] == "sunum":
             if sec_y_etiket != "✍️ Farklı Bir Yetkili / Birim Yaz":
                 sec_y_obj = secili_firma_yetkilileri[y_secenekler.index(sec_y_etiket)]
                 secilen_yetkili_hazir = sec_y_obj.get("ad", "")
+
+            # Açılır listeden yetkili veya "Farklı Bir Yetkili Yaz" seçildiğinde alttaki yazma kutusunu anında güncelle
+            y_imza = f"{secilen_etiket}_{sec_y_etiket}"
+            if st.session_state.get("son_yetkili_secim_imzasi") != y_imza:
+                st.session_state["sunum_hedef_yetkili_inp"] = secilen_yetkili_hazir if secilen_yetkili_hazir else ""
+                st.session_state["son_yetkili_secim_imzasi"] = y_imza
+        else:
+            if st.session_state.get("son_yetkili_secim_imzasi") != f"{secilen_etiket}_yok":
+                st.session_state["sunum_hedef_yetkili_inp"] = yuklenen.get("yetkili", "Bakım, Onarım ve Yönetim Birimi") if yuklenen else "Bakım, Onarım ve Yönetim Birimi"
+                st.session_state["son_yetkili_secim_imzasi"] = f"{secilen_etiket}_yok"
+
+
 
 
         yuklenen = st.session_state.get("yuklenen_arsiv", {})
@@ -3001,7 +3011,7 @@ if st.session_state["aktif_ekran"] == "sunum":
             varsayilan_ozel_not = ""
 
         hedef_firma = st.text_input("🏭 Hedef Firma Adı:", value=varsayilan_firma_ad, placeholder="Örn: ABC Metal Sanayi A.Ş.")
-        hedef_yetkili = st.text_input("👤 Hitap Edilecek Yetkili / Birim:", value=varsayilan_yetkili)
+        hedef_yetkili = st.text_input("👤 Hitap Edilecek Yetkili / Birim:", value=varsayilan_yetkili, key="sunum_hedef_yetkili_inp", placeholder="Listeden seçin veya doğrudan elle yazın...")
         hedef_konum = st.text_input("📍 Firma Lokasyonu:", value=varsayilan_konum, placeholder="Örn: Tuzla / İstanbul")
 
         if secilen_etiket == "✍️ Elle Yeni Firma Bilgisi Gir":
