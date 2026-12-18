@@ -2828,15 +2828,21 @@ if st.session_state["aktif_ekran"] == "sunum":
         st.subheader("1️⃣ Hedef Müşteri & Kapsam Seçimi")
         secilen_etiket = st.selectbox("🏢 CRM'den Firma Seçin veya Elle Girin:", firma_secenekleri)
 
+
         varsayilan_firma_ad = ""
         varsayilan_konum = ""
         secili_firma_yetkilileri = []
+        secili_firma_crm_notu = ""
+        sec_f_obj = None
         if secilen_etiket != "✍️ Elle Yeni Firma Bilgisi Gir":
             idx_f = firma_secenekleri.index(secilen_etiket) - 1
             sec_f_obj = gercek_firmalar[idx_f]
             varsayilan_firma_ad = sec_f_obj.get("firma_adi", "")
             varsayilan_konum = f"{sec_f_obj.get('ilce', '')} / {sec_f_obj.get('il', '')}".strip(" /")
-            secili_firma_yetkilileri, _ = nottan_yetkilileri_ayir(sec_f_obj.get("notlar"))
+            secili_firma_yetkilileri, secili_firma_crm_notu = nottan_yetkilileri_ayir(sec_f_obj.get("notlar"))
+
+
+
 
         secilen_yetkili_hazir = ""
         if secili_firma_yetkilileri:
@@ -3623,6 +3629,30 @@ if st.session_state["aktif_ekran"] == "sunum":
             key="karizmatik_mail_metin"
         )
 
+        # Firma değiştiğinde veya arşivden kayıt yüklendiğinde CRM not kutusunu otomatik güncelle
+        aktif_crm_not_kaynak = yuklenen.get("crm_notu") if yuklenen.get("crm_notu") is not None else secili_firma_crm_notu
+        if st.session_state.get("son_crm_not_etiketi") != f"{secilen_etiket}_{bool(yuklenen)}":
+            st.session_state["sunum_crm_not_kutusu"] = aktif_crm_not_kaynak
+            st.session_state["son_crm_not_etiketi"] = f"{secilen_etiket}_{bool(yuklenen)}"
+
+        st.markdown(
+            """
+            <style>
+            textarea[aria-label="📋 Firmaya Ait Kayıtlı CRM Notu (Sağ alt köşeden aşağı uzatabilirsiniz):"] {
+                resize: vertical !important;
+                min-height: 95px !important;
+            }
+            </style>
+            """,
+            unsafe_allow_html=True
+        )
+        duzenlenen_crm_notu = st.text_area(
+            "📋 Firmaya Ait Kayıtlı CRM Notu (Sağ alt köşeden aşağı uzatabilirsiniz):",
+            height=105,
+            key="sunum_crm_not_kutusu",
+            placeholder="Bu firmaya ait CRM kartında kayıtlı özel not bulunmuyor. Buraya yazıp kaydettiğinizde hem bulut arşive hem de firma kartına kaydedilir..."
+        )
+
         if st.button("💾 Sunumu & E-Postayı Bulut Arşive Kaydet", type="primary", use_container_width=True, key="btn_arsiv_kaydet"):
             import json
             kayit_zamani_str = (datetime.utcnow() + timedelta(hours=3)).strftime("%d.%m.%Y %H:%M")
@@ -3634,7 +3664,8 @@ if st.session_state["aktif_ekran"] == "sunum":
                 "hizmetler": secilen_hizmetler,
                 "ozel_not": ozel_not.strip(),
                 "konu": duzenlenen_konu.strip(),
-                "mail_metni": mail_icerik_metni.strip()
+                "mail_metni": mail_icerik_metni.strip(),
+                "crm_notu": duzenlenen_crm_notu.strip()
             }
             arsiv_satiri = {
                 "place_id": f"arsiv_{int(time.time() * 1000)}",
@@ -3654,8 +3685,14 @@ if st.session_state["aktif_ekran"] == "sunum":
                 "notlar": json.dumps(arsiv_paketi, ensure_ascii=False)
             }
             supabase.table("firmalar").upsert([arsiv_satiri], on_conflict="place_id").execute()
+
+            # Eğer CRM'den kayıtlı bir firma seçiliyse, o firmanın kendi kartındaki notunu da güncel tut
+            if sec_f_obj is not None and duzenlenen_crm_notu.strip() != secili_firma_crm_notu.strip():
+                guncel_firma_not_tam = yetkililerle_not_birlestir(secili_firma_yetkilileri, duzenlenen_crm_notu.strip())
+                supabase.table("firmalar").update({"notlar": guncel_firma_not_tam}).eq("id", sec_f_obj["id"]).execute()
+
             st.session_state.pop("yuklenen_arsiv", None)
-            st.success(f"✅ '{gorunen_firma}' için sunum ve e-posta kaydı Supabase bulut arşivine eklendi!")
+            st.success(f"✅ '{gorunen_firma}' için sunum, e-posta ve firma notu Supabase bulut arşivine kaydedildi!")
             time.sleep(0.8)
             st.rerun()
 
