@@ -2981,7 +2981,9 @@ if st.session_state["aktif_ekran"] == "sunum":
                 st.session_state["son_yetkili_secim_imzasi"] = y_imza
         else:
             if st.session_state.get("son_yetkili_secim_imzasi") != f"{secilen_etiket}_yok":
-                st.session_state["sunum_hedef_yetkili_inp"] = yuklenen.get("yetkili", "Bakım, Onarım ve Yönetim Birimi") if yuklenen else "Bakım, Onarım ve Yönetim Birimi"
+                _yuklenen_gecici = st.session_state.get("yuklenen_arsiv", {})
+                st.session_state["sunum_hedef_yetkili_inp"] = _yuklenen_gecici.get("yetkili", "Bakım, Onarım ve Yönetim Birimi") if _yuklenen_gecici else "Bakım, Onarım ve Yönetim Birimi"
+
                 st.session_state["son_yetkili_secim_imzasi"] = f"{secilen_etiket}_yok"
 
 
