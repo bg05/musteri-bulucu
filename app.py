@@ -2080,14 +2080,42 @@ else:
         and (sec_ilce == "Tümü" or (k.get("ilce") or "Merkez") == sec_ilce)
         and (sec_ak == "Tümü" or (k.get("alt_klasor") or "Genel").strip() == sec_ak)
     ]
-    klasor_ici_arama = st.text_input(f"🔍 '{konum_yolu}' İçinde Kelime Ara:", key="kayitli_kelime_arama")
+
+    ara_c1, ara_c2 = st.columns((2.6, 1.8))
+    with ara_c1:
+        klasor_ici_arama = st.text_input("🔍 Firma, Yetkili, Telefon, Adres veya Not Ara:", placeholder="Aranacak kelimeyi yazın...", key="kayitli_kelime_arama")
+    with ara_c2:
+        arama_kapsami = st.radio(
+            "🎯 Arama Kapsamı:",
+            ["📂 Bu Klasörde Ara", "🌐 Tüm Klasörlerde Ara"],
+            horizontal=True,
+            key="kayitli_arama_kapsami"
+        )
+
     if klasor_ici_arama.strip():
         aranan_k = ascii_normalize(klasor_ici_arama)
-        filtrelenmis = [k for k in bolge_filtrelenmis if aranan_k in ascii_normalize(f"{k.get('firma_adi', '')} {k.get('adres', '')} {k.get('telefon', '')} {k.get('notlar', '')}")]
+        if arama_kapsami == "🌐 Tüm Klasörlerde Ara":
+            taranacak_havuz = [
+                k for k in tum_kayitlar
+                if k.get("durum") not in ("SabitKonum", "AlarmAjanda", "SunumArsiv")
+            ]
+        else:
+            taranacak_havuz = bolge_filtrelenmis
+
+        filtrelenmis = [
+            k for k in taranacak_havuz
+            if aranan_k in ascii_normalize(f"{k.get('firma_adi', '')} {k.get('adres', '')} {k.get('telefon', '')} {k.get('email', '')} {k.get('notlar', '')}")
+        ]
     else:
         filtrelenmis = bolge_filtrelenmis
 
-    st.title(f"{baslik_ikon} | {konum_yolu} ({len(filtrelenmis)} Firma)")
+    if klasor_ici_arama.strip() and arama_kapsami == "🌐 Tüm Klasörlerde Ara":
+        st.title(f"🌐 Tüm Klasörlerde Arama Sonucu ({len(filtrelenmis)} Firma)")
+    else:
+        st.title(f"{baslik_ikon} | {konum_yolu} ({len(filtrelenmis)} Firma)")
+
+
+
 
     if not filtrelenmis:
         st.info("Bu klasörde firma bulunamadı.")
