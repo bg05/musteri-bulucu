@@ -2765,11 +2765,24 @@ if st.session_state["aktif_ekran"] == "sunum":
 
         varsayilan_firma_ad = ""
         varsayilan_konum = ""
+        secili_firma_yetkilileri = []
         if secilen_etiket != "✍️ Elle Yeni Firma Bilgisi Gir":
             idx_f = firma_secenekleri.index(secilen_etiket) - 1
             sec_f_obj = gercek_firmalar[idx_f]
             varsayilan_firma_ad = sec_f_obj.get("firma_adi", "")
             varsayilan_konum = f"{sec_f_obj.get('ilce', '')} / {sec_f_obj.get('il', '')}".strip(" /")
+            secili_firma_yetkilileri, _ = nottan_yetkilileri_ayir(sec_f_obj.get("notlar"))
+
+        secilen_yetkili_hazir = ""
+        if secili_firma_yetkilileri:
+            y_secenekler = [
+                f"{y.get('ad', '')} ({y.get('unvan')})" if y.get("unvan") else y.get("ad", "")
+                for y in secili_firma_yetkilileri
+            ] + ["✍️ Farklı Bir Yetkili / Birim Yaz"]
+            sec_y_etiket = st.selectbox("👤 Kayıtlı Yetkili Kişi Seçin:", y_secenekler, key="sunum_kayitli_yetkili_sec")
+            if sec_y_etiket != "✍️ Farklı Bir Yetkili / Birim Yaz":
+                sec_y_obj = secili_firma_yetkilileri[y_secenekler.index(sec_y_etiket)]
+                secilen_yetkili_hazir = sec_y_obj.get("ad", "")
 
 
         yuklenen = st.session_state.get("yuklenen_arsiv", {})
@@ -2785,7 +2798,8 @@ if st.session_state["aktif_ekran"] == "sunum":
             ))
             varsayilan_ozel_not = yuklenen.get("ozel_not", "")
         else:
-            varsayilan_yetkili = "Bakım, Onarım ve Yönetim Birimi"
+            varsayilan_yetkili = secilen_yetkili_hazir if secilen_yetkili_hazir else "Bakım, Onarım ve Yönetim Birimi"
+
             varsayilan_giris_metni = (
                 "Buluş Otomasyon olarak hedefimiz; işletmenizin üretim faaliyetlerini kesintisiz sürdürmesini "
                 "ve maksimum verimlilikle çalışmasını sağlamaktır. Endüstriyel makina ve tezgahlarınızın "
@@ -2870,9 +2884,15 @@ if st.session_state["aktif_ekran"] == "sunum":
                             "web_sitesi": "",
                             "enlem": f_lat,
                             "boylam": f_lon,
+
                             "durum": hedef_durum_kodu,
-                            "notlar": f"Yetkili: {hedef_yetkili.strip()}" if hedef_yetkili.strip() else ""
+                            "notlar": yetkililerle_not_birlestir(
+                                [{"ad": hedef_yetkili.strip(), "unvan": "", "tel": s_firma_tel.strip(), "email": s_firma_mail.strip()}]
+                                if hedef_yetkili.strip() and hedef_yetkili.strip() != "Bakım, Onarım ve Yönetim Birimi" else [],
+                                ""
+                            )
                         }
+
                         supabase.table("firmalar").upsert([yeni_crm_firma], on_conflict="place_id").execute()
                         klasor_gorunen = sunum_ust_kl_map.get(hedef_durum_kodu, hedef_durum_kodu)
                         st.success(f"✅ '{hedef_firma.strip()}' firması doğrudan sol menüdeki '{klasor_gorunen}' üst klasörüne kaydedildi!")
