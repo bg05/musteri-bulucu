@@ -2577,31 +2577,46 @@ else:
                 if kutu_key not in st.session_state or st.session_state[kutu_key] > toplam_sayfa:
                     st.session_state[kutu_key] = st.session_state[sayfa_anahtari]
 
+                def _sayfa_git(fark_degeri, s_key, k_key):
+                    hedef_no = st.session_state[s_key] + fark_degeri
+                    st.session_state[s_key] = hedef_no
+                    st.session_state[k_key] = hedef_no
+
+                def _kutu_degisti(s_key, k_key):
+                    st.session_state[s_key] = st.session_state[k_key]
+
                 sp_c1, sp_c2, sp_c3 = st.columns((1.1, 2.2, 1.1))
                 with sp_c1:
                     st.write("")
-                    if st.button("⬅️ Önceki Sayfa", disabled=(st.session_state[sayfa_anahtari] <= 1), key=f"prev_{sayfa_anahtari}", use_container_width=True):
-                        yeni_no = st.session_state[sayfa_anahtari] - 1
-                        st.session_state[sayfa_anahtari] = yeni_no
-                        st.session_state[kutu_key] = yeni_no
-                        st.rerun()
+                    st.button(
+                        "⬅️ Önceki Sayfa",
+                        disabled=(st.session_state[sayfa_anahtari] <= 1),
+                        key=f"prev_{sayfa_anahtari}",
+                        on_click=_sayfa_git,
+                        args=(-1, sayfa_anahtari, kutu_key),
+                        use_container_width=True
+                    )
                 with sp_c2:
-                    secilen_sayfa_no = st.selectbox(
+                    st.selectbox(
                         f"📄 Sayfa Seçin (Toplam {toplam_sayfa} Sayfa • {toplam_kayit_sayisi} Firma):",
                         options=list(range(1, toplam_sayfa + 1)),
                         format_func=lambda s: f"{s}. Sayfa ({(s-1)*sayfa_boyutu + 1} - {min(s*sayfa_boyutu, toplam_kayit_sayisi)}. Kayıtlar)",
-                        key=kutu_key
+                        key=kutu_key,
+                        on_change=_kutu_degisti,
+                        args=(sayfa_anahtari, kutu_key)
                     )
-                    if secilen_sayfa_no != st.session_state[sayfa_anahtari]:
-                        st.session_state[sayfa_anahtari] = secilen_sayfa_no
-                        st.rerun()
                 with sp_c3:
                     st.write("")
-                    if st.button("Sonraki Sayfa ➡️", disabled=(st.session_state[sayfa_anahtari] >= toplam_sayfa), key=f"next_{sayfa_anahtari}", use_container_width=True):
-                        yeni_no = st.session_state[sayfa_anahtari] + 1
-                        st.session_state[sayfa_anahtari] = yeni_no
-                        st.session_state[kutu_key] = yeni_no
-                        st.rerun()
+                    st.button(
+                        "Sonraki Sayfa ➡️",
+                        disabled=(st.session_state[sayfa_anahtari] >= toplam_sayfa),
+                        key=f"next_{sayfa_anahtari}",
+                        on_click=_sayfa_git,
+                        args=(1, sayfa_anahtari, kutu_key),
+                        use_container_width=True
+                    )
+
+
 
 
             baslangic_idx = (st.session_state[sayfa_anahtari] - 1) * sayfa_boyutu
