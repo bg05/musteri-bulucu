@@ -2773,17 +2773,33 @@ else:
                     ed_ad = ed_c1.text_input("Firma Adı:", value=firma.get("firma_adi", ""), key=f"ed_ad_{firma['id']}")
                     ed_il = ed_c2.text_input("İl:", value=firma.get("il", ""), key=f"ed_il_{firma['id']}")
                     ed_ilce = ed_c3.text_input("İlçe:", value=firma.get("ilce", ""), key=f"ed_ic_{firma['id']}")
-                    ed_c4, ed_c5 = st.columns((2, 1))
+                    ed_c4, ed_c5, ed_c6 = st.columns((2.2, 1.1, 1.3))
                     ed_adr = ed_c4.text_input("Açık Adres:", value=firma.get("adres", ""), key=f"ed_adr_{firma['id']}")
                     ed_tel = ed_c5.text_input("Telefon:", value=firma.get("telefon", ""), key=f"ed_tel_{firma['id']}")
+                    ed_mail = ed_c6.text_input("E-Posta:", value=firma.get("email", ""), key=f"ed_mail_{firma['id']}")
                     if st.button("💾 Değişiklikleri Kaydet", key=f"btn_ed_{firma['id']}"):
                         u_lat, u_lon = firma.get("enlem"), firma.get("boylam")
                         if ed_adr.strip() != firma.get("adres", "").strip():
                             bul_u = tekil_harita_sorgusu(f"{ed_ad.strip()} {ed_adr.strip()}") or tekil_harita_sorgusu(ed_adr.strip())
                             if bul_u and bul_u[0].get("latitude"):
                                 u_lat, u_lon = bul_u[0].get("latitude"), bul_u[0].get("longitude")
-                        supabase.table("firmalar").update({"firma_adi": ed_ad.strip(), "il": ed_il.strip(), "ilce": ed_ilce.strip(), "bolge": ed_ilce.strip(), "adres": ed_adr.strip(), "telefon": ed_tel.strip(), "enlem": u_lat, "boylam": u_lon}).eq("id", firma["id"]).execute()
+                        korunan_not_ve_yetkililer = yetkililerle_not_birlestir(yetkili_listesi_kart, temiz_not_metni)
+                        supabase.table("firmalar").update({
+                            "firma_adi": ed_ad.strip(),
+                            "il": ed_il.strip(),
+                            "ilce": ed_ilce.strip(),
+                            "bolge": ed_ilce.strip(),
+                            "adres": ed_adr.strip(),
+                            "telefon": ed_tel.strip(),
+                            "email": ed_mail.strip() or "Yok",
+                            "enlem": u_lat,
+                            "boylam": u_lon,
+                            "notlar": korunan_not_ve_yetkililer
+                        }).eq("id", firma["id"]).execute()
+                        st.success("✅ Firma bilgileri ve yetkili kayıtları korunarak güncellendi!")
+                        time.sleep(0.4)
                         st.rerun()
+
 
 
                     st.divider()
