@@ -2710,6 +2710,90 @@ if st.session_state["aktif_ekran"] == "sunum":
         hedef_yetkili = st.text_input("👤 Hitap Edilecek Yetkili / Birim:", value=varsayilan_yetkili)
         hedef_konum = st.text_input("📍 Firma Lokasyonu:", value=varsayilan_konum, placeholder="Örn: Tuzla / İstanbul")
 
+        if secilen_etiket == "✍️ Elle Yeni Firma Bilgisi Gir":
+            with st.expander("💾 Bu Yeni Firmayı CRM Üst Klasörüne Kaydet", expanded=False):
+                st.caption("Elle yazdığınız bu firmayı sol menüdeki bir Üst Klasöre (Ana Klasör) doğrudan kaydedebilirsiniz:")
+                sunum_ust_kl_map = {
+                    "Kaydedildi": "📁 Kayıtlı Firmalar",
+                    "Görüşüldü": "🤝 Görüşülen Firmalar"
+                }
+                for okl in ozel_ana_klasorler:
+                    sunum_ust_kl_map[okl] = f"🗂️ {okl}"
+
+                s_kl_kodlar = list(sunum_ust_kl_map.keys())
+                s_kl_varsayilan = 0
+                if st.session_state.get("sunum_son_ust_kl") in s_kl_kodlar:
+                    s_kl_varsayilan = s_kl_kodlar.index(st.session_state["sunum_son_ust_kl"])
+
+                sk_c1, sk_c2 = st.columns((1.6, 1.4))
+                sec_sunum_ust_kl = sk_c1.selectbox(
+                    "📂 Kaydedilecek Üst Klasör:",
+                    s_kl_kodlar,
+                    index=s_kl_varsayilan,
+                    format_func=lambda x: sunum_ust_kl_map.get(x, x),
+                    key="sunum_ust_kl_sec"
+                )
+                yeni_sunum_ust_kl = sk_c2.text_input("Veya Yeni Üst Klasör Adı:", placeholder="Örn: Sunum Gönderilenler", key="sunum_yeni_ust_kl")
+
+                sk_det1, sk_det2 = st.columns(2)
+                s_firma_tel = sk_det1.text_input("📞 Telefon (İsteğe Bağlı):", placeholder="Örn: 0216 393 14 04", key="sunum_f_tel")
+                s_firma_mail = sk_det2.text_input("✉️ E-Posta (İsteğe Bağlı):", placeholder="Örn: info@firma.com", key="sunum_f_mail")
+                s_firma_adr = st.text_input("🏢 Açık Adres (İsteğe Bağlı):", placeholder="Örn: Aydınlı Mah. Tuzla / İstanbul", key="sunum_f_adr")
+
+                if st.button("💾 Firmayı Seçili Üst Klasöre Kaydet", type="primary", use_container_width=True, key="btn_sunum_firma_kaydet"):
+                    if not hedef_firma.strip():
+                        st.warning("⚠️ Önce yukarıdaki '🏭 Hedef Firma Adı' kutusunu doldurun.")
+                    else:
+                        hedef_durum_kodu = yeni_sunum_ust_kl.strip() if yeni_sunum_ust_kl.strip() else sec_sunum_ust_kl
+                        if yeni_sunum_ust_kl.strip() and hedef_durum_kodu not in ("Kaydedildi", "Görüşüldü", "SabitKonum", "AlarmAjanda", "SunumArsiv"):
+                            if hedef_durum_kodu not in ozel_ana_klasorler:
+                                ozel_ana_klasorler.append(hedef_durum_kodu)
+                                ana_klasorleri_kaydet(ozel_ana_klasorler)
+                            st.session_state["sunum_son_ust_kl"] = hedef_durum_kodu
+
+                        # Lokasyondan (Örn: Tuzla / İstanbul) İl ve İlçe bilgisini ayır
+                        parca_konum = [p.strip() for p in hedef_konum.split("/") if p.strip()]
+                        if len(parca_konum) >= 2:
+                            kayit_ilce, kayit_il = tr_capitalize(parca_konum[0]), tr_capitalize(parca_konum[1])
+                        elif len(parca_konum) == 1:
+                            kayit_ilce, kayit_il = "Merkez", tr_capitalize(parca_konum[0])
+                        else:
+                            kayit_ilce, kayit_il = "Merkez", "Diğer"
+
+                        # Adres girildiyse harita koordinatını da otomatik bul
+                        f_lat, f_lon = None, None
+                        arama_sorgu = f"{hedef_firma.strip()} {s_firma_adr.strip() or hedef_konum.strip()}".strip()
+                        if arama_sorgu:
+                            harita_bul = tekil_harita_sorgusu(arama_sorgu)
+                            if harita_bul and harita_bul[0].get("latitude"):
+                                f_lat, f_lon = harita_bul[0].get("latitude"), harita_bul[0].get("longitude")
+
+                        yeni_crm_firma = {
+                            "place_id": f"sunum_manuel_{ascii_normalize(hedef_firma)}_{ascii_normalize(kayit_ilce)}",
+                            "firma_adi": hedef_firma.strip(),
+                            "kategori_basligi": kayit_il,
+                            "bolge": kayit_ilce,
+                            "il": kayit_il,
+                            "ilce": kayit_ilce,
+                            "alt_klasor": "Genel",
+                            "telefon": s_firma_tel.strip() or "Yok",
+                            "email": s_firma_mail.strip() or "Yok",
+                            "adres": s_firma_adr.strip() or (hedef_konum.strip() or f"{kayit_ilce}/{kayit_il}"),
+                            "web_sitesi": "",
+                            "enlem": f_lat,
+                            "boylam": f_lon,
+                            "durum": hedef_durum_kodu,
+                            "notlar": f"Yetkili: {hedef_yetkili.strip()}" if hedef_yetkili.strip() else ""
+                        }
+                        supabase.table("firmalar").upsert([yeni_crm_firma], on_conflict="place_id").execute()
+                        klasor_gorunen = sunum_ust_kl_map.get(hedef_durum_kodu, hedef_durum_kodu)
+                        st.success(f"✅ '{hedef_firma.strip()}' firması doğrudan sol menüdeki '{klasor_gorunen}' üst klasörüne kaydedildi!")
+                        time.sleep(0.8)
+                        st.rerun()
+
+
+
+
         giris_metni_duzenle = st.text_area(
             "📝 Ana Tanıtım / Giriş Metni:",
             value=varsayilan_giris_metni,
