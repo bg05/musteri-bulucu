@@ -223,21 +223,27 @@ def tr_capitalize(metin):
 
 import json as _json
 
+
+
 def nottan_yetkilileri_ayir(ham_not):
     """Notlar sütunundan [YETKILILER:...] JSON listesini ve temiz görüşme notunu ayırır."""
-    metin = str(ham_not or "")
-    eslesme = re.match(r"^\[YETKILILER:(.*?)\]\n?(.*)$", metin, flags=re.DOTALL)
-    if eslesme:
-        try:
-            yetkili_listesi = _json.loads(eslesme.group(1))
-            if not isinstance(yetkili_listesi, list):
-                yetkili_listesi = []
-        except Exception:
-            yetkili_listesi = []
-        kalan_not = eslesme.group(2)
-        return yetkili_listesi, kalan_not
-    temiz = re.sub(r"^\[STIL:.*?\]\n?", "", metin, flags=re.DOTALL)
+    metin = str(ham_not or "").lstrip()
+    if metin.startswith("[YETKILILER:"):
+        satirlar = metin.split("\n", 1)
+        ilk_satir = satirlar[0].strip()
+        kalan_not = satirlar[1] if len(satirlar) > 1 else ""
+        if ilk_satir.endswith("]"):
+            json_kismi = ilk_satir[len("[YETKILILER:"):-1]
+            try:
+                yetkili_listesi = _json.loads(json_kismi)
+                if isinstance(yetkili_listesi, list):
+                    return yetkili_listesi, kalan_not
+            except Exception:
+                pass
+    temiz = re.sub(r"^\[STIL:.*?\]\n?", "", str(ham_not or ""), flags=re.DOTALL)
     return [], temiz
+
+
 
 def yetkililerle_not_birlestir(yetkili_listesi, temiz_not):
     """Yetkili listesi ile temiz görüşme notunu veritabanına kaydedilecek tek metne dönüştürür."""
@@ -2669,8 +2675,12 @@ else:
                     yeni_y_unvan = yk_c2.text_input("Ünvan / Birim:", placeholder="Örn: Bakım Müdürü", key=f"ny_unv_{firma['id']}")
                     yeni_y_tel = yk_c3.text_input("Telefon:", placeholder="0532...", key=f"ny_tel_{firma['id']}")
                     yeni_y_mail = yk_c4.text_input("E-Posta:", placeholder="ahmet@...", key=f"ny_mail_{firma['id']}")
+                    
+                    
                     if st.button("➕ Yetkili Kişiyi Kaydet", key=f"btn_ekle_yetkili_{firma['id']}"):
-                        if yeni_y_ad.strip():
+                        if not yeni_y_ad.strip():
+                            st.warning("⚠️ Lütfen en azından Yetkili Adı Soyadı kutusunu doldurun.")
+                        else:
                             guncel_y_listesi = list(yetkili_listesi_kart) + [{
                                 "ad": yeni_y_ad.strip(),
                                 "unvan": yeni_y_unvan.strip(),
@@ -2678,10 +2688,14 @@ else:
                                 "email": yeni_y_mail.strip()
                             }]
                             guncel_n_str = yetkililerle_not_birlestir(guncel_y_listesi, temiz_not_metni)
-                            supabase.table("firmalar").update({"notlar": guncel_n_str}).eq("id", firma["id"]).execute()
-                            st.success(f"✅ {yeni_y_ad.strip()} yetkili olarak eklendi!")
-                            time.sleep(0.4)
-                            st.rerun()
+                            res_y = supabase.table("firmalar").update({"notlar": guncel_n_str}).eq("id", firma["id"]).execute()
+                            if res_y.data:
+                                st.success(f"✅ {yeni_y_ad.strip()} yetkili olarak eklendi!")
+                                time.sleep(0.4)
+                                st.rerun()
+                            else:
+                                st.error("⚠️ Kayıt güncellenemedi (Supabase yanıtı boş döndü).")
+
 
 
 
