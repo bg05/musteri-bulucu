@@ -220,6 +220,36 @@ def tr_capitalize(metin):
         duzeltilmis.append(ilk + geri)
     return " ".join(duzeltilmis)
 
+
+import json as _json
+
+def nottan_yetkilileri_ayir(ham_not):
+    """Notlar sütunundan [YETKILILER:...] JSON listesini ve temiz görüşme notunu ayırır."""
+    metin = str(ham_not or "")
+    eslesme = re.match(r"^\[YETKILILER:(.*?)\]\n?(.*)$", metin, flags=re.DOTALL)
+    if eslesme:
+        try:
+            yetkili_listesi = _json.loads(eslesme.group(1))
+            if not isinstance(yetkili_listesi, list):
+                yetkili_listesi = []
+        except Exception:
+            yetkili_listesi = []
+        kalan_not = eslesme.group(2)
+        return yetkili_listesi, kalan_not
+    temiz = re.sub(r"^\[STIL:.*?\]\n?", "", metin, flags=re.DOTALL)
+    return [], temiz
+
+def yetkililerle_not_birlestir(yetkili_listesi, temiz_not):
+    """Yetkili listesi ile temiz görüşme notunu veritabanına kaydedilecek tek metne dönüştürür."""
+    temiz_liste = [y for y in yetkili_listesi if str(y.get("ad", "")).strip()]
+    if temiz_liste:
+        json_str = _json.dumps(temiz_liste, ensure_ascii=False)
+        return f"[YETKILILER:{json_str}]\n{temiz_not}"
+    return temiz_not
+
+
+
+
 @st.cache_data(ttl=86400)
 def turkiye_tum_il_ilceler():
     try:
@@ -2510,6 +2540,21 @@ else:
                 gorusuldu_mu = (firma.get("durum") == "Görüşüldü")
                 kart_kenar_rengi = "#2ECC71" if gorusuldu_mu else "#E74C3C"
 
+
+
+                yetkili_listesi_kart, temiz_not_metni = nottan_yetkilileri_ayir(firma.get("notlar"))
+                if yetkili_listesi_kart:
+                    yetkili_parcalar = []
+                    for y_kisi in yetkili_listesi_kart:
+                        y_ad = y_kisi.get("ad", "").strip()
+                        y_unvan = f" ({y_kisi.get('unvan').strip()})" if y_kisi.get("unvan", "").strip() else ""
+                        y_iletisim = " / ".join([x for x in [y_kisi.get("tel", "").strip(), y_kisi.get("email", "").strip()] if x])
+                        y_ek = f" [{y_iletisim}]" if y_iletisim else ""
+                        yetkili_parcalar.append(f"<b>{y_ad}</b>{y_unvan}{y_ek}")
+                    yetkili_satir_html = " &nbsp;•&nbsp; ".join(yetkili_parcalar)
+                else:
+                    yetkili_satir_html = "<span style='color: #94A3B8;'>Yok</span>"
+
                 ust_kart_col1, ust_kart_col2 = st.columns((5.2, 1.5))
                 with ust_kart_col1:
                     st.markdown(
@@ -2518,10 +2563,18 @@ else:
                             <h4 style="margin:0 0 5px 0;">{firma['firma_adi']} <span style="font-size:13px; color:gray;">({firma.get('il', '')} / {firma.get('ilce', '')}{ak_rozet})</span></h4>
                             <p style="margin:0; font-size: 14px;">📍 <b>Adres:</b> {firma['adres']}</p>
                             <p style="margin:4px 0 0 0; font-size: 14px;">📞 <b>Tel:</b> {firma['telefon']} &nbsp;|&nbsp; ✉️ <b>Email:</b> {firma['email']}{web_bilgi}</p>
+                            <p style="margin:4px 0 0 0; font-size: 13.5px;">👤 <b>Yetkili:</b> {yetkili_satir_html}</p>
                         </div>
                         """,
                         unsafe_allow_html=True
                     )
+
+
+
+
+
+
+
                 with ust_kart_col2:
                     ana_key = f"ana_rota_chk_{firma['id']}"
                     if ana_key not in st.session_state:
@@ -2539,14 +2592,14 @@ else:
 # 20. PARÇA
 
 
-                temiz_not_metni = re.sub(r"^\[STIL:.*?\]\n?", "", firma.get("notlar") or "", flags=re.DOTALL)
                 c_not, c_aksiyon = st.columns((4.5, 2.2))
                 with c_not:
                     yeni_not = st.text_area("Not:", value=temiz_not_metni, key=f"not_{firma['id']}", height=75, label_visibility="collapsed", placeholder="Görüşme notu yazın...")
                 with c_aksiyon:
                     b_col1, b_col2 = st.columns(2)
                     if b_col1.button("💾 Not Kaydet", key=f"btn_not_{firma['id']}", use_container_width=True):
-                        supabase.table("firmalar").update({"notlar": yeni_not}).eq("id", firma["id"]).execute()
+                        birlestirilmis_not = yetkililerle_not_birlestir(yetkili_listesi_kart, yeni_not)
+                        supabase.table("firmalar").update({"notlar": birlestirilmis_not}).eq("id", firma["id"]).execute()
                         st.toast("✅ Not kaydedildi!")
 
 
@@ -2597,6 +2650,41 @@ else:
                                 u_lat, u_lon = bul_u[0].get("latitude"), bul_u[0].get("longitude")
                         supabase.table("firmalar").update({"firma_adi": ed_ad.strip(), "il": ed_il.strip(), "ilce": ed_ilce.strip(), "bolge": ed_ilce.strip(), "adres": ed_adr.strip(), "telefon": ed_tel.strip(), "enlem": u_lat, "boylam": u_lon}).eq("id", firma["id"]).execute()
                         st.rerun()
+
+
+                    st.divider()
+                    st.markdown("**👤 Firma Yetkili Kişileri (Birden Fazla Ekleyebilirsiniz):**")
+                    if yetkili_listesi_kart:
+                        for y_idx, y_obj in enumerate(yetkili_listesi_kart):
+                            yc1, yc2 = st.columns((4.5, 1))
+                            yc1.markdown(f"• **{y_obj.get('ad', '')}** — {y_obj.get('unvan') or 'Ünvan Belirtilmedi'} | 📞 {y_obj.get('tel') or '-'} | ✉️ {y_obj.get('email') or '-'}")
+                            if yc2.button("🗑️ Sil", key=f"del_yetkili_{firma['id']}_{y_idx}", use_container_width=True):
+                                yeni_y_list = [x for i_x, x in enumerate(yetkili_listesi_kart) if i_x != y_idx]
+                                guncel_n_str = yetkililerle_not_birlestir(yeni_y_list, temiz_not_metni)
+                                supabase.table("firmalar").update({"notlar": guncel_n_str}).eq("id", firma["id"]).execute()
+                                st.rerun()
+
+                    yk_c1, yk_c2, yk_c3, yk_c4 = st.columns((1.5, 1.4, 1.2, 1.4))
+                    yeni_y_ad = yk_c1.text_input("Adı Soyadı*:", placeholder="Örn: Ahmet Yılmaz", key=f"ny_ad_{firma['id']}")
+                    yeni_y_unvan = yk_c2.text_input("Ünvan / Birim:", placeholder="Örn: Bakım Müdürü", key=f"ny_unv_{firma['id']}")
+                    yeni_y_tel = yk_c3.text_input("Telefon:", placeholder="0532...", key=f"ny_tel_{firma['id']}")
+                    yeni_y_mail = yk_c4.text_input("E-Posta:", placeholder="ahmet@...", key=f"ny_mail_{firma['id']}")
+                    if st.button("➕ Yetkili Kişiyi Kaydet", key=f"btn_ekle_yetkili_{firma['id']}"):
+                        if yeni_y_ad.strip():
+                            guncel_y_listesi = list(yetkili_listesi_kart) + [{
+                                "ad": yeni_y_ad.strip(),
+                                "unvan": yeni_y_unvan.strip(),
+                                "tel": yeni_y_tel.strip(),
+                                "email": yeni_y_mail.strip()
+                            }]
+                            guncel_n_str = yetkililerle_not_birlestir(guncel_y_listesi, temiz_not_metni)
+                            supabase.table("firmalar").update({"notlar": guncel_n_str}).eq("id", firma["id"]).execute()
+                            st.success(f"✅ {yeni_y_ad.strip()} yetkili olarak eklendi!")
+                            time.sleep(0.4)
+                            st.rerun()
+
+
+
 
                 if st.session_state.get(f"ai_ozet_{firma['id']}"):
                     st.info(st.session_state[f"ai_ozet_{firma['id']}"])
