@@ -2573,19 +2573,24 @@ else:
                 st.session_state[sayfa_anahtari] = toplam_sayfa
 
             if toplam_sayfa > 1:
+                kutu_key = f"sel_box_{sayfa_anahtari}"
+                if kutu_key not in st.session_state or st.session_state[kutu_key] > toplam_sayfa:
+                    st.session_state[kutu_key] = st.session_state[sayfa_anahtari]
+
                 sp_c1, sp_c2, sp_c3 = st.columns((1.1, 2.2, 1.1))
                 with sp_c1:
                     st.write("")
                     if st.button("⬅️ Önceki Sayfa", disabled=(st.session_state[sayfa_anahtari] <= 1), key=f"prev_{sayfa_anahtari}", use_container_width=True):
-                        st.session_state[sayfa_anahtari] -= 1
+                        yeni_no = st.session_state[sayfa_anahtari] - 1
+                        st.session_state[sayfa_anahtari] = yeni_no
+                        st.session_state[kutu_key] = yeni_no
                         st.rerun()
                 with sp_c2:
                     secilen_sayfa_no = st.selectbox(
                         f"📄 Sayfa Seçin (Toplam {toplam_sayfa} Sayfa • {toplam_kayit_sayisi} Firma):",
                         options=list(range(1, toplam_sayfa + 1)),
-                        index=st.session_state[sayfa_anahtari] - 1,
                         format_func=lambda s: f"{s}. Sayfa ({(s-1)*sayfa_boyutu + 1} - {min(s*sayfa_boyutu, toplam_kayit_sayisi)}. Kayıtlar)",
-                        key=f"sel_box_{sayfa_anahtari}"
+                        key=kutu_key
                     )
                     if secilen_sayfa_no != st.session_state[sayfa_anahtari]:
                         st.session_state[sayfa_anahtari] = secilen_sayfa_no
@@ -2593,7 +2598,9 @@ else:
                 with sp_c3:
                     st.write("")
                     if st.button("Sonraki Sayfa ➡️", disabled=(st.session_state[sayfa_anahtari] >= toplam_sayfa), key=f"next_{sayfa_anahtari}", use_container_width=True):
-                        st.session_state[sayfa_anahtari] += 1
+                        yeni_no = st.session_state[sayfa_anahtari] + 1
+                        st.session_state[sayfa_anahtari] = yeni_no
+                        st.session_state[kutu_key] = yeni_no
                         st.rerun()
 
 
