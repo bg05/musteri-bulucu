@@ -2950,11 +2950,13 @@ if st.session_state["aktif_ekran"] == "sunum":
 
 
 
+        yuklenen_on = st.session_state.get("yuklenen_arsiv", {})
         varsayilan_firma_ad = ""
         varsayilan_konum = ""
         secili_firma_yetkilileri = []
         secili_firma_crm_notu = ""
         sec_f_obj = None
+
         if secilen_etiket != "✍️ Elle Yeni Firma Bilgisi Gir":
             idx_f = firma_secenekleri.index(secilen_etiket) - 1
             sec_f_obj = gercek_firmalar[idx_f]
@@ -2962,8 +2964,17 @@ if st.session_state["aktif_ekran"] == "sunum":
             varsayilan_konum = f"{sec_f_obj.get('ilce', '')} / {sec_f_obj.get('il', '')}".strip(" /")
             secili_firma_yetkilileri, secili_firma_crm_notu = nottan_yetkilileri_ayir(sec_f_obj.get("notlar"))
 
+        # Arşivden kayıt yüklendiyse arşivdeki yetkili listesini ve notları önceliklendir
+        if yuklenen_on:
+            if yuklenen_on.get("yetkili_listesi"):
+                secili_firma_yetkilileri = yuklenen_on.get("yetkili_listesi")
+            elif yuklenen_on.get("yetkili") and yuklenen_on.get("yetkili") != "Bakım, Onarım ve Yönetim Birimi":
+                secili_firma_yetkilileri = [{"ad": yuklenen_on.get("yetkili"), "unvan": "", "tel": "", "email": ""}]
+            if yuklenen_on.get("crm_notu") is not None:
+                secili_firma_crm_notu = yuklenen_on.get("crm_notu")
 
         secilen_yetkili_hazir = ""
+        arsiv_imza_eki = yuklenen_on.get("firma_adi", "") if yuklenen_on else ""
         if secili_firma_yetkilileri:
             y_secenekler = [
                 f"{y.get('ad', '')} ({y.get('unvan')})" if y.get("unvan") else y.get("ad", "")
@@ -2974,17 +2985,15 @@ if st.session_state["aktif_ekran"] == "sunum":
                 sec_y_obj = secili_firma_yetkilileri[y_secenekler.index(sec_y_etiket)]
                 secilen_yetkili_hazir = sec_y_obj.get("ad", "")
 
-            # Açılır listeden yetkili veya "Farklı Bir Yetkili Yaz" seçildiğinde alttaki yazma kutusunu anında güncelle
-            y_imza = f"{secilen_etiket}_{sec_y_etiket}"
+            y_imza = f"{secilen_etiket}_{arsiv_imza_eki}_{sec_y_etiket}"
             if st.session_state.get("son_yetkili_secim_imzasi") != y_imza:
-                st.session_state["sunum_hedef_yetkili_inp"] = secilen_yetkili_hazir if secilen_yetkili_hazir else ""
+                st.session_state["sunum_hedef_yetkili_inp"] = yuklenen_on.get("yetkili") if (yuklenen_on and yuklenen_on.get("yetkili")) else (secilen_yetkili_hazir if secilen_yetkili_hazir else "")
                 st.session_state["son_yetkili_secim_imzasi"] = y_imza
         else:
-            if st.session_state.get("son_yetkili_secim_imzasi") != f"{secilen_etiket}_yok":
-                _yuklenen_gecici = st.session_state.get("yuklenen_arsiv", {})
-                st.session_state["sunum_hedef_yetkili_inp"] = _yuklenen_gecici.get("yetkili", "Bakım, Onarım ve Yönetim Birimi") if _yuklenen_gecici else "Bakım, Onarım ve Yönetim Birimi"
-
-                st.session_state["son_yetkili_secim_imzasi"] = f"{secilen_etiket}_yok"
+            y_imza_yok = f"{secilen_etiket}_{arsiv_imza_eki}_yok"
+            if st.session_state.get("son_yetkili_secim_imzasi") != y_imza_yok:
+                st.session_state["sunum_hedef_yetkili_inp"] = yuklenen_on.get("yetkili", "Bakım, Onarım ve Yönetim Birimi") if yuklenen_on else "Bakım, Onarım ve Yönetim Birimi"
+                st.session_state["son_yetkili_secim_imzasi"] = y_imza_yok
 
 
 
@@ -3801,7 +3810,7 @@ if st.session_state["aktif_ekran"] == "sunum":
                 "crm_notu": duzenlenen_crm_notu.strip()
             }
             arsiv_satiri = {
-                "place_id": f"arsiv_{int(time.time() * 1000)}",
+                "place_id": f"arsiv_firma_{ascii_normalize(gorunen_firma)}",         
                 "firma_adi": gorunen_firma,
                 "kategori_basligi": "SunumArsiv",
                 "bolge": kayit_zamani_str,
