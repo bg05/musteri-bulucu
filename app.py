@@ -2690,9 +2690,8 @@ else:
 
 
 
-
-
-
+                if "sunum_havuzu_idleri" not in st.session_state:
+                    st.session_state["sunum_havuzu_idleri"] = set()
 
                 with ust_kart_col2:
                     ana_key = f"ana_rota_chk_{firma['id']}"
@@ -2703,11 +2702,27 @@ else:
                     else:
                         st.session_state["rota_havuzu_idleri"].discard(firma["id"])
 
+                    sunum_chk_key = f"ana_sunum_chk_{firma['id']}"
+                    if sunum_chk_key not in st.session_state:
+                        st.session_state[sunum_chk_key] = (firma["id"] in st.session_state["sunum_havuzu_idleri"])
+                    if st.checkbox("🎯 Sunuma Seç", key=sunum_chk_key):
+                        st.session_state["sunum_havuzu_idleri"].add(firma["id"])
+                    else:
+                        st.session_state["sunum_havuzu_idleri"].discard(firma["id"])
+
                     gor_etiket = "✅ Görüşüldü" if gorusuldu_mu else "Görüşüldü İşaretle"
                     yeni_gor_durum = st.checkbox(gor_etiket, value=gorusuldu_mu, key=f"gor_chk_{firma['id']}")
                     if yeni_gor_durum != gorusuldu_mu:
                         supabase.table("firmalar").update({"durum": "Görüşüldü" if yeni_gor_durum else "Kaydedildi"}).eq("id", firma["id"]).execute()
                         st.rerun()
+
+
+
+
+
+
+
+
 # 20. PARÇA
 
 
@@ -2887,8 +2902,36 @@ if st.session_state["aktif_ekran"] == "sunum":
     col_sol, col_sag = st.columns((1.1, 1.3))
 
     with col_sol:
+        secilen_sunum_havuzu = [
+            f for f in gercek_firmalar
+            if f.get("id") in st.session_state.get("sunum_havuzu_idleri", set())
+        ]
+        if secilen_sunum_havuzu:
+            with st.container(border=True):
+                sh_ust1, sh_ust2 = st.columns((3.2, 1.3))
+                sh_ust1.markdown(f"**🎯 Seçilen Firmalar ({len(secilen_sunum_havuzu)} Adet) — Tıklayıp Bilgileri Yükleyin:**")
+                if sh_ust2.button("🗑️ Listeyi Temizle", key="btn_sunum_havuz_sifirla", use_container_width=True):
+                    st.session_state["sunum_havuzu_idleri"] = set()
+                    for k_anahtar in list(st.session_state.keys()):
+                        if k_anahtar.startswith("ana_sunum_chk_"):
+                            st.session_state[k_anahtar] = False
+                    st.rerun()
+
+                for sf_item in secilen_sunum_havuzu:
+                    sf_etiket = f"{sf_item.get('firma_adi')} ({sf_item.get('il', '')}/{sf_item.get('ilce', '')})"
+                    sb_c1, sb_c2 = st.columns((4.5, 0.8))
+                    if sb_c1.button(f"🏢 {sf_etiket}", key=f"btn_secili_yukle_{sf_item['id']}", use_container_width=True):
+                        st.session_state["sunum_ana_firma_selectbox"] = sf_etiket
+                        st.session_state.pop("yuklenen_arsiv", None)
+                        st.rerun()
+                    if sb_c2.button("✖️", key=f"btn_secili_cikar_{sf_item['id']}", help="Bu firmayı seçilenlerden çıkar", use_container_width=True):
+                        st.session_state["sunum_havuzu_idleri"].discard(sf_item["id"])
+                        st.session_state[f"ana_sunum_chk_{sf_item['id']}"] = False
+                        st.rerun()
+
         st.subheader("1️⃣ Hedef Müşteri & Kapsam Seçimi")
-        secilen_etiket = st.selectbox("🏢 CRM'den Firma Seçin veya Elle Girin:", firma_secenekleri)
+        secilen_etiket = st.selectbox("🏢 CRM'den Firma Seçin veya Elle Girin:", firma_secenekleri, key="sunum_ana_firma_selectbox")
+
 
 
         varsayilan_firma_ad = ""
