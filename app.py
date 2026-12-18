@@ -2963,10 +2963,14 @@ if st.session_state["aktif_ekran"] == "sunum":
         )
 
         yuklenen = st.session_state.get("yuklenen_arsiv", {})
+
         varsayilan_firma_ad = ""
         varsayilan_konum = ""
         secili_firma_yetkilileri = []
         secili_firma_crm_notu = ""
+        secili_firma_tel = "Yok"
+        secili_firma_email = "Yok"
+        secili_firma_adres = ""
         sec_f_obj = None
 
         if secilen_etiket != "✍️ Elle Yeni Firma Bilgisi Gir":
@@ -2974,7 +2978,13 @@ if st.session_state["aktif_ekran"] == "sunum":
             sec_f_obj = gercek_firmalar[idx_f]
             varsayilan_firma_ad = sec_f_obj.get("firma_adi", "")
             varsayilan_konum = f"{sec_f_obj.get('ilce', '')} / {sec_f_obj.get('il', '')}".strip(" /")
+            secili_firma_tel = sec_f_obj.get("telefon") or "Yok"
+            secili_firma_email = sec_f_obj.get("email") or "Yok"
+            secili_firma_adres = sec_f_obj.get("adres") or ""
             secili_firma_yetkilileri, secili_firma_crm_notu = nottan_yetkilileri_ayir(sec_f_obj.get("notlar"))
+
+
+
 
         if yuklenen:
             varsayilan_firma_ad = yuklenen.get("firma_adi", varsayilan_firma_ad)
@@ -3778,27 +3788,54 @@ if st.session_state["aktif_ekran"] == "sunum":
             height=155,
             key="karizmatik_mail_metin"
         )
+# buradannn
 
-        # Firma değiştiğinde veya arşivden kayıt yüklendiğinde CRM not kutusunu otomatik güncelle
+        # Firmanın genel iletişim ve tüm yetkili kişilerinin özet metnini hazırla
+        iletisim_satirlari = [
+            f"📞 Firma Tel: {secili_firma_tel}  |  ✉️ Firma E-Posta: {secili_firma_email}"
+        ]
+        if secili_firma_adres:
+            iletisim_satirlari.append(f"📍 Adres: {secili_firma_adres}")
+        if secili_firma_yetkilileri:
+            iletisim_satirlari.append("👥 Kayıtlı Yetkili Kişiler:")
+            for idx_y, yk in enumerate(secili_firma_yetkilileri, 1):
+                y_unv = f" ({yk.get('unvan')})" if yk.get("unvan") else ""
+                y_t = yk.get("tel") or "-"
+                y_m = yk.get("email") or "-"
+                iletisim_satirlari.append(f"   {idx_y}. {yk.get('ad', '')}{y_unv} | Tel: {y_t} | E-Posta: {y_m}")
+        else:
+            iletisim_satirlari.append("👥 Kayıtlı Yetkili Kişiler: Yok")
+
+        otomatik_iletisim_ozeti = "\n".join(iletisim_satirlari)
+        aktif_iletisim_kaynak = yuklenen.get("iletisim_ozeti") if yuklenen.get("iletisim_ozeti") is not None else otomatik_iletisim_ozeti
         aktif_crm_not_kaynak = yuklenen.get("crm_notu") if yuklenen.get("crm_notu") is not None else secili_firma_crm_notu
-        if st.session_state.get("son_crm_not_etiketi") != f"{secilen_etiket}_{bool(yuklenen)}":
+
+        degisim_imzasi = f"{secilen_etiket}_{bool(yuklenen)}_{yuklenen.get('firma_adi', '') if yuklenen else ''}"
+        if st.session_state.get("son_crm_not_etiketi") != degisim_imzasi:
+            st.session_state["sunum_iletisim_ozet_kutusu"] = aktif_iletisim_kaynak
             st.session_state["sunum_crm_not_kutusu"] = aktif_crm_not_kaynak
-            st.session_state["son_crm_not_etiketi"] = f"{secilen_etiket}_{bool(yuklenen)}"
+            st.session_state["son_crm_not_etiketi"] = degisim_imzasi
 
         st.markdown(
             """
             <style>
+            textarea[aria-label="📇 Firma İletişim & Tüm Yetkili Kişiler (Bulut Arşive Kaydedilir):"],
             textarea[aria-label="📋 Firmaya Ait Kayıtlı CRM Notu (Sağ alt köşeden aşağı uzatabilirsiniz):"] {
                 resize: vertical !important;
-                min-height: 95px !important;
+                min-height: 85px !important;
             }
             </style>
             """,
             unsafe_allow_html=True
         )
+        duzenlenen_iletisim_ozeti = st.text_area(
+            "📇 Firma İletişim & Tüm Yetkili Kişiler (Bulut Arşive Kaydedilir):",
+            height=115,
+            key="sunum_iletisim_ozet_kutusu"
+        )
         duzenlenen_crm_notu = st.text_area(
             "📋 Firmaya Ait Kayıtlı CRM Notu (Sağ alt köşeden aşağı uzatabilirsiniz):",
-            height=105,
+            height=100,
             key="sunum_crm_not_kutusu",
             placeholder="Bu firmaya ait CRM kartında kayıtlı özel not bulunmuyor. Buraya yazıp kaydettiğinizde hem bulut arşive hem de firma kartına kaydedilir..."
         )
@@ -3809,14 +3846,21 @@ if st.session_state["aktif_ekran"] == "sunum":
             arsiv_paketi = {
                 "firma_adi": gorunen_firma,
                 "yetkili": hedef_yetkili.strip(),
+                "yetkili_listesi": secili_firma_yetkilileri,
                 "konum": hedef_konum.strip(),
                 "giris_metni": giris_metni_duzenle.strip(),
                 "hizmetler": secilen_hizmetler,
                 "ozel_not": ozel_not.strip(),
                 "konu": duzenlenen_konu.strip(),
                 "mail_metni": mail_icerik_metni.strip(),
+                "iletisim_ozeti": duzenlenen_iletisim_ozeti.strip(),
                 "crm_notu": duzenlenen_crm_notu.strip()
             }
+
+
+
+
+
             arsiv_satiri = {
                 "place_id": f"arsiv_firma_{ascii_normalize(gorunen_firma)}",         
                 "firma_adi": gorunen_firma,
