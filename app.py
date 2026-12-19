@@ -4273,70 +4273,14 @@ if st.session_state["aktif_ekran"] == "teklif":
 
     
 
-
-
         st.divider()
-        st.subheader("2️⃣ Teklif Kalemleri & Fiyatlandırma")
-        st.caption("Tabloya tıklayarak yeni satır ekleyebilir, miktar ve birim fiyatları düzenleyebilirsiniz:")
-
-        varsayilan_kalemler = yuklenen_tk.get("kalemler") if (yuklenen_tk and yuklenen_tk.get("kalemler")) else [
-            {"Hizmet / Malzeme Açıklaması": "Endüstriyel Elektronik Kart / Sürücü Arıza Tespiti, Onarımı ve Yük Testi", "Miktar": 1, "Birim": "Adet", "Birim Fiyat": 0.0}
-        ]
-        kalemler_df = pd.DataFrame(varsayilan_kalemler)
-        duzenlenen_kalemler_df = st.data_editor(
-            kalemler_df,
-            num_rows="dynamic",
-            height=130,
-            use_container_width=True,
-            key=f"tk_kalem_editor_{tk_benzersiz}_{bool(yuklenen_tk)}",
-            column_config={
-                "Hizmet / Malzeme Açıklaması": st.column_config.TextColumn("Hizmet / Malzeme Açıklaması", width="large", required=True),
-                "Miktar": st.column_config.NumberColumn("Miktar", min_value=0.0, step=1.0, format="%.2f"),
-                "Birim": st.column_config.SelectboxColumn("Birim", options=["Adet", "Set", "Saat", "Gün", "Hizmet", "Metre"], default="Adet"),
-                "Birim Fiyat": st.column_config.NumberColumn(f"Birim Fiyat ({tk_para})", min_value=0.0, step=50.0, format="%.2f")
-            }
-        )
-
-
-
-
-
-
-
-
-
-        # Hesaplamalar
-        gecerli_kalemler = []
-        ara_toplam = 0.0
-        for _, r_kalem in duzenlenen_kalemler_df.iterrows():
-            aciklama_k = str(r_kalem.get("Hizmet / Malzeme Açıklaması") or "").strip()
-            if not aciklama_k:
-                continue
-            miktar_k = float(r_kalem.get("Miktar") or 0.0)
-            birim_k = str(r_kalem.get("Birim") or "Adet").strip()
-            birim_fiyat_k = float(r_kalem.get("Birim Fiyat") or 0.0)
-            satir_tutar = round(miktar_k * birim_fiyat_k, 2)
-            ara_toplam += satir_tutar
-            gecerli_kalemler.append({
-                "Hizmet / Malzeme Açıklaması": aciklama_k,
-                "Miktar": miktar_k,
-                "Birim": birim_k,
-                "Birim Fiyat": birim_fiyat_k,
-                "Tutar": satir_tutar
-            })
-
+        st.subheader("2️⃣ KDV, İskonto & Ticari Şartlar")
         hesap_c1, hesap_c2 = st.columns(2)
         kdv_secenekleri = [20, 10, 0]
         kdv_idx = kdv_secenekleri.index(int(yuklenen_tk.get("kdv_orani"))) if (yuklenen_tk and int(yuklenen_tk.get("kdv_orani", 20)) in kdv_secenekleri) else 0
         tk_kdv_oran = hesap_c1.selectbox("📊 KDV Oranı (%):", kdv_secenekleri, index=kdv_idx, format_func=lambda x: f"%{x} KDV" if x > 0 else "%0 (KDV Hariç / Muaf)", key=f"tk_kdv_{tk_benzersiz}")
         tk_iskonto = hesap_c2.number_input(f"🏷️ İskonto Tutarı ({tk_para}):", min_value=0.0, value=float(yuklenen_tk.get("iskonto", 0.0)) if yuklenen_tk else 0.0, step=50.0, key=f"tk_isk_{tk_benzersiz}")
 
-        iskontolu_toplam = max(0.0, round(ara_toplam - tk_iskonto, 2))
-        kdv_tutari = round(iskontolu_toplam * (tk_kdv_oran / 100.0), 2)
-        genel_toplam = round(iskontolu_toplam + kdv_tutari, 2)
-
-        st.divider()
-        st.subheader("3️⃣ Ticari Şartlar, Garanti & Müşteri Notu")
         varsayilan_sartlar = yuklenen_tk.get("ticari_sartlar") if yuklenen_tk else (
             "• Teklif Geçerlilik Süresi: Teklif tarihinden itibaren 15 (on beş) iş günüdür.\n"
             "• Teslimat Süresi: Sipariş onayına müteakip 3 - 5 iş günü içerisinde test edilerek teslim edilir.\n"
@@ -4352,7 +4296,57 @@ if st.session_state["aktif_ekran"] == "teklif":
             height=85,
             key=f"tk_crm_not_box_{tk_benzersiz}"
         )
+        tk_kayit_buton_alani = st.empty()
 
+    # Sayfanın alt-orta bölümünde sağdan ve soldan ortalanmış tam genişlikte Teklif Kalemleri Tablosu
+    st.divider()
+    _, orta_tablo_col, _ = st.columns((0.35, 5.3, 0.35))
+    with orta_tablo_col:
+        st.subheader("3️⃣ Teklif Kalemleri & Fiyatlandırma Tablosu")
+        st.caption("Tabloya tıklayarak yeni satır ekleyebilir, açıklama, miktar ve birim fiyatları geniş alanda rahatça düzenleyebilirsiniz:")
+
+        varsayilan_kalemler = yuklenen_tk.get("kalemler") if (yuklenen_tk and yuklenen_tk.get("kalemler")) else [
+            {"Hizmet / Malzeme Açıklaması": "Endüstriyel Elektronik Kart / Sürücü Arıza Tespiti, Onarımı ve Yük Testi", "Miktar": 1, "Birim": "Adet", "Birim Fiyat": 0.0}
+        ]
+        kalemler_df = pd.DataFrame(varsayilan_kalemler)
+        duzenlenen_kalemler_df = st.data_editor(
+            kalemler_df,
+            num_rows="dynamic",
+            height=150,
+            use_container_width=True,
+            key=f"tk_kalem_editor_{tk_benzersiz}_{bool(yuklenen_tk)}",
+            column_config={
+                "Hizmet / Malzeme Açıklaması": st.column_config.TextColumn("Hizmet / Malzeme Açıklaması", width="large", required=True),
+                "Miktar": st.column_config.NumberColumn("Miktar", min_value=0.0, step=1.0, format="%.2f"),
+                "Birim": st.column_config.SelectboxColumn("Birim", options=["Adet", "Set", "Saat", "Gün", "Hizmet", "Metre"], default="Adet"),
+                "Birim Fiyat": st.column_config.NumberColumn(f"Birim Fiyat ({tk_para})", min_value=0.0, step=50.0, format="%.2f")
+            }
+        )
+
+    gecerli_kalemler = []
+    ara_toplam = 0.0
+    for _, r_kalem in duzenlenen_kalemler_df.iterrows():
+        aciklama_k = str(r_kalem.get("Hizmet / Malzeme Açıklaması") or "").strip()
+        if not aciklama_k:
+            continue
+        miktar_k = float(r_kalem.get("Miktar") or 0.0)
+        birim_k = str(r_kalem.get("Birim") or "Adet").strip()
+        birim_fiyat_k = float(r_kalem.get("Birim Fiyat") or 0.0)
+        satir_tutar = round(miktar_k * birim_fiyat_k, 2)
+        ara_toplam += satir_tutar
+        gecerli_kalemler.append({
+            "Hizmet / Malzeme Açıklaması": aciklama_k,
+            "Miktar": miktar_k,
+            "Birim": birim_k,
+            "Birim Fiyat": birim_fiyat_k,
+            "Tutar": satir_tutar
+        })
+
+    iskontolu_toplam = max(0.0, round(ara_toplam - tk_iskonto, 2))
+    kdv_tutari = round(iskontolu_toplam * (tk_kdv_oran / 100.0), 2)
+    genel_toplam = round(iskontolu_toplam + kdv_tutari, 2)
+
+    with tk_kayit_buton_alani:
         if st.button("💾 Teklifi & Müşteri Notunu Bulut Arşive Kaydet", type="primary", use_container_width=True, key="btn_teklif_arsiv_kaydet"):
             gorunen_tk_firma = re.sub(r"\s*\[AI\]\s*", "", tk_firma_adi, flags=re.IGNORECASE).strip() or "Musteri"
             kayit_z_tk = (datetime.utcnow() + timedelta(hours=3)).strftime("%d.%m.%Y %H:%M")
@@ -4397,7 +4391,6 @@ if st.session_state["aktif_ekran"] == "teklif":
             st.success(f"✅ '{gorunen_tk_firma}' için {tk_no.strip()} numaralı teklif bulut arşive kaydedildi!")
             time.sleep(0.8)
             st.rerun()
-        
 
 
     
