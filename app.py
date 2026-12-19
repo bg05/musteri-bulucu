@@ -798,12 +798,12 @@ def kalici_havuz_oku(havuz_pid):
     sonuc_set = set()
     for parca in str(res_h.data[0].get("notlar")).split(","):
         p = parca.strip()
-        if p.isdigit():
-            sonuc_set.add(int(p))
+        if p:
+            sonuc_set.add(p)
     return sonuc_set
 
 def kalici_havuz_kaydet(havuz_pid, id_kumesi):
-    metin_id = ",".join(str(x) for x in sorted(list(id_kumesi)))
+    metin_id = ",".join(str(x).strip() for x in sorted(list(id_kumesi), key=str) if str(x).strip())
     mevcut_h = supabase.table("firmalar").select("id").eq("place_id", havuz_pid).execute()
     if mevcut_h.data:
         supabase.table("firmalar").update({"notlar": metin_id}).eq("place_id", havuz_pid).execute()
@@ -827,8 +827,6 @@ def kalici_havuz_kaydet(havuz_pid, id_kumesi):
         }
         supabase.table("firmalar").insert([veri_hv]).execute()
     st.cache_data.clear()
-
-
 
 
 
