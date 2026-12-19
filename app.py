@@ -3523,6 +3523,9 @@ if st.session_state["aktif_ekran"] == "sunum":
             from docx.shared import Pt, RGBColor, Inches
             from docx.enum.text import WD_ALIGN_PARAGRAPH
             from docx.enum.table import WD_ALIGN_VERTICAL
+
+
+
             from docx.oxml import OxmlElement
             from docx.oxml.ns import qn
 
@@ -4742,66 +4745,43 @@ if st.session_state["aktif_ekran"] == "teklif":
             from docx.oxml import OxmlElement
             from docx.oxml.ns import qn
 
+            p_baslik = doc.add_paragraph()
+            p_baslik.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p_baslik.paragraph_format.space_after = Pt(8)
 
-            ust_tbl = doc.add_table(rows=1, cols=2)
-            ust_tbl.autofit = False
-            tblPr = ust_tbl._tbl.tblPr
-            tblLayout = OxmlElement('w:tblLayout')
-            tblLayout.set(qn('w:type'), 'fixed')
-            tblPr.append(tblLayout)
-
-            # XML düzeyinde kesin hücre genişlikleri (1440 twip = 1 inç)
-            hucre_genislikler = [1440, 8928]
-            for idx_c, gen_twip in enumerate(hucre_genislikler):
-                cell_w = ust_tbl.rows[0].cells[idx_c]
-                tcPr_w = cell_w._tc.get_or_add_tcPr()
-                tcW = OxmlElement('w:tcW')
-                tcW.set(qn('w:w'), str(gen_twip))
-                tcW.set(qn('w:type'), 'dxa')
-                tcPr_w.append(tcW)
-
-
-
-
-            # Tablo kenarlıklarını tamamen kaldır, sadece en altta kurumsal mavi çizgi bırak
-            tblPr = ust_tbl._tbl.tblPr
-            borders = OxmlElement('w:tblBorders')
-            for b_name in ['top', 'left', 'right', 'insideH', 'insideV']:
-                b_el = OxmlElement(f'w:{b_name}')
-                b_el.set(qn('w:val'), 'none')
-                borders.append(b_el)
-            b_bot = OxmlElement('w:bottom')
-            b_bot.set(qn('w:val'), 'single')
-            b_bot.set(qn('w:sz'), '16')
-            b_bot.set(qn('w:color'), '0284C7')
-            borders.append(b_bot)
-            tblPr.append(borders)
-
-
+            # Paragrafın altına kurumsal mavi yatay çizgi ekle
+            pPr = p_baslik._p.get_or_add_pPr()
+            pBdr = OxmlElement('w:pBdr')
+            bottom_bdr = OxmlElement('w:bottom')
+            bottom_bdr.set(qn('w:val'), 'single')
+            bottom_bdr.set(qn('w:sz'), '16')
+            bottom_bdr.set(qn('w:space'), '6')
+            bottom_bdr.set(qn('w:color'), '0284C7')
+            pBdr.append(bottom_bdr)
+            pPr.append(pBdr)
 
             logo_w_buf = teklif_yuvarlak_logo()
-            p_logo_w = ust_tbl.rows[0].cells[0].paragraphs[0]
-            p_logo_w.alignment = WD_ALIGN_PARAGRAPH.LEFT
-            p_logo_w.paragraph_format.space_before = Pt(2)
-            p_logo_w.paragraph_format.space_after = Pt(4)
             if logo_w_buf:
-                p_logo_w.add_run().add_picture(logo_w_buf, width=Inches(0.75))
+                p_baslik.add_run().add_picture(logo_w_buf, width=Inches(0.68))
+                p_baslik.add_run("\n")
 
-            p_baslik = ust_tbl.rows[0].cells[1].paragraphs[0]
-            p_baslik.paragraph_format.space_before = Pt(2)
-            p_baslik.paragraph_format.space_after = Pt(4)
             r1 = p_baslik.add_run("BULUŞ OTOMASYON\n")
             r1.bold = True
             r1.font.size = Pt(18)
             r1.font.color.rgb = RGBColor(15, 23, 42)
+
             r2 = p_baslik.add_run("ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ\n")
             r2.bold = True
-            r2.font.size = Pt(9)
+            r2.font.size = Pt(9.5)
             r2.font.color.rgb = RGBColor(2, 132, 199)
+
             r3 = p_baslik.add_run(f"FİYAT TEKLİF FORMU   |   Teklif No: {tk_no}   |   Tarih: {tk_tarih}")
             r3.bold = True
-            r3.font.size = Pt(9.8)
+            r3.font.size = Pt(10)
             r3.font.color.rgb = RGBColor(51, 65, 85)
+
+
+
 
 
 
