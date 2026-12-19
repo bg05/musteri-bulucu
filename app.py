@@ -1073,6 +1073,9 @@ if st.sidebar.button("🎯 Müşteri Sunum & PDF", use_container_width=True, typ
     st.session_state["aktif_ekran"] = "sunum"
     st.rerun()
 
+if st.sidebar.button("💰 Bakım Onarım Teklifi", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "teklif" else "secondary"):
+    st.session_state["aktif_ekran"] = "teklif"
+    st.rerun()
 
 
 
@@ -4000,3 +4003,7 @@ if st.session_state["aktif_ekran"] == "sunum":
         </div>
         """
         components.html(sabit_ust_ve_onizleme, height=490, scrolling=True)
+
+# BU ASAGIDAKI KOD BAKIM ONARIM TEKLIFI MODULU
+if st.session_state["aktif_ekran"] == "teklif":
+    st.info("💰 Bakım Onarım Teklifi Modülü hazırlanıyor...")
