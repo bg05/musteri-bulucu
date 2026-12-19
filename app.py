@@ -1209,15 +1209,13 @@ if st.session_state["aktif_ekran"] == "home":
    
    
     st.markdown(
-    """
-    <div style="display: flex; align-items: center; gap: 10px; background: rgba(30, 41, 59, 0.65); border-left: 4px solid #00E5FF; padding: 8px 14px; border-radius: 0 8px 8px 0; margin-bottom: 12px;">
-        <span style="font-size: 18px; font-weight: 600; color: #E2E8F0; font-family: 'Segoe UI', sans-serif;">
-            🏠 Ana Sayfa — Canlı Saat, Takvim & Akıllı Alarm
-        </span>
-    </div>
-    """,
-    unsafe_allow_html=True
-)
+        """
+<div style="display: flex; align-items: center; justify-content: center; text-align: center; background: linear-gradient(90deg, rgba(15, 23, 42, 0.85) 0%, rgba(30, 41, 59, 0.9) 50%, rgba(15, 23, 42, 0.85) 100%); border-top: 2px solid #10B981; border-bottom: 2px solid #10B981; padding: 14px 20px; border-radius: 10px; margin-bottom: 16px;">
+<span style="font-size: 25px; font-weight: 800; color: #FFFFFF; letter-spacing: 0.4px; font-family: 'Segoe UI', sans-serif;">💰 Kurumsal Bakım, Onarım & Malzeme Fiyat Teklifi Stüdyosu</span>
+</div>
+""",
+        unsafe_allow_html=True
+    )
 
 
 
@@ -4288,9 +4286,12 @@ if st.session_state["aktif_ekran"] == "teklif":
         st.subheader("3️⃣ Teklif Kalemleri & Fiyatlandırma Tablosu")
         st.caption("Tabloya tıklayarak yeni satır ekleyebilir, açıklama, miktar ve birim fiyatları geniş alanda rahatça düzenleyebilirsiniz:")
 
+
         varsayilan_kalemler = yuklenen_tk.get("kalemler") if (yuklenen_tk and yuklenen_tk.get("kalemler")) else [
-            {"Hizmet / Malzeme Açıklaması": "Endüstriyel Elektronik Kart / Sürücü Arıza Tespiti, Onarımı ve Yük Testi", "Miktar": 1, "Birim": "Adet", "Birim Fiyat": 0.0}
+            {"Hizmet / Malzeme Açıklaması": "Endüstriyel Elektronik Bakım, Onarımı ve Test", "Miktar": 1, "Birim": "Adet", "Birim Fiyat": 0.0}
         ]
+
+
         kalemler_df = pd.DataFrame(varsayilan_kalemler)
         duzenlenen_kalemler_df = st.data_editor(
             kalemler_df,
