@@ -791,6 +791,44 @@ def ana_klasorleri_kaydet(yeni_liste):
     veri_kl = {"place_id": "sabit_ozel_ana_klasorler", "firma_adi": "SABİT - ANA KLASÖRLER", "kategori_basligi": "Sabit", "bolge": "Sabit", "il": "Sabit", "ilce": "Sabit", "alt_klasor": "Sabit", "telefon": "Yok", "email": "Yok", "adres": "Sabit", "web_sitesi": "", "enlem": None, "boylam": None, "durum": "SabitKonum", "notlar": ", ".join(temiz)}
     supabase.table("firmalar").upsert([veri_kl], on_conflict="place_id").execute()
 
+def kalici_havuz_oku(havuz_pid):
+    kayit = next((k for k in tum_kayitlar if k.get("place_id") == havuz_pid), None)
+    if not kayit or not kayit.get("notlar"):
+        return set()
+    sonuc_set = set()
+    for parca in str(kayit.get("notlar")).split(","):
+        p = parca.strip()
+        if p.isdigit():
+            sonuc_set.add(int(p))
+    return sonuc_set
+
+def kalici_havuz_kaydet(havuz_pid, id_kumesi):
+    metin_id = ",".join(str(x) for x in sorted(list(id_kumesi)))
+    veri_hv = {
+        "place_id": havuz_pid,
+        "firma_adi": f"SABİT - {havuz_pid}",
+        "kategori_basligi": "Sabit",
+        "bolge": "Sabit",
+        "il": "Sabit",
+        "ilce": "Sabit",
+        "alt_klasor": "Sabit",
+        "telefon": "Yok",
+        "email": "Yok",
+        "adres": "Sabit",
+        "web_sitesi": "",
+        "enlem": None,
+        "boylam": None,
+        "durum": "SabitKonum",
+        "notlar": metin_id
+    }
+    supabase.table("firmalar").upsert([veri_hv], on_conflict="place_id").execute()
+    st.cache_data.clear()
+
+
+
+
+
+
 kayitli_liste = [k for k in tum_kayitlar if k["durum"] == "Kaydedildi"]
 gorusulen_liste = [k for k in tum_kayitlar if k["durum"] == "Görüşüldü"]
 
@@ -2691,10 +2729,8 @@ else:
                         unsafe_allow_html=True
                     )
 
-
-
-                if "sunum_havuzu_idleri" not in st.session_state:
-                    st.session_state["sunum_havuzu_idleri"] = set()
+                kalici_sunum_set = kalici_havuz_oku("sabit_havuz_sunum")
+                kalici_teklif_set = kalici_havuz_oku("sabit_havuz_teklif")
 
                 with ust_kart_col2:
                     ana_key = f"ana_rota_chk_{firma['id']}"
@@ -2705,13 +2741,30 @@ else:
                     else:
                         st.session_state["rota_havuzu_idleri"].discard(firma["id"])
 
-                    sunum_chk_key = f"ana_sunum_chk_{firma['id']}"
-                    if sunum_chk_key not in st.session_state:
-                        st.session_state[sunum_chk_key] = (firma["id"] in st.session_state["sunum_havuzu_idleri"])
-                    if st.checkbox("🎯 Sunuma Seç", key=sunum_chk_key):
-                        st.session_state["sunum_havuzu_idleri"].add(firma["id"])
-                    else:
-                        st.session_state["sunum_havuzu_idleri"].discard(firma["id"])
+                    sunum_secili_mi = firma["id"] in kalici_sunum_set
+                    yeni_sunum_sec = st.checkbox("🎯 Sunuma Seç", value=sunum_secili_mi, key=f"ana_sunum_chk_{firma['id']}")
+                    if yeni_sunum_sec != sunum_secili_mi:
+                        if yeni_sunum_sec:
+                            kalici_sunum_set.add(firma["id"])
+                        else:
+                            kalici_sunum_set.discard(firma["id"])
+                        kalici_havuz_kaydet("sabit_havuz_sunum", kalici_sunum_set)
+                        st.rerun()
+
+                    teklif_secili_mi = firma["id"] in kalici_teklif_set
+                    yeni_teklif_sec = st.checkbox("💰 Teklife Seç", value=teklif_secili_mi, key=f"ana_teklif_chk_{firma['id']}")
+                    if yeni_teklif_sec != teklif_secili_mi:
+                        if yeni_teklif_sec:
+                            kalici_teklif_set.add(firma["id"])
+                        else:
+                            kalici_teklif_set.discard(firma["id"])
+                        kalici_havuz_kaydet("sabit_havuz_teklif", kalici_teklif_set)
+                        st.rerun()
+
+
+
+
+
 
                     gor_etiket = "✅ Görüşüldü" if gorusuldu_mu else "Görüşüldü İşaretle"
                     yeni_gor_durum = st.checkbox(gor_etiket, value=gorusuldu_mu, key=f"gor_chk_{firma['id']}")
@@ -2921,19 +2974,20 @@ if st.session_state["aktif_ekran"] == "sunum":
     col_sol, col_sag = st.columns((1.1, 1.3))
 
     with col_sol:
+        kalici_sunum_havuz_set = kalici_havuz_oku("sabit_havuz_sunum")
         secilen_sunum_havuzu = [
             f for f in gercek_firmalar
-            if f.get("id") in st.session_state.get("sunum_havuzu_idleri", set())
+            if f.get("id") in kalici_sunum_havuz_set
         ]
         if secilen_sunum_havuzu:
             with st.container(border=True):
                 sh_ust1, sh_ust2 = st.columns((3.2, 1.3))
                 sh_ust1.markdown(f"**🎯 Seçilen Firmalar ({len(secilen_sunum_havuzu)} Adet) — Tıklayıp Bilgileri Yükleyin:**")
                 if sh_ust2.button("🗑️ Listeyi Temizle", key="btn_sunum_havuz_sifirla", use_container_width=True):
-                    st.session_state["sunum_havuzu_idleri"] = set()
+                    kalici_havuz_kaydet("sabit_havuz_sunum", set())
                     for k_anahtar in list(st.session_state.keys()):
                         if k_anahtar.startswith("ana_sunum_chk_"):
-                            st.session_state[k_anahtar] = False
+                            st.session_state.pop(k_anahtar, None)
                     st.rerun()
 
                 for sf_item in secilen_sunum_havuzu:
@@ -2943,10 +2997,12 @@ if st.session_state["aktif_ekran"] == "sunum":
                         st.session_state["sunum_ana_firma_selectbox"] = sf_etiket
                         st.session_state.pop("yuklenen_arsiv", None)
                         st.rerun()
-                    if sb_c2.button("✖️", key=f"btn_secili_cikar_{sf_item['id']}", help="Bu firmayı seçilenlerden çıkar", use_container_width=True):
-                        st.session_state["sunum_havuzu_idleri"].discard(sf_item["id"])
-                        st.session_state[f"ana_sunum_chk_{sf_item['id']}"] = False
+                    if sb_c2.button("✖️", key=f"btn_secili_cikar_{sf_item['id']}", help="Bu firmayı seçilenlerden çıkar ve tikini kaldır", use_container_width=True):
+                        kalici_sunum_havuz_set.discard(sf_item["id"])
+                        kalici_havuz_kaydet("sabit_havuz_sunum", kalici_sunum_havuz_set)
+                        st.session_state.pop(f"ana_sunum_chk_{sf_item['id']}", None)
                         st.rerun()
+
 # buradan
 
         def _sunum_kutularini_sifirla():
@@ -4096,8 +4152,45 @@ if st.session_state["aktif_ekran"] == "teklif":
     t_sol_col, t_sag_col = st.columns((1.15, 1.25))
 
     with t_sol_col:
+        kalici_teklif_havuz_set = kalici_havuz_oku("sabit_havuz_teklif")
+        tum_crm_firmalar_tk = [
+            k for k in tum_kayitlar
+            if k.get("durum") not in ("SabitKonum", "AlarmAjanda", "SunumArsiv", "TeklifArsiv") and k.get("firma_adi")
+        ]
+        secilen_teklif_havuzu = [
+            f for f in tum_crm_firmalar_tk
+            if f.get("id") in kalici_teklif_havuz_set
+        ]
+        if secilen_teklif_havuzu:
+            with st.container(border=True):
+                th_ust1, th_ust2 = st.columns((3.2, 1.3))
+                th_ust1.markdown(f"**💰 Teklife Seçilen Firmalar ({len(secilen_teklif_havuzu)} Adet) — Tıklayıp Yükleyin:**")
+                if th_ust2.button("🗑️ Listeyi Temizle", key="btn_teklif_havuz_sifirla", use_container_width=True):
+                    kalici_havuz_kaydet("sabit_havuz_teklif", set())
+                    for k_anahtar in list(st.session_state.keys()):
+                        if k_anahtar.startswith("ana_teklif_chk_"):
+                            st.session_state.pop(k_anahtar, None)
+                    st.rerun()
+
+                for tf_item in secilen_teklif_havuzu:
+                    tf_etiket = f"{tf_item.get('firma_adi')} ({tf_item.get('il', '')}/{tf_item.get('ilce', '')})"
+                    tb_c1, tb_c2 = st.columns((4.5, 0.8))
+                    if tb_c1.button(f"🏢 {tf_etiket}", key=f"btn_tk_secili_yukle_{tf_item['id']}", use_container_width=True):
+                        if tf_etiket in t_firma_secenekler:
+                            st.session_state["teklif_ana_firma_box"] = tf_etiket
+                        st.session_state.pop("yuklenen_teklif_arsiv", None)
+                        st.rerun()
+                    if tb_c2.button("✖️", key=f"btn_tk_secili_cikar_{tf_item['id']}", help="Bu firmayı teklif listesinden çıkar ve tikini kaldır", use_container_width=True):
+                        kalici_teklif_havuz_set.discard(tf_item["id"])
+                        kalici_havuz_kaydet("sabit_havuz_teklif", kalici_teklif_havuz_set)
+                        st.session_state.pop(f"ana_teklif_chk_{tf_item['id']}", None)
+                        st.rerun()
+
         st.subheader("1️⃣ Müşteri & Teklif Üst Bilgileri")
         sec_t_etiket = st.selectbox(
+
+
+
             "🏢 Müşteri Seçin veya Elle Girin:",
             t_firma_secenekler,
             key="teklif_ana_firma_box",
