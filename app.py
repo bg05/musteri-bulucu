@@ -4459,13 +4459,21 @@ if st.session_state["aktif_ekran"] == "teklif":
         iskonto_satir_html = f'<tr><td style="padding: 4px 10px; color: #DC2626;">İskonto:</td><td style="padding: 4px 10px; text-align: right; color: #DC2626; font-weight: 600;">-{para_fmt(tk_iskonto)}</td></tr>' if tk_iskonto > 0 else ""
         sartlar_html = "<br>".join([s.strip() for s in tk_sartlar.split("\n") if s.strip()])
 
+
+
+        pdf_secili_mi = ("PDF" in tk_belge_format)
+        dis_cerceve_stil = (
+            "background: #FFFFFF; color: #0F172A; border: 2px solid #0284C7; border-radius: 10px; padding: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.35);"
+            if pdf_secili_mi else
+            "background: #FFFFFF; color: #0F172A; border: 2px dashed #2563EB; border-top: 8px solid #2563EB; border-radius: 6px; padding: 26px 28px; box-shadow: 0 8px 22px rgba(37,99,235,0.2);"
+        )
+        word_ust_bilgi = "" if pdf_secili_mi else '<div style="text-align:right; font-size:10.5px; color:#2563EB; font-weight:700; margin-bottom:6px;">📘 WORD (.DOCX) DÜZENLENEBİLİR BELGE FORMATI</div>'
+
         st.markdown(
             f"""
-<div style="background: #FFFFFF; color: #0F172A; border: 1px solid #CBD5E1; border-radius: 10px; padding: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.3);">
-
-
-
-<div style="background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); border-radius: 8px; padding: 14px 18px; margin-bottom: 14px; border-bottom: 3px solid #00E5FF;">
+<div style="{dis_cerceve_stil}">
+{word_ust_bilgi}
+<div style="background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); border-radius: 8px; padding: 14px 18px; margin-bottom: 14px; border-bottom: 3px solid {'#00E5FF' if pdf_secili_mi else '#3B82F6'};">
 <div style="display: flex; align-items: center; gap: 14px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.12);">
 {tk_logo_html}
 <div>
