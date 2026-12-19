@@ -4460,88 +4460,65 @@ if st.session_state["aktif_ekran"] == "teklif":
         sartlar_html = "<br>".join([s.strip() for s in tk_sartlar.split("\n") if s.strip()])
 
 
-
         pdf_secili_mi = ("PDF" in tk_belge_format)
-        dis_cerceve_stil = (
-            "background: #FFFFFF; color: #0F172A; border: 2px solid #0284C7; border-radius: 10px; padding: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.35);"
-            if pdf_secili_mi else
-            "background: #FFFFFF; color: #0F172A; border: 2px dashed #2563EB; border-top: 8px solid #2563EB; border-radius: 6px; padding: 26px 28px; box-shadow: 0 8px 22px rgba(37,99,235,0.2);"
+        if pdf_secili_mi:
+            dis_cerceve_stil = "background: #FFFFFF; color: #0F172A; border: 2px solid #0284C7; border-radius: 10px; padding: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.35);"
+            ust_etiket_html = '<div style="text-align:right; font-size:10.5px; color:#0284C7; font-weight:800; margin-bottom:6px;">📕 PDF TEKLİF FORMU (A4 BASKI FORMATI)</div>'
+            alt_cizgi_renk = "#00E5FF"
+            tablo_baslik_bg = "#0F172A"
+        else:
+            dis_cerceve_stil = "background: #F8FAFC; color: #0F172A; border: 2px dashed #2563EB; border-top: 10px solid #2563EB; border-radius: 4px; padding: 26px 28px; box-shadow: 0 8px 22px rgba(37,99,235,0.22);"
+            ust_etiket_html = '<div style="text-align:right; font-size:10.5px; color:#2563EB; font-weight:800; margin-bottom:6px;">📘 WORD (.DOCX) DÜZENLENEBİLİR BELGE FORMATI</div>'
+            alt_cizgi_renk = "#3B82F6"
+            tablo_baslik_bg = "#1E40AF"
+
+        onizleme_tam_html = (
+            f'<div style="{dis_cerceve_stil}">'
+            f'{ust_etiket_html}'
+            f'<div style="background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); border-radius: 8px; padding: 14px 18px; margin-bottom: 14px; border-bottom: 3px solid {alt_cizgi_renk};">'
+            f'<div style="display: flex; align-items: center; gap: 14px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.12);">'
+            f'{tk_logo_html}'
+            f'<div>'
+            f'<div style="font-size: 19px; font-weight: 800; color: #FFFFFF; letter-spacing: 0.4px;">BULUŞ OTOMASYON</div>'
+            f'<div style="font-size: 9.8px; color: #00E5FF; letter-spacing: 0.7px; font-weight: 700;">ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ</div>'
+            f'<div style="font-size: 9.8px; color: #CBD5E1; margin-top: 2px;">Marka Bağımsız Garantili Onarım &nbsp;•&nbsp; %99 PLC Program Yedekleme Başarısı</div>'
+            f'</div></div>'
+            f'<div style="display: flex; justify-content: space-between; align-items: center; padding-top: 9px; font-size: 11.5px;">'
+            f'<span style="background: rgba(0, 229, 255, 0.14); border: 1px solid rgba(0, 229, 255, 0.45); color: #00E5FF; padding: 3px 10px; border-radius: 4px; font-weight: 800; letter-spacing: 0.8px; font-size: 10.5px;">FİYAT TEKLİF FORMU</span>'
+            f'<span style="color: #E2E8F0;"><span style="color: #94A3B8;">Teklif No:</span> <b style="color: #FFFFFF;">{tk_no}</b> &nbsp;&nbsp;<span style="color: #475569;">|</span>&nbsp;&nbsp; <span style="color: #94A3B8;">Tarih:</span> <b style="color: #FFFFFF;">{tk_tarih}</b></span>'
+            f'</div></div>'
+            f'<div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 12.5px;">'
+            f'<div style="font-size: 14.5px; font-weight: 800; color: #0F172A;">{tk_gorunen_firma}</div>'
+            f'<div style="color: #0284C7; font-weight: 700; margin-bottom: 3px;">{tk_hitap_str}</div>'
+            f'{f"<div style=\'color: #475569;\'>📍 {tk_adres}</div>" if tk_adres.strip() else ""}'
+            f'{f"<div style=\'color: #475569;\'>📞 {tk_tel} &nbsp;|&nbsp; ✉️ {tk_email}</div>" if (tk_tel.strip() or tk_email.strip()) else ""}'
+            f'</div>'
+            f'<table style="width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 12px;">'
+            f'<thead><tr style="background: {tablo_baslik_bg}; color: #FFFFFF;">'
+            f'<th style="padding: 8px; width: 36px; text-align: center;">No</th>'
+            f'<th style="padding: 8px; text-align: left;">Hizmet / Malzeme Açıklaması</th>'
+            f'<th style="padding: 8px; width: 85px; text-align: center;">Miktar</th>'
+            f'<th style="padding: 8px; width: 105px; text-align: right;">Birim Fiyat</th>'
+            f'<th style="padding: 8px; width: 110px; text-align: right;">Toplam</th>'
+            f'</tr></thead><tbody>{onizleme_satirlar_html}</tbody></table>'
+            f'<div style="display: flex; justify-content: flex-end; margin-bottom: 14px;">'
+            f'<table style="width: 260px; border-collapse: collapse; font-size: 12.5px; background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 6px;">'
+            f'<tr><td style="padding: 5px 10px; color: #475569;">Ara Toplam:</td><td style="padding: 5px 10px; text-align: right; font-weight: 600;">{para_fmt(ara_toplam)}</td></tr>'
+            f'{iskonto_satir_html}'
+            f'<tr><td style="padding: 5px 10px; color: #475569;">KDV (%{tk_kdv_oran}):</td><td style="padding: 5px 10px; text-align: right; font-weight: 600;">{para_fmt(kdv_tutari)}</td></tr>'
+            f'<tr style="background: {tablo_baslik_bg}; color: #FFFFFF;"><td style="padding: 7px 10px; font-weight: 800;">GENEL TOPLAM:</td><td style="padding: 7px 10px; text-align: right; font-weight: 800; color: #38BDF8;">{para_fmt(genel_toplam)}</td></tr>'
+            f'</table></div>'
+            f'<div style="background: #FEFCE8; border-left: 4px solid #EAB308; padding: 9px 12px; border-radius: 4px; font-size: 11.5px; color: #713F12; margin-bottom: 12px;">'
+            f'<div style="font-weight: 800; margin-bottom: 3px;">TİCARİ ŞARTLAR & GARANTİ KOŞULLARI</div>{sartlar_html}</div>'
+            f'<div style="padding: 10px 12px; background: #0F172A; color: #F8FAFC; border-radius: 6px; font-size: 11px;">'
+            f'<div style="font-weight: 700; color: #00E5FF;">Bülent Görgü &nbsp;|&nbsp; 7/24 Teknik Destek & Proje Koordinatörü</div>'
+            f'<div>GSM: 0(536) 887 27 25 &nbsp;•&nbsp; Tel: 0(216) 393 14 04 &nbsp;•&nbsp; E-Posta: bulent@bulusotomasyon.com</div>'
+            f'<div style="margin-top: 3px;"><a href="{tk_harita_url}" target="_blank" rel="noopener noreferrer" style="color: #94A3B8; text-decoration: none;">📍 Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL</a> &nbsp;|&nbsp; <a href="https://bulusotomasyon.com" target="_blank" rel="noopener noreferrer" style="color: #38BDF8; text-decoration: none;">https://bulusotomasyon.com</a></div>'
+            f'</div></div>'
         )
-        word_ust_bilgi = "" if pdf_secili_mi else '<div style="text-align:right; font-size:10.5px; color:#2563EB; font-weight:700; margin-bottom:6px;">📘 WORD (.DOCX) DÜZENLENEBİLİR BELGE FORMATI</div>'
+        st.markdown(onizleme_tam_html, unsafe_allow_html=True)
 
 
-        with st.container(key=f"onizleme_kutu_{pdf_secili_mi}"):
-            st.markdown(
-                f"""
-<div style="{dis_cerceve_stil}">
-
-
-
-{word_ust_bilgi}
-<div style="background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); border-radius: 8px; padding: 14px 18px; margin-bottom: 14px; border-bottom: 3px solid {'#00E5FF' if pdf_secili_mi else '#3B82F6'};">
-<div style="display: flex; align-items: center; gap: 14px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.12);">
-{tk_logo_html}
-<div>
-<div style="font-size: 19px; font-weight: 800; color: #FFFFFF; letter-spacing: 0.4px;">BULUŞ OTOMASYON</div>
-<div style="font-size: 9.8px; color: #00E5FF; letter-spacing: 0.7px; font-weight: 700;">ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ</div>
-<div style="font-size: 9.8px; color: #CBD5E1; margin-top: 2px;">Marka Bağımsız Garantili Onarım &nbsp;•&nbsp; %99 PLC Program Yedekleme Başarısı</div>
-</div>
-</div>
-<div style="display: flex; justify-content: space-between; align-items: center; padding-top: 9px; font-size: 11.5px;">
-<span style="background: rgba(0, 229, 255, 0.14); border: 1px solid rgba(0, 229, 255, 0.45); color: #00E5FF; padding: 3px 10px; border-radius: 4px; font-weight: 800; letter-spacing: 0.8px; font-size: 10.5px;">FİYAT TEKLİF FORMU</span>
-<span style="color: #E2E8F0;"><span style="color: #94A3B8;">Teklif No:</span> <b style="color: #FFFFFF;">{tk_no}</b> &nbsp;&nbsp;<span style="color: #475569;">|</span>&nbsp;&nbsp; <span style="color: #94A3B8;">Tarih:</span> <b style="color: #FFFFFF;">{tk_tarih}</b></span>
-</div>
-</div>
-
-
-
-
-
-<div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 12.5px;">
-<div style="font-size: 14.5px; font-weight: 800; color: #0F172A;">{tk_gorunen_firma}</div>
-<div style="color: #0284C7; font-weight: 700; margin-bottom: 3px;">{tk_hitap_str}</div>
-{f'<div style="color: #475569;">📍 {tk_adres}</div>' if tk_adres.strip() else ''}
-{f'<div style="color: #475569;">📞 {tk_tel} &nbsp;|&nbsp; ✉️ {tk_email}</div>' if (tk_tel.strip() or tk_email.strip()) else ''}
-</div>
-
-<table style="width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 12px;">
-<thead>
-<tr style="background: #0F172A; color: #FFFFFF;">
-<th style="padding: 8px; width: 36px; text-align: center;">No</th>
-<th style="padding: 8px; text-align: left;">Hizmet / Malzeme Açıklaması</th>
-<th style="padding: 8px; width: 85px; text-align: center;">Miktar</th>
-<th style="padding: 8px; width: 105px; text-align: right;">Birim Fiyat</th>
-<th style="padding: 8px; width: 110px; text-align: right;">Toplam</th>
-</tr>
-</thead>
-<tbody>
-{onizleme_satirlar_html}
-</tbody>
-</table>
-
-<div style="display: flex; justify-content: flex-end; margin-bottom: 14px;">
-<table style="width: 260px; border-collapse: collapse; font-size: 12.5px; background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 6px;">
-<tr><td style="padding: 5px 10px; color: #475569;">Ara Toplam:</td><td style="padding: 5px 10px; text-align: right; font-weight: 600;">{para_fmt(ara_toplam)}</td></tr>
-{iskonto_satir_html}
-<tr><td style="padding: 5px 10px; color: #475569;">KDV (%{tk_kdv_oran}):</td><td style="padding: 5px 10px; text-align: right; font-weight: 600;">{para_fmt(kdv_tutari)}</td></tr>
-<tr style="background: #0F172A; color: #FFFFFF;"><td style="padding: 7px 10px; font-weight: 800;">GENEL TOPLAM:</td><td style="padding: 7px 10px; text-align: right; font-weight: 800; color: #38BDF8;">{para_fmt(genel_toplam)}</td></tr>
-</table>
-</div>
-
-<div style="background: #FEFCE8; border-left: 4px solid #EAB308; padding: 9px 12px; border-radius: 4px; font-size: 11.5px; color: #713F12; margin-bottom: 12px;">
-<div style="font-weight: 800; margin-bottom: 3px;">TİCARİ ŞARTLAR & GARANTİ KOŞULLARI</div>
-{sartlar_html}
-</div>
-
-<div style="padding: 10px 12px; background: #0F172A; color: #F8FAFC; border-radius: 6px; font-size: 11px;">
-<div style="font-weight: 700; color: #00E5FF;">Bülent Görgü  |  7/24 Teknik Destek & Proje Koordinatörü</div>
-<div>GSM: 0(536) 887 27 25  •  Tel: 0(216) 393 14 04  •  E-Posta: bulent@bulusotomasyon.com</div>
-<div style="margin-top: 3px;"><a href="{tk_harita_url}" target="_blank" rel="noopener noreferrer" style="color: #94A3B8; text-decoration: none;">📍 Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL</a>  |  <a href="https://bulusotomasyon.com" target="_blank" rel="noopener noreferrer" style="color: #38BDF8; text-decoration: none;">https://bulusotomasyon.com</a></div>
-</div>
-</div>
-""",
-                unsafe_allow_html=True
-            )
 
 
 
