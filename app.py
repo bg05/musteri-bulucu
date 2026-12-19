@@ -4006,4 +4006,713 @@ if st.session_state["aktif_ekran"] == "sunum":
 
 # BU ASAGIDAKI KOD BAKIM ONARIM TEKLIFI MODULU
 if st.session_state["aktif_ekran"] == "teklif":
-    st.info("💰 Bakım Onarım Teklifi Modülü hazırlanıyor...")
+    import io
+    import os
+    import json
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.lib import colors
+
+    st.markdown(
+        """
+<div style="display: flex; align-items: center; gap: 10px; background: rgba(30, 41, 59, 0.65); border-left: 4px solid #10B981; padding: 8px 14px; border-radius: 0 8px 8px 0; margin-bottom: 14px;">
+<span style="font-size: 18px; font-weight: 600; color: #E2E8F0; font-family: 'Segoe UI', sans-serif;">💰 Kurumsal Bakım, Onarım & Malzeme Fiyat Teklifi Stüdyosu</span>
+</div>
+""",
+        unsafe_allow_html=True
+    )
+
+    # 1. Supabase Bulut Arşivi (Teklif Geçmişi)
+    teklif_arsivleri = [k for k in tum_kayitlar if k.get("durum") == "TeklifArsiv"]
+    with st.expander(f"🗄️ Kayıtlı Fiyat Teklifleri Bulut Arşivi ({len(teklif_arsivleri)} Teklif)", expanded=False):
+        if not teklif_arsivleri:
+            st.info("Henüz bulut arşive kaydedilmiş bir teklif bulunmuyor.")
+        else:
+            t_arsiv_secenekler = [
+                f"{a.get('bolge', '')} | {a.get('firma_adi', '')} — {a.get('adres', '')}"
+                for a in teklif_arsivleri
+            ]
+            sec_t_arsiv_lbl = st.selectbox("📂 Geri Yüklenecek Kayıtlı Teklifi Seçin:", t_arsiv_secenekler, key="teklif_arsiv_sec_box")
+            sec_t_arsiv_obj = teklif_arsivleri[t_arsiv_secenekler.index(sec_t_arsiv_lbl)]
+
+            ta_c1, ta_c2 = st.columns((3, 1))
+            if ta_c1.button("🔄 Seçili Teklifi Ekrana Geri Yükle", type="primary", use_container_width=True, key="btn_teklif_arsiv_yukle"):
+                try:
+                    t_paket = json.loads(sec_t_arsiv_obj.get("notlar") or "{}")
+                    st.session_state["yuklenen_teklif_arsiv"] = t_paket
+                    for k_s in list(st.session_state.keys()):
+                        if k_s.startswith("tk_"):
+                            st.session_state.pop(k_s, None)
+                    st.success("✅ Kayıtlı teklif tüm kalemleriyle geri yüklendi!")
+                    time.sleep(0.5)
+                    st.rerun()
+                except Exception:
+                    st.error("Teklif verisi okunamadı.")
+
+            if ta_c2.button("🗑️ Teklifi Sil", use_container_width=True, key="btn_teklif_arsiv_sil"):
+                supabase.table("firmalar").delete().eq("id", sec_t_arsiv_obj["id"]).execute()
+                st.rerun()
+
+    # 2. Akıllı Firma Arama & Klasör Filtresi
+    tum_teklif_firmalari = [
+        k for k in tum_kayitlar
+        if k.get("durum") not in ("SabitKonum", "AlarmAjanda", "SunumArsiv", "TeklifArsiv") and k.get("firma_adi")
+    ]
+
+    with st.expander("🔍 CRM İçinde Hızlı Firma Ara & Klasör Süz", expanded=False):
+        tk_ara1, tk_ara2 = st.columns((2.4, 1.8))
+        tk_kelime = tk_ara1.text_input("Firma Adı, Yetkili, Telefon veya Adres Ara:", placeholder="Örn: Yılmaz Makina, Ahmet, Tuzla...", key="tk_hizli_ara_inp")
+        klasor_secenekler_tk = ["🌐 Tüm Klasörler", "📁 Kayıtlı Firmalar", "🤝 Görüşülen Firmalar"] + [f"🗂️ {okl}" for okl in ozel_ana_klasorler]
+        tk_klasor_filtre = tk_ara2.selectbox("📂 Klasör Filtresi:", klasor_secenekler_tk, key="tk_klasor_filtre_box")
+
+        if tk_klasor_filtre == "📁 Kayıtlı Firmalar":
+            tum_teklif_firmalari = [f for f in tum_teklif_firmalari if f.get("durum") == "Kaydedildi"]
+        elif tk_klasor_filtre == "🤝 Görüşülen Firmalar":
+            tum_teklif_firmalari = [f for f in tum_teklif_firmalari if f.get("durum") == "Görüşüldü"]
+        elif tk_klasor_filtre.startswith("🗂️ "):
+            hedef_d = tk_klasor_filtre.replace("🗂️ ", "").strip()
+            tum_teklif_firmalari = [f for f in tum_teklif_firmalari if f.get("durum") == hedef_d]
+
+        if tk_kelime.strip():
+            norm_tk = ascii_normalize(tk_kelime)
+            tum_teklif_firmalari = [
+                f for f in tum_teklif_firmalari
+                if norm_tk in ascii_normalize(f"{f.get('firma_adi', '')} {f.get('adres', '')} {f.get('telefon', '')} {f.get('email', '')} {f.get('notlar', '')}")
+            ]
+        st.caption(f"Filtreye uyan firma sayısı: **{len(tum_teklif_firmalari)}**")
+
+    t_firma_secenekler = ["✍️ Elle Yeni Müşteri Bilgisi Gir"] + [
+        f"{f.get('firma_adi')} ({f.get('il', '')}/{f.get('ilce', '')})" for f in tum_teklif_firmalari
+    ]
+
+    def _teklif_kutularini_sifirla():
+        st.session_state.pop("yuklenen_teklif_arsiv", None)
+        for k_s in list(st.session_state.keys()):
+            if k_s.startswith("tk_"):
+                st.session_state.pop(k_s, None)
+
+    t_sol_col, t_sag_col = st.columns((1.15, 1.25))
+
+    with t_sol_col:
+        st.subheader("1️⃣ Müşteri & Teklif Üst Bilgileri")
+        sec_t_etiket = st.selectbox(
+            "🏢 Müşteri Seçin veya Elle Girin:",
+            t_firma_secenekler,
+            key="teklif_ana_firma_box",
+            on_change=_teklif_kutularini_sifirla
+        )
+
+        yuklenen_tk = st.session_state.get("yuklenen_teklif_arsiv", {})
+        tk_var_ad = ""
+        tk_var_adres = ""
+        tk_var_tel = ""
+        tk_var_mail = ""
+        tk_yetkililer = []
+        tk_crm_not = ""
+        sec_tk_obj = None
+
+        if sec_t_etiket != "✍️ Elle Yeni Müşteri Bilgisi Gir" and sec_t_etiket in t_firma_secenekler:
+            idx_tf = t_firma_secenekler.index(sec_t_etiket) - 1
+            sec_tk_obj = tum_teklif_firmalari[idx_tf]
+            tk_var_ad = sec_tk_obj.get("firma_adi", "")
+            tk_var_adres = sec_tk_obj.get("adres", "") or f"{sec_tk_obj.get('ilce', '')} / {sec_tk_obj.get('il', '')}".strip(" /")
+            tk_var_tel = sec_tk_obj.get("telefon", "") if sec_tk_obj.get("telefon") != "Yok" else ""
+            tk_var_mail = sec_tk_obj.get("email", "") if sec_tk_obj.get("email") != "Yok" else ""
+            tk_yetkililer, tk_crm_not = nottan_yetkilileri_ayir(sec_tk_obj.get("notlar"))
+
+        if yuklenen_tk:
+            tk_var_ad = yuklenen_tk.get("firma_adi", tk_var_ad)
+            tk_var_adres = yuklenen_tk.get("adres", tk_var_adres)
+            tk_var_tel = yuklenen_tk.get("tel", tk_var_tel)
+            tk_var_mail = yuklenen_tk.get("email", tk_var_mail)
+            if yuklenen_tk.get("yetkili_listesi"):
+                tk_yetkililer = yuklenen_tk.get("yetkili_listesi")
+            if yuklenen_tk.get("crm_notu") is not None:
+                tk_crm_not = yuklenen_tk.get("crm_notu")
+
+        tk_benzersiz = ascii_normalize(tk_var_ad or sec_t_etiket)[:22] or "yeni"
+        tk_sec_yetkili_ad = ""
+        tk_y_sec = "yok"
+        if tk_yetkililer:
+            tk_y_liste = [
+                f"{y.get('ad', '')} ({y.get('unvan')})" if y.get("unvan") else y.get("ad", "")
+                for y in tk_yetkililer
+            ] + ["✍️ Farklı Bir Yetkili Yaz"]
+            tk_y_sec = st.selectbox("👤 Kayıtlı Yetkili Kişi Seçin:", tk_y_liste, key=f"tk_yetkili_sel_{tk_benzersiz}")
+            if tk_y_sec != "✍️ Farklı Bir Yetkili Yaz":
+                tk_y_obj = tk_yetkililer[tk_y_liste.index(tk_y_sec)]
+                tk_sec_yetkili_ad = tk_y_obj.get("ad", "")
+                if tk_y_obj.get("tel"):
+                    tk_var_tel = tk_y_obj.get("tel")
+                if tk_y_obj.get("email"):
+                    tk_var_mail = tk_y_obj.get("email")
+
+        if yuklenen_tk and yuklenen_tk.get("yetkili"):
+            tk_var_yetkili = yuklenen_tk.get("yetkili")
+        elif tk_y_sec == "✍️ Farklı Bir Yetkili Yaz":
+            tk_var_yetkili = ""
+        else:
+            tk_var_yetkili = tk_sec_yetkili_ad if tk_sec_yetkili_ad else "Bakım / Satınalma Birimi"
+
+        tk_yetkili = st.text_input("👤 İlgili Yetkili / Birim:", value=tk_var_yetkili, key=f"tk_inp_yetkili_{tk_benzersiz}_{ascii_normalize(tk_y_sec)[:15]}")
+        tk_firma_adi = st.text_input("🏭 Müşteri Firma Unvanı:", value=tk_var_ad, placeholder="Örn: ABC Makina Sanayi A.Ş.", key=f"tk_inp_ad_{tk_benzersiz}")
+        tk_adres = st.text_input("📍 Firma Adresi:", value=tk_var_adres, placeholder="Örn: Tuzla / İstanbul", key=f"tk_inp_adr_{tk_benzersiz}")
+
+        tc1, tc2 = st.columns(2)
+        tk_tel = tc1.text_input("📞 Telefon:", value=tk_var_tel, key=f"tk_inp_tel_{tk_benzersiz}")
+        tk_email = tc2.text_input("✉️ E-Posta:", value=tk_var_mail, key=f"tk_inp_mail_{tk_benzersiz}")
+
+        tu1, tu2, tu3 = st.columns((1.2, 1.1, 1.0))
+        varsayilan_teklif_no = yuklenen_tk.get("teklif_no") if yuklenen_tk else f"BO-{simdi_tr.strftime('%Y%m%d-%H%M')}"
+        tk_no = tu1.text_input("🔢 Teklif No:", value=varsayilan_teklif_no, key=f"tk_inp_no_{tk_benzersiz}")
+        tk_tarih = tu2.text_input("📅 Tarih:", value=yuklenen_tk.get("tarih", simdi_tr.strftime("%d.%m.%Y")) if yuklenen_tk else simdi_tr.strftime("%d.%m.%Y"), key=f"tk_inp_tar_{tk_benzersiz}")
+        para_secenekleri = ["₺ TL", "$ USD", "€ EUR"]
+        para_idx = para_secenekleri.index(yuklenen_tk.get("para_birimi")) if (yuklenen_tk and yuklenen_tk.get("para_birimi") in para_secenekleri) else 0
+        tk_para = tu3.selectbox("💱 Para Birimi:", para_secenekleri, index=para_idx, key=f"tk_inp_para_{tk_benzersiz}")
+
+        st.divider()
+        st.subheader("2️⃣ Teklif Kalemleri & Fiyatlandırma")
+        st.caption("Tabloya tıklayarak yeni satır ekleyebilir, miktar ve birim fiyatları düzenleyebilirsiniz:")
+
+        varsayilan_kalemler = yuklenen_tk.get("kalemler") if (yuklenen_tk and yuklenen_tk.get("kalemler")) else [
+            {"Hizmet / Malzeme Açıklaması": "Endüstriyel Elektronik Kart / Sürücü Arıza Tespiti, Onarımı ve Yük Testi", "Miktar": 1, "Birim": "Adet", "Birim Fiyat": 0.0}
+        ]
+        kalemler_df = pd.DataFrame(varsayilan_kalemler)
+
+        duzenlenen_kalemler_df = st.data_editor(
+            kalemler_df,
+            num_rows="dynamic",
+            use_container_width=True,
+            key=f"tk_kalem_editor_{tk_benzersiz}_{bool(yuklenen_tk)}",
+            column_config={
+                "Hizmet / Malzeme Açıklaması": st.column_config.TextColumn("Hizmet / Malzeme Açıklaması", width="large", required=True),
+                "Miktar": st.column_config.NumberColumn("Miktar", min_value=0.0, step=1.0, format="%.2f"),
+                "Birim": st.column_config.SelectboxColumn("Birim", options=["Adet", "Set", "Saat", "Gün", "Hizmet", "Metre"], default="Adet"),
+                "Birim Fiyat": st.column_config.NumberColumn(f"Birim Fiyat ({tk_para})", min_value=0.0, step=50.0, format="%.2f")
+            }
+        )
+
+        # Hesaplamalar
+        gecerli_kalemler = []
+        ara_toplam = 0.0
+        for _, r_kalem in duzenlenen_kalemler_df.iterrows():
+            aciklama_k = str(r_kalem.get("Hizmet / Malzeme Açıklaması") or "").strip()
+            if not aciklama_k:
+                continue
+            miktar_k = float(r_kalem.get("Miktar") or 0.0)
+            birim_k = str(r_kalem.get("Birim") or "Adet").strip()
+            birim_fiyat_k = float(r_kalem.get("Birim Fiyat") or 0.0)
+            satir_tutar = round(miktar_k * birim_fiyat_k, 2)
+            ara_toplam += satir_tutar
+            gecerli_kalemler.append({
+                "Hizmet / Malzeme Açıklaması": aciklama_k,
+                "Miktar": miktar_k,
+                "Birim": birim_k,
+                "Birim Fiyat": birim_fiyat_k,
+                "Tutar": satir_tutar
+            })
+
+        hesap_c1, hesap_c2 = st.columns(2)
+        kdv_secenekleri = [20, 10, 0]
+        kdv_idx = kdv_secenekleri.index(int(yuklenen_tk.get("kdv_orani"))) if (yuklenen_tk and int(yuklenen_tk.get("kdv_orani", 20)) in kdv_secenekleri) else 0
+        tk_kdv_oran = hesap_c1.selectbox("📊 KDV Oranı (%):", kdv_secenekleri, index=kdv_idx, format_func=lambda x: f"%{x} KDV" if x > 0 else "%0 (KDV Hariç / Muaf)", key=f"tk_kdv_{tk_benzersiz}")
+        tk_iskonto = hesap_c2.number_input(f"🏷️ İskonto Tutarı ({tk_para}):", min_value=0.0, value=float(yuklenen_tk.get("iskonto", 0.0)) if yuklenen_tk else 0.0, step=50.0, key=f"tk_isk_{tk_benzersiz}")
+
+        iskontolu_toplam = max(0.0, round(ara_toplam - tk_iskonto, 2))
+        kdv_tutari = round(iskontolu_toplam * (tk_kdv_oran / 100.0), 2)
+        genel_toplam = round(iskontolu_toplam + kdv_tutari, 2)
+
+        st.divider()
+        st.subheader("3️⃣ Ticari Şartlar, Garanti & Müşteri Notu")
+        varsayilan_sartlar = yuklenen_tk.get("ticari_sartlar") if yuklenen_tk else (
+            "• Teklif Geçerlilik Süresi: Teklif tarihinden itibaren 15 (on beş) iş günüdür.\n"
+            "• Teslimat Süresi: Sipariş onayına müteakip 3 - 5 iş günü içerisinde test edilerek teslim edilir.\n"
+            "• Garanti Koşulları: Yapılan onarım işçiliği ve değişen elektronik komponentler 6 (altı) ay Buluş Otomasyon garantisi altındadır.\n"
+            "• Ödeme Şekli: Teslimatta / Fatura kesiminde havale/EFT."
+        )
+        tk_sartlar = st.text_area("📜 Ticari Şartlar & Garanti Bilgisi (Belgede Görünür):", value=varsayilan_sartlar, height=115, key=f"tk_sart_{tk_benzersiz}")
+
+        varsayilan_tk_crm_not = yuklenen_tk.get("crm_notu") if (yuklenen_tk and yuklenen_tk.get("crm_notu") is not None) else tk_crm_not
+        tk_ozel_crm_not = st.text_area(
+            "📋 Firmaya Ait Kayıtlı Özel CRM Notu (Belgede görünmez, bulut arşive kaydedilir):",
+            value=varsayilan_tk_crm_not,
+            height=85,
+            key=f"tk_crm_not_box_{tk_benzersiz}"
+        )
+
+        if st.button("💾 Teklifi & Müşteri Notunu Bulut Arşive Kaydet", type="primary", use_container_width=True, key="btn_teklif_arsiv_kaydet"):
+            gorunen_tk_firma = re.sub(r"\s*\[AI\]\s*", "", tk_firma_adi, flags=re.IGNORECASE).strip() or "Musteri"
+            kayit_z_tk = (datetime.utcnow() + timedelta(hours=3)).strftime("%d.%m.%Y %H:%M")
+            teklif_paketi = {
+                "firma_adi": gorunen_tk_firma,
+                "yetkili": tk_yetkili.strip(),
+                "yetkili_listesi": tk_yetkililer,
+                "adres": tk_adres.strip(),
+                "tel": tk_tel.strip(),
+                "email": tk_email.strip(),
+                "teklif_no": tk_no.strip(),
+                "tarih": tk_tarih.strip(),
+                "para_birimi": tk_para,
+                "kalemler": gecerli_kalemler,
+                "kdv_orani": tk_kdv_oran,
+                "iskonto": tk_iskonto,
+                "ticari_sartlar": tk_sartlar.strip(),
+                "crm_notu": tk_ozel_crm_not.strip()
+            }
+            teklif_db_satir = {
+                "place_id": f"teklif_arsiv_{ascii_normalize(gorunen_tk_firma)}_{ascii_normalize(tk_no)}",
+                "firma_adi": gorunen_tk_firma,
+                "kategori_basligi": "TeklifArsiv",
+                "bolge": kayit_z_tk,
+                "il": "TeklifArşiv",
+                "ilce": tk_no.strip() or "Teklif",
+                "alt_klasor": "TeklifArşiv",
+                "telefon": tk_tel.strip() or "Yok",
+                "email": tk_email.strip() or "Yok",
+                "adres": f"No: {tk_no.strip()} | Toplam: {genel_toplam:,.2f} {tk_para}",
+                "web_sitesi": "",
+                "enlem": None,
+                "boylam": None,
+                "durum": "TeklifArsiv",
+                "notlar": json.dumps(teklif_paketi, ensure_ascii=False)
+            }
+            supabase.table("firmalar").upsert([teklif_db_satir], on_conflict="place_id").execute()
+            if sec_tk_obj is not None and tk_ozel_crm_not.strip() != tk_crm_not.strip():
+                yeni_f_not = yetkililerle_not_birlestir(tk_yetkililer, tk_ozel_crm_not.strip())
+                supabase.table("firmalar").update({"notlar": yeni_f_not}).eq("id", sec_tk_obj["id"]).execute()
+            st.session_state.pop("yuklenen_teklif_arsiv", None)
+            st.success(f"✅ '{gorunen_tk_firma}' için {tk_no.strip()} numaralı teklif bulut arşive kaydedildi!")
+            time.sleep(0.8)
+            st.rerun()
+        
+
+
+    
+
+
+    with t_sag_col:
+        st.subheader("4️⃣ Teklif Önizleme & Belge İndirme")
+        tk_ust_c1, tk_ust_c2 = st.columns((2.1, 1.2))
+        with tk_ust_c1:
+            tk_belge_format = st.radio(
+                "📄 Belge Formatı Seçin:",
+                ["📕 PDF Teklif Formu (.pdf)", "📘 Word Teklif Formu (.docx)"],
+                horizontal=True,
+                key="tk_format_radio"
+            )
+        with tk_ust_c2:
+            st.write("")
+            tk_indir_alani = st.empty()
+
+        tk_gorunen_firma = re.sub(r"\s*\[AI\]\s*", "", tk_firma_adi, flags=re.IGNORECASE).strip() if tk_firma_adi.strip() else "Sayın Müşterimiz"
+        tk_yetkili_temiz = tk_yetkili.strip()
+        if not tk_yetkili_temiz:
+            tk_hitap_str = "Sayın Yetkili"
+        elif tk_yetkili_temiz.lower().startswith("sayın "):
+            tk_hitap_str = tk_yetkili_temiz
+        else:
+            tk_hitap_str = f"Sayın {tk_yetkili_temiz}"
+
+        para_sembol = tk_para.split()[0] if tk_para else "₺"
+        def para_fmt(sayi):
+            return f"{sayi:,.2f} {para_sembol}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+        tk_logo_url = "https://github.com"
+        tk_logo_html = f'<img src="{tk_logo_url}" width="52" height="52" style="border-radius: 50%; flex-shrink: 0; display: block;" />'
+
+        import urllib.parse
+        tk_harita_url = "https://www.google." + "com/maps/search/?api=1&query=" + urllib.parse.quote("Buluş Otomasyon Aydıntepe Mah. Coşkun Sok. No:21 Tuzla İstanbul")
+
+        onizleme_satirlar_html = ""
+        for idx_k, klm in enumerate(gecerli_kalemler, 1):
+            bg_renk = "#F8FAFC" if idx_k % 2 == 1 else "#FFFFFF"
+            onizleme_satirlar_html += (
+                f'<tr style="background: {bg_renk}; border-bottom: 1px solid #E2E8F0;">'
+                f'<td style="padding: 7px 8px; text-align: center; color: #475569;">{idx_k}</td>'
+                f'<td style="padding: 7px 8px; color: #0F172A; font-weight: 500;">{klm["Hizmet / Malzeme Açıklaması"]}</td>'
+                f'<td style="padding: 7px 8px; text-align: center; color: #334155;">{klm["Miktar"]:g} {klm["Birim"]}</td>'
+                f'<td style="padding: 7px 8px; text-align: right; color: #334155;">{para_fmt(klm["Birim Fiyat"])}</td>'
+                f'<td style="padding: 7px 8px; text-align: right; color: #0F172A; font-weight: 700;">{para_fmt(klm["Tutar"])}</td>'
+                f'</tr>'
+            )
+        if not onizleme_satirlar_html:
+            onizleme_satirlar_html = '<tr><td colspan="5" style="padding: 12px; text-align: center; color: #94A3B8;">Sol taraftaki tabloya hizmet veya ürün kalemi ekleyin...</td></tr>'
+
+        iskonto_satir_html = f'<tr><td style="padding: 4px 10px; color: #DC2626;">İskonto:</td><td style="padding: 4px 10px; text-align: right; color: #DC2626; font-weight: 600;">-{para_fmt(tk_iskonto)}</td></tr>' if tk_iskonto > 0 else ""
+        sartlar_html = "<br>".join([s.strip() for s in tk_sartlar.split("\n") if s.strip()])
+
+        st.markdown(
+            f"""
+<div style="background: #FFFFFF; color: #0F172A; border: 1px solid #CBD5E1; border-radius: 10px; padding: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.3);">
+<div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #0284C7; padding-bottom: 12px; margin-bottom: 14px;">
+<div style="display: flex; align-items: center; gap: 12px;">
+{tk_logo_html}
+<div>
+<div style="font-size: 19px; font-weight: 800; color: #0F172A;">BULUŞ OTOMASYON</div>
+<div style="font-size: 10px; color: #0284C7; letter-spacing: 0.8px; font-weight: 700;">ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ</div>
+<div style="font-size: 10px; color: #64748B; margin-top: 2px;">Marka Bağımsız Garantili Onarım • %99 PLC Program Yedekleme Başarısı</div>
+</div>
+</div>
+<div style="text-align: right; background: #F1F5F9; padding: 8px 12px; border-radius: 6px; border-left: 3px solid #0284C7;">
+<div style="font-size: 13px; font-weight: 800; color: #0369A1;">FİYAT TEKLİF FORMU</div>
+<div style="font-size: 11px; color: #334155;"><b>Teklif No:</b> {tk_no}</div>
+<div style="font-size: 11px; color: #334155;"><b>Tarih:</b> {tk_tarih}</div>
+</div>
+</div>
+
+<div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 12.5px;">
+<div style="font-size: 14.5px; font-weight: 800; color: #0F172A;">{tk_gorunen_firma}</div>
+<div style="color: #0284C7; font-weight: 700; margin-bottom: 3px;">{tk_hitap_str}</div>
+{f'<div style="color: #475569;">📍 {tk_adres}</div>' if tk_adres.strip() else ''}
+{f'<div style="color: #475569;">📞 {tk_tel} &nbsp;|&nbsp; ✉️ {tk_email}</div>' if (tk_tel.strip() or tk_email.strip()) else ''}
+</div>
+
+<table style="width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 12px;">
+<thead>
+<tr style="background: #0F172A; color: #FFFFFF;">
+<th style="padding: 8px; width: 36px; text-align: center;">No</th>
+<th style="padding: 8px; text-align: left;">Hizmet / Malzeme Açıklaması</th>
+<th style="padding: 8px; width: 85px; text-align: center;">Miktar</th>
+<th style="padding: 8px; width: 105px; text-align: right;">Birim Fiyat</th>
+<th style="padding: 8px; width: 110px; text-align: right;">Toplam</th>
+</tr>
+</thead>
+<tbody>
+{onizleme_satirlar_html}
+</tbody>
+</table>
+
+<div style="display: flex; justify-content: flex-end; margin-bottom: 14px;">
+<table style="width: 260px; border-collapse: collapse; font-size: 12.5px; background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 6px;">
+<tr><td style="padding: 5px 10px; color: #475569;">Ara Toplam:</td><td style="padding: 5px 10px; text-align: right; font-weight: 600;">{para_fmt(ara_toplam)}</td></tr>
+{iskonto_satir_html}
+<tr><td style="padding: 5px 10px; color: #475569;">KDV (%{tk_kdv_oran}):</td><td style="padding: 5px 10px; text-align: right; font-weight: 600;">{para_fmt(kdv_tutari)}</td></tr>
+<tr style="background: #0F172A; color: #FFFFFF;"><td style="padding: 7px 10px; font-weight: 800;">GENEL TOPLAM:</td><td style="padding: 7px 10px; text-align: right; font-weight: 800; color: #38BDF8;">{para_fmt(genel_toplam)}</td></tr>
+</table>
+</div>
+
+<div style="background: #FEFCE8; border-left: 4px solid #EAB308; padding: 9px 12px; border-radius: 4px; font-size: 11.5px; color: #713F12; margin-bottom: 12px;">
+<div style="font-weight: 800; margin-bottom: 3px;">TİCARİ ŞARTLAR & GARANTİ KOŞULLARI</div>
+{sartlar_html}
+</div>
+
+<div style="padding: 10px 12px; background: #0F172A; color: #F8FAFC; border-radius: 6px; font-size: 11px;">
+<div style="font-weight: 700; color: #00E5FF;">Bülent Görgü  |  7/24 Teknik Destek & Proje Koordinatörü</div>
+<div>GSM: 0(536) 887 27 25  •  Tel: 0(216) 393 14 04  •  E-Posta: bulent@bulusotomasyon.com</div>
+<div style="margin-top: 3px;"><a href="{tk_harita_url}" target="_blank" rel="noopener noreferrer" style="color: #94A3B8; text-decoration: none;">📍 Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL</a>  |  <a href="https://bulusotomasyon.com" target="_blank" rel="noopener noreferrer" style="color: #38BDF8; text-decoration: none;">https://bulusotomasyon.com</a></div>
+</div>
+</div>
+""",
+            unsafe_allow_html=True
+        )
+
+
+
+        def teklif_yuvarlak_logo():
+            if not os.path.exists("logo.png"):
+                return None
+            from PIL import Image, ImageDraw, ImageFilter
+            boyut = 300
+            tuval = Image.new("RGBA", (boyut, boyut), (0, 0, 0, 0))
+            parlama = Image.new("RGBA", (boyut, boyut), (0, 0, 0, 0))
+            ImageDraw.Draw(parlama).ellipse((24, 24, boyut - 24, boyut - 24), fill=(0, 229, 255, 140))
+            parlama = parlama.filter(ImageFilter.GaussianBlur(14))
+            tuval = Image.alpha_composite(tuval, parlama)
+
+            beyaz_zemin = Image.new("RGBA", (boyut, boyut), (0, 0, 0, 0))
+            ImageDraw.Draw(beyaz_zemin).ellipse((36, 36, boyut - 36, boyut - 36), fill=(255, 255, 255, 255))
+            tuval = Image.alpha_composite(tuval, beyaz_zemin)
+
+            ham_logo = Image.open("logo.png").convert("RGBA")
+            ic_boyut = 200
+            ham_logo = ham_logo.resize((ic_boyut, ic_boyut), Image.Resampling.LANCZOS)
+            maske = Image.new("L", (ic_boyut, ic_boyut), 0)
+            ImageDraw.Draw(maske).ellipse((0, 0, ic_boyut, ic_boyut), fill=255)
+            ofset = (boyut - ic_boyut) // 2
+            tuval.paste(ham_logo, (ofset, ofset), maske)
+
+            cerceve = Image.new("RGBA", (boyut, boyut), (0, 0, 0, 0))
+            ImageDraw.Draw(cerceve).ellipse((36, 36, boyut - 36, boyut - 36), outline=(0, 229, 255, 255), width=8)
+            tuval = Image.alpha_composite(tuval, cerceve)
+
+            t_buf = io.BytesIO()
+            tuval.save(t_buf, format="PNG")
+            t_buf.seek(0)
+            return t_buf
+
+        def teklif_pdf_olustur():
+            from reportlab.lib.utils import ImageReader
+            import textwrap
+            tampon = io.BytesIO()
+            c = canvas.Canvas(tampon, pagesize=A4)
+            genislik, yukseklik = A4
+
+            font_normal = "Helvetica"
+            font_kalin = "Helvetica-Bold"
+            olasi_fontlar = [
+                ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+                ("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"),
+            ]
+            for f_reg, f_bld in olasi_fontlar:
+                if os.path.exists(f_reg) and os.path.exists(f_bld):
+                    pdfmetrics.registerFont(TTFont("TRFont", f_reg))
+                    pdfmetrics.registerFont(TTFont("TRFontBold", f_bld))
+                    font_normal = "TRFont"
+                    font_kalin = "TRFontBold"
+                    break
+
+            c.setFillColor(colors.HexColor("#0F172A"))
+            c.rect(0, yukseklik - 98, genislik, 98, fill=1, stroke=0)
+
+            logo_b = teklif_yuvarlak_logo()
+            if logo_b:
+                c.drawImage(ImageReader(logo_b), 42, yukseklik - 76, width=52, height=52, mask="auto")
+
+            c.setFillColor(colors.white)
+            c.setFont(font_kalin, 18)
+            c.drawString(104, yukseklik - 42, "BULUŞ OTOMASYON")
+            c.setFillColor(colors.HexColor("#00E5FF"))
+            c.setFont(font_kalin, 8.2)
+            c.drawString(104, yukseklik - 57, "ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ")
+            c.setFillColor(colors.HexColor("#CBD5E1"))
+            c.setFont(font_normal, 7.8)
+            c.drawString(104, yukseklik - 72, "Marka Bağımsız Garantili Onarım  •  %99 PLC Program Yedekleme Başarısı")
+
+            c.setFillColor(colors.HexColor("#1E293B"))
+            c.roundRect(genislik - 185, yukseklik - 82, 145, 64, 5, fill=1, stroke=0)
+            c.setFillColor(colors.HexColor("#38BDF8"))
+            c.setFont(font_kalin, 9.5)
+            c.drawString(genislik - 175, yukseklik - 35, "FİYAT TEKLİF FORMU")
+            c.setFillColor(colors.white)
+            c.setFont(font_normal, 8.5)
+            c.drawString(genislik - 175, yukseklik - 51, f"Teklif No: {tk_no}")
+            c.drawString(genislik - 175, yukseklik - 66, f"Tarih: {tk_tarih}")
+
+            y = yukseklik - 118
+            c.setFillColor(colors.HexColor("#F8FAFC"))
+            c.roundRect(42, y - 58, genislik - 84, 64, 5, fill=1, stroke=0)
+            c.setFillColor(colors.HexColor("#0F172A"))
+            c.setFont(font_kalin, 12)
+            c.drawString(52, y - 12, tk_gorunen_firma)
+            c.setFillColor(colors.HexColor("#0284C7"))
+            c.setFont(font_kalin, 10)
+            c.drawString(52, y - 27, tk_hitap_str)
+            c.setFillColor(colors.HexColor("#475569"))
+            c.setFont(font_normal, 8.8)
+            c.drawString(52, y - 41, f"Adres: {tk_adres[:85]}")
+            c.drawString(52, y - 53, f"Tel: {tk_tel}   |   E-Posta: {tk_email}")
+
+            y -= 78
+            c.setFillColor(colors.HexColor("#0F172A"))
+            c.rect(42, y - 18, genislik - 84, 22, fill=1, stroke=0)
+            c.setFillColor(colors.white)
+            c.setFont(font_kalin, 8.8)
+            c.drawString(48, y - 11, "No")
+            c.drawString(75, y - 11, "Hizmet / Malzeme Açıklaması")
+            c.drawRightString(genislik - 195, y - 11, "Miktar")
+            c.drawRightString(genislik - 120, y - 11, "Birim Fiyat")
+            c.drawRightString(genislik - 48, y - 11, "Toplam")
+
+            y -= 20
+            for idx_p, klm in enumerate(gecerli_kalemler, 1):
+                aciklama_sat = textwrap.wrap(klm["Hizmet / Malzeme Açıklaması"], width=52) or [""]
+                satir_h = max(20, len(aciklama_sat) * 12 + 8)
+                if idx_p % 2 == 1:
+                    c.setFillColor(colors.HexColor("#F8FAFC"))
+                    c.rect(42, y - satir_h + 2, genislik - 84, satir_h, fill=1, stroke=0)
+
+                c.setFillColor(colors.HexColor("#334155"))
+                c.setFont(font_normal, 8.8)
+                c.drawString(50, y - 12, str(idx_p))
+                ty = y - 12
+                for s_line in aciklama_sat:
+                    c.drawString(75, ty, s_line)
+                    ty -= 12
+
+                c.drawRightString(genislik - 195, y - 12, f"{klm['Miktar']:g} {klm['Birim']}")
+                c.drawRightString(genislik - 120, y - 12, para_fmt(klm["Birim Fiyat"]))
+                c.setFont(font_kalin, 8.8)
+                c.setFillColor(colors.HexColor("#0F172A"))
+                c.drawRightString(genislik - 48, y - 12, para_fmt(klm["Tutar"]))
+                y -= satir_h
+
+            y -= 10
+            kutu_x = genislik - 230
+            c.setFillColor(colors.HexColor("#F1F5F9"))
+            c.rect(kutu_x, y - 62, 188, 64, fill=1, stroke=0)
+            c.setFillColor(colors.HexColor("#334155"))
+            c.setFont(font_normal, 9)
+            c.drawString(kutu_x + 8, y - 14, "Ara Toplam:")
+            c.drawRightString(genislik - 48, y - 14, para_fmt(ara_toplam))
+            if tk_iskonto > 0:
+                c.setFillColor(colors.HexColor("#DC2626"))
+                c.drawString(kutu_x + 8, y - 28, "İskonto:")
+                c.drawRightString(genislik - 48, y - 28, f"-{para_fmt(tk_iskonto)}")
+            c.setFillColor(colors.HexColor("#334155"))
+            c.drawString(kutu_x + 8, y - 42, f"KDV (%{tk_kdv_oran}):")
+            c.drawRightString(genislik - 48, y - 42, para_fmt(kdv_tutari))
+
+            c.setFillColor(colors.HexColor("#0F172A"))
+            c.rect(kutu_x, y - 64, 188, 19, fill=1, stroke=0)
+            c.setFillColor(colors.white)
+            c.setFont(font_kalin, 9.5)
+            c.drawString(kutu_x + 8, y - 58, "GENEL TOPLAM:")
+            c.setFillColor(colors.HexColor("#38BDF8"))
+            c.drawRightString(genislik - 48, y - 58, para_fmt(genel_toplam))
+
+            y -= 82
+            sart_satirlari = []
+            for ham_s in tk_sartlar.split("\n"):
+                if ham_s.strip():
+                    sart_satirlari.extend(textwrap.wrap(ham_s.strip(), width=90))
+            if sart_satirlari:
+                sart_h = 20 + len(sart_satirlari) * 11.5
+                c.setFillColor(colors.HexColor("#FEF9C3"))
+                c.roundRect(42, y - sart_h + 10, genislik - 84, sart_h, 5, fill=1, stroke=0)
+                c.setFillColor(colors.HexColor("#854D0E"))
+                c.setFont(font_kalin, 9)
+                c.drawString(50, y - 3, "TİCARİ ŞARTLAR & GARANTİ KOŞULLARI:")
+                c.setFont(font_normal, 8.3)
+                sy = y - 16
+                for sl in sart_satirlari:
+                    c.drawString(50, sy, sl)
+                    sy -= 11.5
+
+            c.setFillColor(colors.HexColor("#0F172A"))
+            c.rect(0, 0, genislik, 64, fill=1, stroke=0)
+            c.setFillColor(colors.HexColor("#00E5FF"))
+            c.setFont(font_kalin, 9.5)
+            c.drawString(42, 42, "Bülent Görgü  |  7/24 Teknik Destek & Proje Koordinatörü")
+            c.setFillColor(colors.white)
+            c.setFont(font_normal, 9)
+            c.drawString(42, 26, "GSM: 0(536) 887 27 25   |   Tel: 0(216) 393 14 04   |   E-Posta: bulent@bulusotomasyon.com")
+            c.setFillColor(colors.HexColor("#94A3B8"))
+            c.setFont(font_normal, 8.2)
+            c.drawString(42, 11, "Adres: Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL  |  https://bulusotomasyon.com")
+            c.linkURL(tk_harita_url, (42, 7, 385, 20), relative=0)
+            c.linkURL("https://bulusotomasyon.com", (395, 7, 535, 20), relative=0)
+
+            c.save()
+            tampon.seek(0)
+            return tampon
+        
+
+
+        def teklif_word_olustur():
+            from docx import Document
+            from docx.shared import Pt, RGBColor, Inches
+            from docx.enum.text import WD_ALIGN_PARAGRAPH
+
+            doc = Document()
+            doc.styles['Normal'].font.name = 'Segoe UI'
+            for sec in doc.sections:
+                sec.top_margin = Inches(0.45)
+                sec.bottom_margin = Inches(0.45)
+                sec.left_margin = Inches(0.55)
+                sec.right_margin = Inches(0.55)
+
+            p_baslik = doc.add_paragraph()
+            p_baslik.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            r1 = p_baslik.add_run("BULUŞ OTOMASYON\n")
+            r1.bold = True
+            r1.font.size = Pt(18)
+            r1.font.color.rgb = RGBColor(15, 23, 42)
+            r2 = p_baslik.add_run("ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ\n")
+            r2.bold = True
+            r2.font.size = Pt(9.5)
+            r2.font.color.rgb = RGBColor(2, 132, 199)
+            r3 = p_baslik.add_run(f"FİYAT TEKLİF FORMU  |  Teklif No: {tk_no}  |  Tarih: {tk_tarih}")
+            r3.bold = True
+            r3.font.size = Pt(10.5)
+            r3.font.color.rgb = RGBColor(51, 65, 85)
+
+            p_musteri = doc.add_paragraph()
+            p_musteri.paragraph_format.space_before = Pt(8)
+            rm1 = p_musteri.add_run(f"{tk_gorunen_firma}\n")
+            rm1.bold = True
+            rm1.font.size = Pt(13)
+            rm2 = p_musteri.add_run(f"{tk_hitap_str}\n")
+            rm2.bold = True
+            rm2.font.size = Pt(10.5)
+            rm2.font.color.rgb = RGBColor(2, 132, 199)
+            rm3 = p_musteri.add_run(f"Adres: {tk_adres}  |  Tel: {tk_tel}  |  E-Posta: {tk_email}")
+            rm3.font.size = Pt(9.5)
+
+            tbl = doc.add_table(rows=1, cols=5)
+            tbl.style = 'Table Grid'
+            basliklar = ["No", "Hizmet / Malzeme Açıklaması", "Miktar", "Birim Fiyat", "Toplam"]
+            for i_b, b_txt in enumerate(basliklar):
+                cell = tbl.rows[0].cells[i_b]
+                cell.text = b_txt
+                for p in cell.paragraphs:
+                    for r in p.runs:
+                        r.bold = True
+                        r.font.size = Pt(9.5)
+
+            for idx_w, klm in enumerate(gecerli_kalemler, 1):
+                row_cells = tbl.add_row().cells
+                row_cells[0].text = str(idx_w)
+                row_cells[1].text = klm["Hizmet / Malzeme Açıklaması"]
+                row_cells[2].text = f"{klm['Miktar']:g} {klm['Birim']}"
+                row_cells[3].text = para_fmt(klm["Birim Fiyat"])
+                row_cells[4].text = para_fmt(klm["Tutar"])
+
+            p_top = doc.add_paragraph()
+            p_top.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+            p_top.paragraph_format.space_before = Pt(8)
+            rt1 = p_top.add_run(f"Ara Toplam: {para_fmt(ara_toplam)}\n")
+            rt1.font.size = Pt(10)
+            if tk_iskonto > 0:
+                rt_isk = p_top.add_run(f"İskonto: -{para_fmt(tk_iskonto)}\n")
+                rt_isk.font.size = Pt(10)
+                rt_isk.font.color.rgb = RGBColor(220, 38, 38)
+            rt2 = p_top.add_run(f"KDV (%{tk_kdv_oran}): {para_fmt(kdv_tutari)}\n")
+            rt2.font.size = Pt(10)
+            rt3 = p_top.add_run(f"GENEL TOPLAM: {para_fmt(genel_toplam)}")
+            rt3.bold = True
+            rt3.font.size = Pt(12)
+            rt3.font.color.rgb = RGBColor(2, 132, 199)
+
+            p_sart = doc.add_paragraph()
+            rs1 = p_sart.add_run("TİCARİ ŞARTLAR & GARANTİ KOŞULLARI:\n")
+            rs1.bold = True
+            rs1.font.size = Pt(10)
+            rs2 = p_sart.add_run(tk_sartlar)
+            rs2.font.size = Pt(9.5)
+
+            p_alt_w = doc.add_paragraph()
+            p_alt_w.paragraph_format.space_before = Pt(10)
+            rw_alt = p_alt_w.add_run(
+                "Bülent Görgü  |  GSM: 0(536) 887 27 25  |  Tel: 0(216) 393 14 04  |  bulent@bulusotomasyon.com\n"
+                "Adres: Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL  |  https://bulusotomasyon.com"
+            )
+            rw_alt.font.size = Pt(9)
+            rw_alt.font.color.rgb = RGBColor(71, 85, 105)
+
+            w_buf = io.BytesIO()
+            doc.save(w_buf)
+            w_buf.seek(0)
+            return w_buf
+
+        tk_dosya_adi = re.sub(r"[^a-zA-Z0-9_-]", "_", ascii_normalize(tk_gorunen_firma)).strip("_") or "Musteri"
+        with tk_indir_alani:
+            if "PDF" in tk_belge_format:
+                st.download_button(
+                    label="📥 Teklifi İndir",
+                    data=teklif_pdf_olustur(),
+                    file_name=f"Bulus_Otomasyon_Teklif_{tk_dosya_adi}_{tk_no}.pdf",
+                    mime="application/pdf",
+                    type="primary",
+                    use_container_width=True
+                )
+            else:
+                st.download_button(
+                    label="📥 Teklifi İndir",
+                    data=teklif_word_olustur(),
+                    file_name=f"Bulus_Otomasyon_Teklif_{tk_dosya_adi}_{tk_no}.docx",
+                    mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    type="primary",
+                    use_container_width=True
+                )
