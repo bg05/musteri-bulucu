@@ -4125,27 +4125,6 @@ if st.session_state["aktif_ekran"] == "teklif":
         if k.get("durum") not in ("SabitKonum", "AlarmAjanda", "SunumArsiv", "TeklifArsiv") and k.get("firma_adi")
     ]
 
-    with st.expander("🔍 CRM İçinde Hızlı Firma Ara & Klasör Süz", expanded=False):
-        tk_ara1, tk_ara2 = st.columns((2.4, 1.8))
-        tk_kelime = tk_ara1.text_input("Firma Adı, Yetkili, Telefon veya Adres Ara:", placeholder="Örn: Yılmaz Makina, Ahmet, Tuzla...", key="tk_hizli_ara_inp")
-        klasor_secenekler_tk = ["🌐 Tüm Klasörler", "📁 Kayıtlı Firmalar", "🤝 Görüşülen Firmalar"] + [f"🗂️ {okl}" for okl in ozel_ana_klasorler]
-        tk_klasor_filtre = tk_ara2.selectbox("📂 Klasör Filtresi:", klasor_secenekler_tk, key="tk_klasor_filtre_box")
-
-        if tk_klasor_filtre == "📁 Kayıtlı Firmalar":
-            tum_teklif_firmalari = [f for f in tum_teklif_firmalari if f.get("durum") == "Kaydedildi"]
-        elif tk_klasor_filtre == "🤝 Görüşülen Firmalar":
-            tum_teklif_firmalari = [f for f in tum_teklif_firmalari if f.get("durum") == "Görüşüldü"]
-        elif tk_klasor_filtre.startswith("🗂️ "):
-            hedef_d = tk_klasor_filtre.replace("🗂️ ", "").strip()
-            tum_teklif_firmalari = [f for f in tum_teklif_firmalari if f.get("durum") == hedef_d]
-
-        if tk_kelime.strip():
-            norm_tk = ascii_normalize(tk_kelime)
-            tum_teklif_firmalari = [
-                f for f in tum_teklif_firmalari
-                if norm_tk in ascii_normalize(f"{f.get('firma_adi', '')} {f.get('adres', '')} {f.get('telefon', '')} {f.get('email', '')} {f.get('notlar', '')}")
-            ]
-        st.caption(f"Filtreye uyan firma sayısı: **{len(tum_teklif_firmalari)}**")
 
     t_firma_secenekler = ["✍️ Elle Yeni Müşteri Bilgisi Gir"] + [
         f"{f.get('firma_adi')} ({f.get('il', '')}/{f.get('ilce', '')})" for f in tum_teklif_firmalari
@@ -4257,8 +4236,9 @@ if st.session_state["aktif_ekran"] == "teklif":
         else:
             tk_var_yetkili = tk_sec_yetkili_ad if tk_sec_yetkili_ad else "Bakım / Satınalma Birimi"
 
-        tk_yetkili = st.text_input("👤 İlgili Yetkili / Birim:", value=tk_var_yetkili, key=f"tk_inp_yetkili_{tk_benzersiz}_{ascii_normalize(tk_y_sec)[:15]}")
         tk_firma_adi = st.text_input("🏭 Müşteri Firma Unvanı:", value=tk_var_ad, placeholder="Örn: ABC Makina Sanayi A.Ş.", key=f"tk_inp_ad_{tk_benzersiz}")
+        tk_yetkili = st.text_input("👤 İlgili Yetkili / Birim:", value=tk_var_yetkili, key=f"tk_inp_yetkili_{tk_benzersiz}_{ascii_normalize(tk_y_sec)[:15]}")
+
         tk_adres = st.text_input("📍 Firma Adresi:", value=tk_var_adres, placeholder="Örn: Tuzla / İstanbul", key=f"tk_inp_adr_{tk_benzersiz}")
 
         tc1, tc2 = st.columns(2)
@@ -4277,10 +4257,11 @@ if st.session_state["aktif_ekran"] == "teklif":
 
         st.divider()
         st.subheader("2️⃣ KDV, İskonto & Ticari Şartlar")
+        
         hesap_c1, hesap_c2 = st.columns(2)
-        kdv_secenekleri = [20, 10, 0]
-        kdv_idx = kdv_secenekleri.index(int(yuklenen_tk.get("kdv_orani"))) if (yuklenen_tk and int(yuklenen_tk.get("kdv_orani", 20)) in kdv_secenekleri) else 0
-        tk_kdv_oran = hesap_c1.selectbox("📊 KDV Oranı (%):", kdv_secenekleri, index=kdv_idx, format_func=lambda x: f"%{x} KDV" if x > 0 else "%0 (KDV Hariç / Muaf)", key=f"tk_kdv_{tk_benzersiz}")
+        varsayilan_kdv = int(yuklenen_tk.get("kdv_orani", 20)) if yuklenen_tk else 20
+        tk_kdv_oran = hesap_c1.number_input("📊 KDV Oranı (%):", min_value=0, max_value=100, value=varsayilan_kdv, step=1, key=f"tk_kdv_{tk_benzersiz}")
+
         tk_iskonto = hesap_c2.number_input(f"🏷️ İskonto Tutarı ({tk_para}):", min_value=0.0, value=float(yuklenen_tk.get("iskonto", 0.0)) if yuklenen_tk else 0.0, step=50.0, key=f"tk_isk_{tk_benzersiz}")
 
         varsayilan_sartlar = yuklenen_tk.get("ticari_sartlar") if yuklenen_tk else (
