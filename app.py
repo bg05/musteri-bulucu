@@ -2732,6 +2732,14 @@ else:
                 kalici_sunum_set = kalici_havuz_oku("sabit_havuz_sunum")
                 kalici_teklif_set = kalici_havuz_oku("sabit_havuz_teklif")
 
+                def _havuz_tick_degisti(f_id, havuz_pid, chk_key):
+                    guncel_kume = kalici_havuz_oku(havuz_pid)
+                    if st.session_state.get(chk_key):
+                        guncel_kume.add(f_id)
+                    else:
+                        guncel_kume.discard(f_id)
+                    kalici_havuz_kaydet(havuz_pid, guncel_kume)
+
                 with ust_kart_col2:
                     ana_key = f"ana_rota_chk_{firma['id']}"
                     if ana_key not in st.session_state:
@@ -2741,26 +2749,23 @@ else:
                     else:
                         st.session_state["rota_havuzu_idleri"].discard(firma["id"])
 
-                    sunum_secili_mi = firma["id"] in kalici_sunum_set
-                    yeni_sunum_sec = st.checkbox("🎯 Sunuma Seç", value=sunum_secili_mi, key=f"ana_sunum_chk_{firma['id']}")
-                    if yeni_sunum_sec != sunum_secili_mi:
-                        if yeni_sunum_sec:
-                            kalici_sunum_set.add(firma["id"])
-                        else:
-                            kalici_sunum_set.discard(firma["id"])
-                        kalici_havuz_kaydet("sabit_havuz_sunum", kalici_sunum_set)
-                        st.rerun()
+                    s_chk_k = f"ana_sunum_chk_{firma['id']}"
+                    st.session_state[s_chk_k] = (firma["id"] in kalici_sunum_set)
+                    st.checkbox(
+                        "🎯 Sunuma Seç",
+                        key=s_chk_k,
+                        on_change=_havuz_tick_degisti,
+                        args=(firma["id"], "sabit_havuz_sunum", s_chk_k)
+                    )
 
-                    teklif_secili_mi = firma["id"] in kalici_teklif_set
-                    yeni_teklif_sec = st.checkbox("💰 Teklife Seç", value=teklif_secili_mi, key=f"ana_teklif_chk_{firma['id']}")
-                    if yeni_teklif_sec != teklif_secili_mi:
-                        if yeni_teklif_sec:
-                            kalici_teklif_set.add(firma["id"])
-                        else:
-                            kalici_teklif_set.discard(firma["id"])
-                        kalici_havuz_kaydet("sabit_havuz_teklif", kalici_teklif_set)
-                        st.rerun()
-
+                    t_chk_k = f"ana_teklif_chk_{firma['id']}"
+                    st.session_state[t_chk_k] = (firma["id"] in kalici_teklif_set)
+                    st.checkbox(
+                        "💰 Teklife Seç",
+                        key=t_chk_k,
+                        on_change=_havuz_tick_degisti,
+                        args=(firma["id"], "sabit_havuz_teklif", t_chk_k)
+                    )
 
 
 
