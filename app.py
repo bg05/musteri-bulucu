@@ -4155,7 +4155,7 @@ if st.session_state["aktif_ekran"] == "teklif":
             if k_s.startswith("tk_"):
                 st.session_state.pop(k_s, None)
 
-    t_sol_col, t_sag_col = st.columns((1.15, 1.25))
+    t_sol_col, t_sag_col = st.columns((1.45, 1.15)) # tablo geniş dursun.
 
     with t_sol_col:
         kalici_teklif_havuz_set = kalici_havuz_oku("sabit_havuz_teklif")
@@ -4273,12 +4273,12 @@ if st.session_state["aktif_ekran"] == "teklif":
 
     
 
-    st.divider()
-    st.subheader("2️⃣ Teklif Kalemleri & Fiyatlandırma")
-    st.caption("Tabloya tıklayarak yeni satır ekleyebilir, miktar ve birim fiyatları düzenleyebilirsiniz:")
 
-    tablo_genis_col, _ = st.columns((3.0, 1.0))
-    with tablo_genis_col:
+
+        st.divider()
+        st.subheader("2️⃣ Teklif Kalemleri & Fiyatlandırma")
+        st.caption("Tabloya tıklayarak yeni satır ekleyebilir, miktar ve birim fiyatları düzenleyebilirsiniz:")
+
         varsayilan_kalemler = yuklenen_tk.get("kalemler") if (yuklenen_tk and yuklenen_tk.get("kalemler")) else [
             {"Hizmet / Malzeme Açıklaması": "Endüstriyel Elektronik Kart / Sürücü Arıza Tespiti, Onarımı ve Yük Testi", "Miktar": 1, "Birim": "Adet", "Birim Fiyat": 0.0}
         ]
@@ -4296,11 +4296,6 @@ if st.session_state["aktif_ekran"] == "teklif":
                 "Birim Fiyat": st.column_config.NumberColumn(f"Birim Fiyat ({tk_para})", min_value=0.0, step=50.0, format="%.2f")
             }
         )
-
-    t_sol_alt, t_sag_col = st.columns((1.15, 1.25))
-    with t_sol_alt:
-
-
 
 
 
