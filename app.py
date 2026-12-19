@@ -792,11 +792,11 @@ def ana_klasorleri_kaydet(yeni_liste):
     supabase.table("firmalar").upsert([veri_kl], on_conflict="place_id").execute()
 
 def kalici_havuz_oku(havuz_pid):
-    kayit = next((k for k in tum_kayitlar if k.get("place_id") == havuz_pid), None)
-    if not kayit or not kayit.get("notlar"):
+    res_h = supabase.table("firmalar").select("notlar").eq("place_id", havuz_pid).execute()
+    if not res_h.data or not res_h.data[0].get("notlar"):
         return set()
     sonuc_set = set()
-    for parca in str(kayit.get("notlar")).split(","):
+    for parca in str(res_h.data[0].get("notlar")).split(","):
         p = parca.strip()
         if p.isdigit():
             sonuc_set.add(int(p))
@@ -804,26 +804,29 @@ def kalici_havuz_oku(havuz_pid):
 
 def kalici_havuz_kaydet(havuz_pid, id_kumesi):
     metin_id = ",".join(str(x) for x in sorted(list(id_kumesi)))
-    veri_hv = {
-        "place_id": havuz_pid,
-        "firma_adi": f"SABİT - {havuz_pid}",
-        "kategori_basligi": "Sabit",
-        "bolge": "Sabit",
-        "il": "Sabit",
-        "ilce": "Sabit",
-        "alt_klasor": "Sabit",
-        "telefon": "Yok",
-        "email": "Yok",
-        "adres": "Sabit",
-        "web_sitesi": "",
-        "enlem": None,
-        "boylam": None,
-        "durum": "SabitKonum",
-        "notlar": metin_id
-    }
-    supabase.table("firmalar").upsert([veri_hv], on_conflict="place_id").execute()
+    mevcut_h = supabase.table("firmalar").select("id").eq("place_id", havuz_pid).execute()
+    if mevcut_h.data:
+        supabase.table("firmalar").update({"notlar": metin_id}).eq("place_id", havuz_pid).execute()
+    else:
+        veri_hv = {
+            "place_id": havuz_pid,
+            "firma_adi": f"SABİT - {havuz_pid}",
+            "kategori_basligi": "Sabit",
+            "bolge": "Sabit",
+            "il": "Sabit",
+            "ilce": "Sabit",
+            "alt_klasor": "Sabit",
+            "telefon": "Yok",
+            "email": "Yok",
+            "adres": "Sabit",
+            "web_sitesi": "",
+            "enlem": None,
+            "boylam": None,
+            "durum": "SabitKonum",
+            "notlar": metin_id
+        }
+        supabase.table("firmalar").insert([veri_hv]).execute()
     st.cache_data.clear()
-
 
 
 
