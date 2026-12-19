@@ -1209,31 +1209,15 @@ if st.session_state["aktif_ekran"] == "home":
    
    
     st.markdown(
-        """
-<style>
-.teklif-ana-baslik-kutu {
-    text-align: center;
-    background: linear-gradient(90deg, rgba(15, 23, 42, 0.85) 0%, rgba(30, 41, 59, 0.9) 50%, rgba(15, 23, 42, 0.85) 100%);
-    border-top: 2px solid #10B981;
-    border-bottom: 2px solid #10B981;
-    padding: 16px 20px;
-    border-radius: 10px;
-    margin-bottom: 16px;
-}
-.teklif-ana-baslik-yazi {
-    font-size: 32px !important;
-    font-weight: 800 !important;
-    color: #FFFFFF !important;
-    line-height: 1.3 !important;
-    font-family: 'Segoe UI', sans-serif !important;
-}
-</style>
-<div class="teklif-ana-baslik-kutu">
-    <div class="teklif-ana-baslik-yazi">💰 Kurumsal Bakım, Onarım &amp; Malzeme Fiyat Teklifi Stüdyosu</div>
-</div>
-""",
-        unsafe_allow_html=True
-    )
+    """
+    <div style="display: flex; align-items: center; gap: 10px; background: rgba(30, 41, 59, 0.65); border-left: 4px solid #00E5FF; padding: 8px 14px; border-radius: 0 8px 8px 0; margin-bottom: 12px;">
+        <span style="font-size: 18px; font-weight: 600; color: #E2E8F0; font-family: 'Segoe UI', sans-serif;">
+            🏠 Ana Sayfa — Canlı Saat, Takvim & Akıllı Alarm
+        </span>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
 
 
 
@@ -2945,14 +2929,29 @@ if st.session_state["aktif_ekran"] == "sunum":
     from reportlab.pdfbase.ttfonts import TTFont
     from reportlab.lib import colors
 
-    st.markdown(
+
+
+    components.html(
         """
-<div style="display: flex; align-items: center; gap: 10px; background: rgba(30, 41, 59, 0.65); border-left: 4px solid #00E5FF; padding: 8px 14px; border-radius: 0 8px 8px 0; margin-bottom: 14px;">
-<span style="font-size: 18px; font-weight: 600; color: #E2E8F0; font-family: 'Segoe UI', sans-serif;">🎯 Müşteri Sunum & Kurumsal PDF Tanıtım Stüdyosu</span>
-</div>
-""",
-        unsafe_allow_html=True
+        <div style="
+            text-align: center;
+            background: linear-gradient(90deg, #0F172A 0%, #1E293B 50%, #0F172A 100%);
+            border-top: 2px solid #10B981;
+            border-bottom: 2px solid #10B981;
+            padding: 14px 20px;
+            border-radius: 10px;
+            font-family: 'Segoe UI', sans-serif;
+            font-size: 28px;
+            font-weight: 800;
+            color: #FFFFFF;
+            letter-spacing: 0.4px;
+        ">💰 Kurumsal Bakım, Onarım &amp; Malzeme Fiyat Teklifi Stüdyosu</div>
+        """,
+        height=72
     )
+
+
+
 
 
     gercek_firmalar = [
