@@ -3525,7 +3525,6 @@ if st.session_state["aktif_ekran"] == "sunum":
             from docx.enum.table import WD_ALIGN_VERTICAL
 
 
-
             from docx.oxml import OxmlElement
             from docx.oxml.ns import qn
 
@@ -4742,43 +4741,60 @@ if st.session_state["aktif_ekran"] == "teklif":
                 sec.left_margin = Inches(0.55)
                 sec.right_margin = Inches(0.55)
 
-            from docx.oxml import OxmlElement
-            from docx.oxml.ns import qn
 
-            p_baslik = doc.add_paragraph()
-            p_baslik.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            p_baslik.paragraph_format.space_after = Pt(8)
+            from PIL import Image, ImageDraw, ImageFont
 
-            # Paragrafın altına kurumsal mavi yatay çizgi ekle
-            pPr = p_baslik._p.get_or_add_pPr()
-            pBdr = OxmlElement('w:pBdr')
-            bottom_bdr = OxmlElement('w:bottom')
-            bottom_bdr.set(qn('w:val'), 'single')
-            bottom_bdr.set(qn('w:sz'), '16')
-            bottom_bdr.set(qn('w:space'), '6')
-            bottom_bdr.set(qn('w:color'), '0284C7')
-            pBdr.append(bottom_bdr)
-            pPr.append(pBdr)
+            # PDF ile birebir aynı koyu lacivert + yuvarlak logolu kurumsal antet banner'ı çiz
+            bw, bh = 1480, 260
+            banner = Image.new("RGB", (bw, bh), (15, 23, 42))
+            draw_b = ImageDraw.Draw(banner)
+
+            # En alta neon mavi vurgu çizgisi ve ortaya ince ayraç çizgisi
+            draw_b.rectangle((0, bh - 7, bw, bh), fill=(0, 229, 255))
+            draw_b.line((45, 185, bw - 45, 185), fill=(51, 65, 85), width=2)
 
             logo_w_buf = teklif_yuvarlak_logo()
             if logo_w_buf:
-                p_baslik.add_run().add_picture(logo_w_buf, width=Inches(0.68))
-                p_baslik.add_run("\n")
+                l_img = Image.open(logo_w_buf).convert("RGBA").resize((136, 136), Image.Resampling.LANCZOS)
+                banner.paste(l_img, (42, 26), l_img)
 
-            r1 = p_baslik.add_run("BULUŞ OTOMASYON\n")
-            r1.bold = True
-            r1.font.size = Pt(18)
-            r1.font.color.rgb = RGBColor(15, 23, 42)
+            f_b_kalin_28 = ImageFont.load_default()
+            f_b_kalin_18 = ImageFont.load_default()
+            f_b_normal_17 = ImageFont.load_default()
+            for fp_b, fp_n in [
+                ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
+                ("/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"),
+            ]:
+                if os.path.exists(fp_b) and os.path.exists(fp_n):
+                    f_b_kalin_28 = ImageFont.truetype(fp_b, 42)
+                    f_b_kalin_18 = ImageFont.truetype(fp_b, 21)
+                    f_b_normal_17 = ImageFont.truetype(fp_n, 20)
+                    break
 
-            r2 = p_baslik.add_run("ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ\n")
-            r2.bold = True
-            r2.font.size = Pt(9.5)
-            r2.font.color.rgb = RGBColor(2, 132, 199)
+            draw_b.text((202, 34), "BULUŞ OTOMASYON", fill=(255, 255, 255), font=f_b_kalin_28)
+            draw_b.text((202, 88), "ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ", fill=(0, 229, 255), font=f_b_kalin_18)
+            draw_b.text((202, 122), "Marka Bağımsız Garantili Onarım  •  %99 PLC Program Yedekleme Başarısı", fill=(203, 213, 225), font=f_b_normal_17)
 
-            r3 = p_baslik.add_run(f"FİYAT TEKLİF FORMU   |   Teklif No: {tk_no}   |   Tarih: {tk_tarih}")
-            r3.bold = True
-            r3.font.size = Pt(10)
-            r3.font.color.rgb = RGBColor(51, 65, 85)
+            # Alt şerit: Sol tarafta FİYAT TEKLİF FORMU rozeti, sağ tarafta Teklif No ve Tarih
+            draw_b.rounded_rectangle((45, 198, 330, 238), radius=6, fill=(30, 41, 59), outline=(0, 229, 255), width=2)
+            draw_b.text((68, 207), "FİYAT TEKLİF FORMU", fill=(0, 229, 255), font=f_b_kalin_18)
+
+            sag_bilgi = f"Teklif No: {tk_no}    |    Tarih: {tk_tarih}"
+            bbox_s = draw_b.textbbox((0, 0), sag_bilgi, font=f_b_normal_17)
+            sag_w = bbox_s[2] - bbox_s[0]
+            draw_b.text((bw - 45 - sag_w, 208), sag_bilgi, fill=(226, 232, 240), font=f_b_normal_17)
+
+            b_stream = io.BytesIO()
+            banner.save(b_stream, format="PNG")
+            b_stream.seek(0)
+
+            p_baslik = doc.add_paragraph()
+            p_baslik.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p_baslik.paragraph_format.space_before = Pt(0)
+            p_baslik.paragraph_format.space_after = Pt(6)
+            p_baslik.add_run().add_picture(b_stream, width=Inches(7.15))
+
+
 
 
 
