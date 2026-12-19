@@ -4522,12 +4522,12 @@ if st.session_state["aktif_ekran"] == "teklif":
             for idx_k, klm in enumerate(gecerli_kalemler, 1):
                 bg_renk = "#F8FAFC" if idx_k % 2 == 1 else "#FFFFFF"
                 p_satirlar_html += (
-                    f'<tr style="background: {bg_renk};">'
-                    f'<td style="padding: 7px 8px; text-align: center; color: #475569;">{idx_k}</td>'
-                    f'<td style="padding: 7px 8px; color: #0F172A; font-weight: 500;">{klm["Hizmet / Malzeme Açıklaması"]}</td>'
-                    f'<td style="padding: 7px 8px; text-align: center; color: #334155;">{klm["Miktar"]:g} {klm["Birim"]}</td>'
-                    f'<td style="padding: 7px 8px; text-align: right; color: #334155;">{para_fmt(klm["Birim Fiyat"])}</td>'
-                    f'<td style="padding: 7px 8px; text-align: right; color: #0F172A; font-weight: 700;">{para_fmt(klm["Tutar"])}</td>'
+                    f'<tr style="background: {bg_renk}; border: none !important;">'
+                    f'<td style="border: none !important; padding: 7px 8px; text-align: center; color: #475569;">{idx_k}</td>'
+                    f'<td style="border: none !important; padding: 7px 8px; color: #0F172A; font-weight: 500;">{klm["Hizmet / Malzeme Açıklaması"]}</td>'
+                    f'<td style="border: none !important; padding: 7px 8px; text-align: center; color: #334155;">{klm["Miktar"]:g} {klm["Birim"]}</td>'
+                    f'<td style="border: none !important; padding: 7px 8px; text-align: right; color: #334155;">{para_fmt(klm["Birim Fiyat"])}</td>'
+                    f'<td style="border: none !important; padding: 7px 8px; text-align: right; color: #0F172A; font-weight: 700;">{para_fmt(klm["Tutar"])}</td>'
                     f'</tr>'
                 )
 
@@ -4559,14 +4559,15 @@ if st.session_state["aktif_ekran"] == "teklif":
                 f'{f"<div style=\'color: #475569;\'>Adres: {tk_adres}</div>" if tk_adres.strip() else ""}'
                 f'{f"<div style=\'color: #475569;\'>Tel: {tk_tel} &nbsp;|&nbsp; E-Posta: {tk_email}</div>" if (tk_tel.strip() or tk_email.strip()) else ""}'
                 f'</div>'
-                f'<table style="width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 12px;">'
-                f'<thead><tr style="background: #0F172A; color: #FFFFFF;">'
-                f'<th style="padding: 8px; width: 36px; text-align: center;">No</th>'
-                f'<th style="padding: 8px; text-align: left;">Hizmet / Malzeme Açıklaması</th>'
-                f'<th style="padding: 8px; width: 85px; text-align: center;">Miktar</th>'
-                f'<th style="padding: 8px; width: 105px; text-align: right;">Birim Fiyat</th>'
-                f'<th style="padding: 8px; width: 110px; text-align: right;">Toplam</th>'
+                f'<table style="width: 100%; border-collapse: collapse; border: none !important; font-size: 12px; margin-bottom: 12px;">'
+                f'<thead><tr style="background: #0F172A; color: #FFFFFF; border: none !important;">'
+                f'<th style="border: none !important; padding: 8px; width: 36px; text-align: center;">No</th>'
+                f'<th style="border: none !important; padding: 8px; text-align: left;">Hizmet / Malzeme Açıklaması</th>'
+                f'<th style="border: none !important; padding: 8px; width: 85px; text-align: center;">Miktar</th>'
+                f'<th style="border: none !important; padding: 8px; width: 105px; text-align: right;">Birim Fiyat</th>'
+                f'<th style="border: none !important; padding: 8px; width: 110px; text-align: right;">Toplam</th>'
                 f'</tr></thead><tbody>{p_satirlar_html}</tbody></table>'
+
                 f'<div style="display: flex; justify-content: flex-end; margin-bottom: 14px;">'
                 f'<table style="width: 260px; border-collapse: collapse; font-size: 12.5px; background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 6px;">'
                 f'<tr><td style="padding: 5px 10px; color: #475569;">Ara Toplam:</td><td style="padding: 5px 10px; text-align: right; font-weight: 600;">{para_fmt(ara_toplam)}</td></tr>'
