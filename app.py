@@ -1210,12 +1210,31 @@ if st.session_state["aktif_ekran"] == "home":
    
     st.markdown(
         """
-<div style="text-align: center; background: linear-gradient(90deg, rgba(15, 23, 42, 0.85) 0%, rgba(30, 41, 59, 0.9) 50%, rgba(15, 23, 42, 0.85) 100%); border-top: 2px solid #10B981; border-bottom: 2px solid #10B981; padding: 14px 20px; border-radius: 10px; margin-bottom: 16px;">
-<h1 style="font-size: 30px !important; font-weight: 800 !important; color: #FFFFFF !important; margin: 0 !important; padding: 0 !important; line-height: 1.3 !important; font-family: 'Segoe UI', sans-serif;">💰 Kurumsal Bakım, Onarım & Malzeme Fiyat Teklifi Stüdyosu</h1>
+<style>
+.teklif-ana-baslik-kutu {
+    text-align: center;
+    background: linear-gradient(90deg, rgba(15, 23, 42, 0.85) 0%, rgba(30, 41, 59, 0.9) 50%, rgba(15, 23, 42, 0.85) 100%);
+    border-top: 2px solid #10B981;
+    border-bottom: 2px solid #10B981;
+    padding: 16px 20px;
+    border-radius: 10px;
+    margin-bottom: 16px;
+}
+.teklif-ana-baslik-yazi {
+    font-size: 32px !important;
+    font-weight: 800 !important;
+    color: #FFFFFF !important;
+    line-height: 1.3 !important;
+    font-family: 'Segoe UI', sans-serif !important;
+}
+</style>
+<div class="teklif-ana-baslik-kutu">
+    <div class="teklif-ana-baslik-yazi">💰 Kurumsal Bakım, Onarım &amp; Malzeme Fiyat Teklifi Stüdyosu</div>
 </div>
 """,
         unsafe_allow_html=True
     )
+
 
 
 
