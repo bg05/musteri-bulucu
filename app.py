@@ -4742,10 +4742,26 @@ if st.session_state["aktif_ekran"] == "teklif":
             from docx.oxml import OxmlElement
             from docx.oxml.ns import qn
 
+
             ust_tbl = doc.add_table(rows=1, cols=2)
             ust_tbl.autofit = False
-            ust_tbl.columns[0].width = Inches(0.95)
-            ust_tbl.columns[1].width = Inches(6.25)
+            tblPr = ust_tbl._tbl.tblPr
+            tblLayout = OxmlElement('w:tblLayout')
+            tblLayout.set(qn('w:type'), 'fixed')
+            tblPr.append(tblLayout)
+
+            # XML düzeyinde kesin hücre genişlikleri (1440 twip = 1 inç)
+            hucre_genislikler = [1440, 8928]
+            for idx_c, gen_twip in enumerate(hucre_genislikler):
+                cell_w = ust_tbl.rows[0].cells[idx_c]
+                tcPr_w = cell_w._tc.get_or_add_tcPr()
+                tcW = OxmlElement('w:tcW')
+                tcW.set(qn('w:w'), str(gen_twip))
+                tcW.set(qn('w:type'), 'dxa')
+                tcPr_w.append(tcW)
+
+
+
 
             # Tablo kenarlıklarını tamamen kaldır, sadece en altta kurumsal mavi çizgi bırak
             tblPr = ust_tbl._tbl.tblPr
@@ -4761,8 +4777,7 @@ if st.session_state["aktif_ekran"] == "teklif":
             borders.append(b_bot)
             tblPr.append(borders)
 
-            ust_tbl.rows[0].cells[0].width = Inches(0.95)
-            ust_tbl.rows[0].cells[1].width = Inches(6.25)
+
 
             logo_w_buf = teklif_yuvarlak_logo()
             p_logo_w = ust_tbl.rows[0].cells[0].paragraphs[0]
