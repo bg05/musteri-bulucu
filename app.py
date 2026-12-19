@@ -4516,28 +4516,22 @@ if st.session_state["aktif_ekran"] == "teklif":
         else:
 
 
-# buraya yapıstır
-
             p_satirlar_html = ""
             for idx_k, klm in enumerate(gecerli_kalemler, 1):
                 bg_renk = "#F8FAFC" if idx_k % 2 == 1 else "#FFFFFF"
                 p_satirlar_html += (
-                    f'<tr style="background: {bg_renk}; border: none !important;">'
-                    f'<td style="border: none !important; padding: 7px 8px; text-align: center; color: #475569;">{idx_k}</td>'
-                    f'<td style="border: none !important; padding: 7px 8px; color: #0F172A; font-weight: 500;">{klm["Hizmet / Malzeme Açıklaması"]}</td>'
-                    f'<td style="border: none !important; padding: 7px 8px; text-align: center; color: #334155;">{klm["Miktar"]:g} {klm["Birim"]}</td>'
-                    f'<td style="border: none !important; padding: 7px 8px; text-align: right; color: #334155;">{para_fmt(klm["Birim Fiyat"])}</td>'
-                    f'<td style="border: none !important; padding: 7px 8px; text-align: right; color: #0F172A; font-weight: 700;">{para_fmt(klm["Tutar"])}</td>'
-                    f'</tr>'
+                    f'<div style="display: flex; align-items: center; background: {bg_renk}; padding: 7px 8px; font-size: 12px;">'
+                    f'<div style="width: 34px; text-align: center; color: #475569; flex-shrink: 0;">{idx_k}</div>'
+                    f'<div style="flex: 1; color: #0F172A; font-weight: 500; padding-right: 8px;">{klm["Hizmet / Malzeme Açıklaması"]}</div>'
+                    f'<div style="width: 75px; text-align: center; color: #334155; flex-shrink: 0;">{klm["Miktar"]:g} {klm["Birim"]}</div>'
+                    f'<div style="width: 95px; text-align: right; color: #334155; flex-shrink: 0;">{para_fmt(klm["Birim Fiyat"])}</div>'
+                    f'<div style="width: 100px; text-align: right; color: #0F172A; font-weight: 700; flex-shrink: 0;">{para_fmt(klm["Tutar"])}</div>'
+                    f'</div>'
                 )
-
-
-
-
-
-
             if not p_satirlar_html:
-                p_satirlar_html = '<tr><td colspan="5" style="padding: 12px; text-align: center; color: #94A3B8;">Alttaki tabloya kalem ekleyin...</td></tr>'
+                p_satirlar_html = '<div style="padding: 12px; text-align: center; color: #94A3B8; font-size: 12px;">Alttaki tabloya kalem ekleyin...</div>'
+
+            iskonto_div_html = f'<div style="display: flex; justify-content: space-between; padding: 4px 10px; color: #DC2626;"><span>İskonto:</span><span style="font-weight: 600;">-{para_fmt(tk_iskonto)}</span></div>' if tk_iskonto > 0 else ""
 
             pdf_onizleme_html = (
                 f'<div style="background: #FFFFFF; color: #0F172A; border: 1px solid #CBD5E1; border-radius: 10px; padding: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.35);">'
@@ -4553,29 +4547,28 @@ if st.session_state["aktif_ekran"] == "teklif":
                 f'<span style="background: rgba(0, 229, 255, 0.14); border: 1px solid rgba(0, 229, 255, 0.45); color: #00E5FF; padding: 3px 10px; border-radius: 4px; font-weight: 800; letter-spacing: 0.8px; font-size: 10.5px;">FİYAT TEKLİF FORMU</span>'
                 f'<span style="color: #E2E8F0;"><span style="color: #94A3B8;">Teklif No:</span> <b style="color: #FFFFFF;">{tk_no}</b> &nbsp;&nbsp;<span style="color: #475569;">|</span>&nbsp;&nbsp; <span style="color: #94A3B8;">Tarih:</span> <b style="color: #FFFFFF;">{tk_tarih}</b></span>'
                 f'</div></div>'
-                f'<div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 12.5px;">'
+                f'<div style="background: #F8FAFC; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 12.5px;">'
                 f'<div style="font-size: 14.5px; font-weight: 800; color: #0F172A;">{tk_gorunen_firma}</div>'
                 f'<div style="color: #0284C7; font-weight: 700; margin-bottom: 3px;">{tk_hitap_str}</div>'
                 f'{f"<div style=\'color: #475569;\'>Adres: {tk_adres}</div>" if tk_adres.strip() else ""}'
                 f'{f"<div style=\'color: #475569;\'>Tel: {tk_tel} &nbsp;|&nbsp; E-Posta: {tk_email}</div>" if (tk_tel.strip() or tk_email.strip()) else ""}'
                 f'</div>'
-                f'<table style="width: 100%; border-collapse: collapse; border: none !important; font-size: 12px; margin-bottom: 12px;">'
-                f'<thead><tr style="background: #0F172A; color: #FFFFFF; border: none !important;">'
-                f'<th style="border: none !important; padding: 8px; width: 36px; text-align: center;">No</th>'
-                f'<th style="border: none !important; padding: 8px; text-align: left;">Hizmet / Malzeme Açıklaması</th>'
-                f'<th style="border: none !important; padding: 8px; width: 85px; text-align: center;">Miktar</th>'
-                f'<th style="border: none !important; padding: 8px; width: 105px; text-align: right;">Birim Fiyat</th>'
-                f'<th style="border: none !important; padding: 8px; width: 110px; text-align: right;">Toplam</th>'
-                f'</tr></thead><tbody>{p_satirlar_html}</tbody></table>'
-
+                f'<div style="margin-bottom: 12px;">'
+                f'<div style="display: flex; align-items: center; background: #0F172A; color: #FFFFFF; padding: 8px; font-size: 12px; font-weight: 700;">'
+                f'<div style="width: 34px; text-align: center; flex-shrink: 0;">No</div>'
+                f'<div style="flex: 1; text-align: left;">Hizmet / Malzeme Açıklaması</div>'
+                f'<div style="width: 75px; text-align: center; flex-shrink: 0;">Miktar</div>'
+                f'<div style="width: 95px; text-align: right; flex-shrink: 0;">Birim Fiyat</div>'
+                f'<div style="width: 100px; text-align: right; flex-shrink: 0;">Toplam</div>'
+                f'</div>{p_satirlar_html}</div>'
                 f'<div style="display: flex; justify-content: flex-end; margin-bottom: 14px;">'
-                f'<table style="width: 260px; border-collapse: collapse; font-size: 12.5px; background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 6px;">'
-                f'<tr><td style="padding: 5px 10px; color: #475569;">Ara Toplam:</td><td style="padding: 5px 10px; text-align: right; font-weight: 600;">{para_fmt(ara_toplam)}</td></tr>'
-                f'{iskonto_satir_html}'
-                f'<tr><td style="padding: 5px 10px; color: #475569;">KDV (%{tk_kdv_oran}):</td><td style="padding: 5px 10px; text-align: right; font-weight: 600;">{para_fmt(kdv_tutari)}</td></tr>'
-                f'<tr style="background: #0F172A; color: #FFFFFF;"><td style="padding: 7px 10px; font-weight: 800;">GENEL TOPLAM:</td><td style="padding: 7px 10px; text-align: right; font-weight: 800; color: #38BDF8;">{para_fmt(genel_toplam)}</td></tr>'
-                f'</table></div>'
-                f'<div style="background: #FEFCE8; border-left: 4px solid #EAB308; padding: 9px 12px; border-radius: 4px; font-size: 11.5px; color: #713F12; margin-bottom: 12px;">'
+                f'<div style="width: 250px; font-size: 12.5px; background: #F1F5F9; border-radius: 6px; overflow: hidden;">'
+                f'<div style="display: flex; justify-content: space-between; padding: 5px 10px; color: #334155;"><span>Ara Toplam:</span><span style="font-weight: 600;">{para_fmt(ara_toplam)}</span></div>'
+                f'{iskonto_div_html}'
+                f'<div style="display: flex; justify-content: space-between; padding: 5px 10px; color: #334155;"><span>KDV (%{tk_kdv_oran}):</span><span style="font-weight: 600;">{para_fmt(kdv_tutari)}</span></div>'
+                f'<div style="display: flex; justify-content: space-between; padding: 7px 10px; background: #0F172A; color: #FFFFFF; font-weight: 800;"><span>GENEL TOPLAM:</span><span style="color: #38BDF8;">{para_fmt(genel_toplam)}</span></div>'
+                f'</div></div>'
+                f'<div style="background: #FEF9C3; border-left: 4px solid #EAB308; padding: 9px 12px; border-radius: 4px; font-size: 11.5px; color: #713F12; margin-bottom: 12px;">'
                 f'<div style="font-weight: 800; margin-bottom: 3px;">TİCARİ ŞARTLAR & GARANTİ KOŞULLARI</div>{sartlar_html}</div>'
                 f'<div style="padding: 10px 12px; background: #0F172A; color: #F8FAFC; border-radius: 6px; font-size: 11px;">'
                 f'<div style="font-weight: 700; color: #00E5FF;">Bülent Görgü  |  7/24 Teknik Destek & Proje Koordinatörü</div>'
@@ -4584,7 +4577,6 @@ if st.session_state["aktif_ekran"] == "teklif":
                 f'</div></div>'
             )
             st.markdown(pdf_onizleme_html, unsafe_allow_html=True)
-
 
 
 
