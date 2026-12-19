@@ -2096,8 +2096,7 @@ elif st.session_state["aktif_ekran"] == "arama":
                 time.sleep(0.6)
                 st.rerun()
 # 14. PARÇA
-elif st.session_state["aktif_ekran"] not in ("sunum", "teklif"):
-
+else:
     @st.dialog("⚠️ Silme Onayı")
     def silme_onay_penceresi(silinecek_idler, aciklama):
         st.warning(f"**{aciklama}** kalıcı olarak silinecektir.")
