@@ -4280,9 +4280,26 @@ if st.session_state["aktif_ekran"] == "teklif":
         ]
         kalemler_df = pd.DataFrame(varsayilan_kalemler)
 
+        st.markdown(
+            """
+            <style>
+            div[data-testid="stDataEditor"] {
+                resize: both !important;
+                overflow: auto !important;
+                min-width: 100% !important;
+                max-width: 215% !important;
+                min-height: 125px !important;
+                border: 1px solid rgba(56, 189, 248, 0.35) !important;
+                border-radius: 8px !important;
+            }
+            </style>
+            """,
+            unsafe_allow_html=True
+        )
         duzenlenen_kalemler_df = st.data_editor(
             kalemler_df,
             num_rows="dynamic",
+            height=125,
             use_container_width=True,
             key=f"tk_kalem_editor_{tk_benzersiz}_{bool(yuklenen_tk)}",
             column_config={
@@ -4292,6 +4309,7 @@ if st.session_state["aktif_ekran"] == "teklif":
                 "Birim Fiyat": st.column_config.NumberColumn(f"Birim Fiyat ({tk_para})", min_value=0.0, step=50.0, format="%.2f")
             }
         )
+
 
         # Hesaplamalar
         gecerli_kalemler = []
