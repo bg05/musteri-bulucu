@@ -4453,19 +4453,18 @@ if st.session_state["aktif_ekran"] == "teklif":
 
 
 
-
-<div style="border-bottom: 3px solid #0284C7; padding-bottom: 10px; margin-bottom: 12px;">
-<div style="display: flex; align-items: center; gap: 12px; margin-bottom: 8px;">
+<div style="background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); border-radius: 8px; padding: 14px 18px; margin-bottom: 14px; border-bottom: 3px solid #00E5FF;">
+<div style="display: flex; align-items: center; gap: 14px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.12);">
 {tk_logo_html}
 <div>
-<div style="font-size: 19px; font-weight: 800; color: #0F172A;">BULUŞ OTOMASYON</div>
-<div style="font-size: 10px; color: #0284C7; letter-spacing: 0.6px; font-weight: 700;">ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ</div>
-<div style="font-size: 10px; color: #64748B; margin-top: 2px;">Marka Bağımsız Garantili Onarım • %99 PLC Program Yedekleme Başarısı</div>
+<div style="font-size: 19px; font-weight: 800; color: #FFFFFF; letter-spacing: 0.4px;">BULUŞ OTOMASYON</div>
+<div style="font-size: 9.8px; color: #00E5FF; letter-spacing: 0.7px; font-weight: 700;">ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ</div>
+<div style="font-size: 9.8px; color: #CBD5E1; margin-top: 2px;">Marka Bağımsız Garantili Onarım &nbsp;•&nbsp; %99 PLC Program Yedekleme Başarısı</div>
 </div>
 </div>
-<div style="background: #0F172A; color: #FFFFFF; padding: 6px 12px; border-radius: 5px; font-size: 11.5px; display: flex; justify-content: space-between; align-items: center;">
-<span style="font-weight: 800; color: #38BDF8; letter-spacing: 0.5px;">FİYAT TEKLİF FORMU</span>
-<span><b>Teklif No:</b> {tk_no} &nbsp;|&nbsp; <b>Tarih:</b> {tk_tarih}</span>
+<div style="display: flex; justify-content: space-between; align-items: center; padding-top: 9px; font-size: 11.5px;">
+<span style="background: rgba(0, 229, 255, 0.14); border: 1px solid rgba(0, 229, 255, 0.45); color: #00E5FF; padding: 3px 10px; border-radius: 4px; font-weight: 800; letter-spacing: 0.8px; font-size: 10.5px;">FİYAT TEKLİF FORMU</span>
+<span style="color: #E2E8F0;"><span style="color: #94A3B8;">Teklif No:</span> <b style="color: #FFFFFF;">{tk_no}</b> &nbsp;&nbsp;<span style="color: #475569;">|</span>&nbsp;&nbsp; <span style="color: #94A3B8;">Tarih:</span> <b style="color: #FFFFFF;">{tk_tarih}</b></span>
 </div>
 </div>
 
@@ -4574,33 +4573,46 @@ if st.session_state["aktif_ekran"] == "teklif":
                     font_kalin = "TRFontBold"
                     break
 
+             # Tek parça kurumsal koyu lacivert antet bloğu
             c.setFillColor(colors.HexColor("#0F172A"))
-            c.rect(0, yukseklik - 84, genislik, 84, fill=1, stroke=0)
+            c.rect(0, yukseklik - 108, genislik, 108, fill=1, stroke=0)
+
+            # Alt kenarda neon mavi vurgu çizgisi
+            c.setFillColor(colors.HexColor("#00E5FF"))
+            c.rect(0, yukseklik - 110, genislik, 2.5, fill=1, stroke=0)
 
             logo_b = teklif_yuvarlak_logo()
             if logo_b:
-                c.drawImage(ImageReader(logo_b), 42, yukseklik - 68, width=52, height=52, mask="auto")
+                c.drawImage(ImageReader(logo_b), 42, yukseklik - 70, width=52, height=52, mask="auto")
 
             c.setFillColor(colors.white)
             c.setFont(font_kalin, 18)
-            c.drawString(104, yukseklik - 34, "BULUŞ OTOMASYON")
+            c.drawString(104, yukseklik - 35, "BULUŞ OTOMASYON")
             c.setFillColor(colors.HexColor("#00E5FF"))
             c.setFont(font_kalin, 8.8)
-            c.drawString(104, yukseklik - 49, "ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ")
+            c.drawString(104, yukseklik - 50, "ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ")
             c.setFillColor(colors.HexColor("#CBD5E1"))
             c.setFont(font_normal, 8)
-            c.drawString(104, yukseklik - 64, "Marka Bağımsız Garantili Onarım  •  %99 PLC Program Yedekleme Başarısı")
+            c.drawString(104, yukseklik - 65, "Marka Bağımsız Garantili Onarım  •  %99 PLC Program Yedekleme Başarısı")
 
-            # Üst antetin hemen altında yatay FİYAT TEKLİF FORMU şeridi
+            # Logo ile alt bilgi satırı arasında ince ayraç çizgisi
+            c.setStrokeColor(colors.HexColor("#334155"))
+            c.setLineWidth(0.7)
+            c.line(42, yukseklik - 79, genislik - 42, yukseklik - 79)
+
+            # Sol altta zarif çerçeveli FİYAT TEKLİF FORMU rozeti
             c.setFillColor(colors.HexColor("#1E293B"))
-            c.rect(0, yukseklik - 108, genislik, 24, fill=1, stroke=0)
-            c.setFillColor(colors.HexColor("#38BDF8"))
-            c.setFont(font_kalin, 10)
-            c.drawString(42, yukseklik - 100, "FİYAT TEKLİF FORMU")
-            c.setFillColor(colors.white)
-            c.setFont(font_normal, 9)
-            c.drawRightString(genislik - 42, yukseklik - 100, f"Teklif No: {tk_no}   |   Tarih: {tk_tarih}")
+            c.setStrokeColor(colors.HexColor("#00E5FF"))
+            c.setLineWidth(0.8)
+            c.roundRect(42, yukseklik - 101, 132, 16, 3, fill=1, stroke=1)
+            c.setFillColor(colors.HexColor("#00E5FF"))
+            c.setFont(font_kalin, 8.5)
+            c.drawCentredString(108, yukseklik - 96, "FİYAT TEKLİF FORMU")
 
+            # Sağ altta temiz hizalanmış Teklif No ve Tarih
+            c.setFillColor(colors.HexColor("#E2E8F0"))
+            c.setFont(font_normal, 8.8)
+            c.drawRightString(genislik - 42, yukseklik - 96, f"Teklif No: {tk_no}    |    Tarih: {tk_tarih}")
 
 
 
