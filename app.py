@@ -4095,14 +4095,8 @@ if st.session_state["aktif_ekran"] == "teklif":
     from reportlab.pdfbase.ttfonts import TTFont
     from reportlab.lib import colors
 
-    st.markdown(
-        """
-<div style="display: flex; align-items: center; gap: 10px; background: rgba(30, 41, 59, 0.65); border-left: 4px solid #10B981; padding: 8px 14px; border-radius: 0 8px 8px 0; margin-bottom: 14px;">
-<span style="font-size: 18px; font-weight: 600; color: #E2E8F0; font-family: 'Segoe UI', sans-serif;">💰 Kurumsal Bakım, Onarım & Malzeme Fiyat Teklifi Stüdyosu</span>
-</div>
-""",
-        unsafe_allow_html=True
-    )
+    st.markdown("<h1 style='text-align: center; font-size: 32px; color: #FFFFFF; background: linear-gradient(90deg, #0F172A 0%, #1E293B 50%, #0F172A 100%); border-top: 2px solid #10B981; border-bottom: 2px solid #10B981; padding: 14px; border-radius: 10px;'>💰 Kurumsal Bakım, Onarım & Malzeme Fiyat Teklifi Stüdyosu</h1>", unsafe_allow_html=True)
+
 
     # 1. Supabase Bulut Arşivi (Teklif Geçmişi)
     teklif_arsivleri = [k for k in tum_kayitlar if k.get("durum") == "TeklifArsiv"]
