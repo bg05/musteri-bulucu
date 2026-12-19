@@ -4425,8 +4425,18 @@ if st.session_state["aktif_ekran"] == "teklif":
         def para_fmt(sayi):
             return f"{sayi:,.2f} {para_sembol}".replace(",", "X").replace(".", ",").replace("X", ".")
 
-        tk_logo_url = "https://github.com"
-        tk_logo_html = f'<img src="{tk_logo_url}" width="52" height="52" style="border-radius: 50%; flex-shrink: 0; display: block;" />'
+
+        import base64 as _b64_tk
+        tk_logo_html = ""
+        if os.path.exists("logo.png"):
+            with open("logo.png", "rb") as _lf:
+                _logo_b64_str = _b64_tk.b64encode(_lf.read()).decode("utf-8")
+            tk_logo_html = f'<img src="data:image/png;base64,{_logo_b64_str}" width="54" height="54" style="border-radius: 50%; background: #FFFFFF; padding: 3px; border: 2px solid #00E5FF; box-shadow: 0 0 10px rgba(0,229,255,0.6); flex-shrink: 0; display: block;" />'
+
+        aktif_format_rozet = "📕 PDF ÖNİZLEME (A4)" if "PDF" in tk_belge_format else "📘 WORD (.DOCX) ÖNİZLEME"
+        st.caption(f"👁️ Aktif Belge Görünümü: **{aktif_format_rozet}** — Sol taraftaki alanları değiştirdikçe anında güncellenir.")
+
+
 
         import urllib.parse
         tk_harita_url = "https://www.google." + "com/maps/search/?api=1&query=" + urllib.parse.quote("Buluş Otomasyon Aydıntepe Mah. Coşkun Sok. No:21 Tuzla İstanbul")
