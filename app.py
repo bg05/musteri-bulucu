@@ -4469,9 +4469,14 @@ if st.session_state["aktif_ekran"] == "teklif":
         )
         word_ust_bilgi = "" if pdf_secili_mi else '<div style="text-align:right; font-size:10.5px; color:#2563EB; font-weight:700; margin-bottom:6px;">📘 WORD (.DOCX) DÜZENLENEBİLİR BELGE FORMATI</div>'
 
-        st.markdown(
-            f"""
+
+        with st.container(key=f"onizleme_kutu_{pdf_secili_mi}"):
+            st.markdown(
+                f"""
 <div style="{dis_cerceve_stil}">
+
+
+
 {word_ust_bilgi}
 <div style="background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); border-radius: 8px; padding: 14px 18px; margin-bottom: 14px; border-bottom: 3px solid {'#00E5FF' if pdf_secili_mi else '#3B82F6'};">
 <div style="display: flex; align-items: center; gap: 14px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.12);">
@@ -4535,8 +4540,8 @@ if st.session_state["aktif_ekran"] == "teklif":
 </div>
 </div>
 """,
-            unsafe_allow_html=True
-        )
+                unsafe_allow_html=True
+            )
 
 
 
