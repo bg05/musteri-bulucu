@@ -4280,22 +4280,34 @@ if st.session_state["aktif_ekran"] == "teklif":
         ]
         kalemler_df = pd.DataFrame(varsayilan_kalemler)
 
+
         st.markdown(
             """
             <style>
+            div[data-testid="column"]:has(div[data-testid="stDataEditor"]) {
+                overflow: visible !important;
+                z-index: 20 !important;
+            }
             div[data-testid="stDataEditor"] {
                 resize: both !important;
                 overflow: auto !important;
+                width: 158% !important;
                 min-width: 100% !important;
                 max-width: 215% !important;
                 min-height: 125px !important;
-                border: 1px solid rgba(56, 189, 248, 0.35) !important;
+                border: 1px solid rgba(56, 189, 248, 0.45) !important;
                 border-radius: 8px !important;
+                box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25) !important;
             }
             </style>
             """,
             unsafe_allow_html=True
         )
+
+
+
+
+
         duzenlenen_kalemler_df = st.data_editor(
             kalemler_df,
             num_rows="dynamic",
