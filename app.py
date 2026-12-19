@@ -4514,11 +4514,15 @@ if st.session_state["aktif_ekran"] == "teklif":
 
 
         else:
+
+
+# buraya yapıstır
+
             p_satirlar_html = ""
             for idx_k, klm in enumerate(gecerli_kalemler, 1):
                 bg_renk = "#F8FAFC" if idx_k % 2 == 1 else "#FFFFFF"
                 p_satirlar_html += (
-                    f'<tr style="background: {bg_renk}; border-bottom: 1px solid #E2E8F0;">'
+                    f'<tr style="background: {bg_renk};">'
                     f'<td style="padding: 7px 8px; text-align: center; color: #475569;">{idx_k}</td>'
                     f'<td style="padding: 7px 8px; color: #0F172A; font-weight: 500;">{klm["Hizmet / Malzeme Açıklaması"]}</td>'
                     f'<td style="padding: 7px 8px; text-align: center; color: #334155;">{klm["Miktar"]:g} {klm["Birim"]}</td>'
@@ -4526,6 +4530,12 @@ if st.session_state["aktif_ekran"] == "teklif":
                     f'<td style="padding: 7px 8px; text-align: right; color: #0F172A; font-weight: 700;">{para_fmt(klm["Tutar"])}</td>'
                     f'</tr>'
                 )
+
+
+
+
+
+
             if not p_satirlar_html:
                 p_satirlar_html = '<tr><td colspan="5" style="padding: 12px; text-align: center; color: #94A3B8;">Alttaki tabloya kalem ekleyin...</td></tr>'
 
@@ -4546,8 +4556,8 @@ if st.session_state["aktif_ekran"] == "teklif":
                 f'<div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 12.5px;">'
                 f'<div style="font-size: 14.5px; font-weight: 800; color: #0F172A;">{tk_gorunen_firma}</div>'
                 f'<div style="color: #0284C7; font-weight: 700; margin-bottom: 3px;">{tk_hitap_str}</div>'
-                f'{f"<div style=\'color: #475569;\'>📍 {tk_adres}</div>" if tk_adres.strip() else ""}'
-                f'{f"<div style=\'color: #475569;\'>📞 {tk_tel} &nbsp;|&nbsp; ✉️ {tk_email}</div>" if (tk_tel.strip() or tk_email.strip()) else ""}'
+                f'{f"<div style=\'color: #475569;\'>Adres: {tk_adres}</div>" if tk_adres.strip() else ""}'
+                f'{f"<div style=\'color: #475569;\'>Tel: {tk_tel} &nbsp;|&nbsp; E-Posta: {tk_email}</div>" if (tk_tel.strip() or tk_email.strip()) else ""}'
                 f'</div>'
                 f'<table style="width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 12px;">'
                 f'<thead><tr style="background: #0F172A; color: #FFFFFF;">'
