@@ -4742,55 +4742,52 @@ if st.session_state["aktif_ekran"] == "teklif":
             from docx.oxml import OxmlElement
             from docx.oxml.ns import qn
 
-            # Üst antet tablosu: Sol hücrede yuvarlak logo, sağ hücrede firma unvanı ve teklif bilgileri
             ust_tbl = doc.add_table(rows=1, cols=2)
             ust_tbl.autofit = False
-            ust_tbl.columns[0].width = Inches(1.05)
-            ust_tbl.columns[1].width = Inches(6.15)
+            ust_tbl.columns[0].width = Inches(0.95)
+            ust_tbl.columns[1].width = Inches(6.25)
 
-            # Tablo kenarlıklarını gizle ve koyu lacivert arka plan ver
-            for cell in ust_tbl.rows[0].cells:
-                tcPr = cell._tc.get_or_add_tcPr()
-                shd = OxmlElement('w:shd')
-                shd.set(qn('w:val'), 'clear')
-                shd.set(qn('w:color'), 'auto')
-                shd.set(qn('w:fill'), '0F172A')
-                tcPr.append(shd)
-                tcBorders = OxmlElement('w:tcBorders')
-                for b_name in ['top', 'left', 'right']:
-                    b_el = OxmlElement(f'w:{b_name}')
-                    b_el.set(qn('w:val'), 'none')
-                    tcBorders.append(b_el)
-                b_bot = OxmlElement('w:bottom')
-                b_bot.set(qn('w:val'), 'single')
-                b_bot.set(qn('w:sz'), '18')
-                b_bot.set(qn('w:color'), '00E5FF')
-                tcBorders.append(b_bot)
-                tcPr.append(tcBorders)
+            # Tablo kenarlıklarını tamamen kaldır, sadece en altta kurumsal mavi çizgi bırak
+            tblPr = ust_tbl._tbl.tblPr
+            borders = OxmlElement('w:tblBorders')
+            for b_name in ['top', 'left', 'right', 'insideH', 'insideV']:
+                b_el = OxmlElement(f'w:{b_name}')
+                b_el.set(qn('w:val'), 'none')
+                borders.append(b_el)
+            b_bot = OxmlElement('w:bottom')
+            b_bot.set(qn('w:val'), 'single')
+            b_bot.set(qn('w:sz'), '16')
+            b_bot.set(qn('w:color'), '0284C7')
+            borders.append(b_bot)
+            tblPr.append(borders)
+
+            ust_tbl.rows[0].cells[0].width = Inches(0.95)
+            ust_tbl.rows[0].cells[1].width = Inches(6.25)
 
             logo_w_buf = teklif_yuvarlak_logo()
             p_logo_w = ust_tbl.rows[0].cells[0].paragraphs[0]
-            p_logo_w.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            p_logo_w.paragraph_format.space_before = Pt(6)
-            p_logo_w.paragraph_format.space_after = Pt(6)
+            p_logo_w.alignment = WD_ALIGN_PARAGRAPH.LEFT
+            p_logo_w.paragraph_format.space_before = Pt(2)
+            p_logo_w.paragraph_format.space_after = Pt(4)
             if logo_w_buf:
                 p_logo_w.add_run().add_picture(logo_w_buf, width=Inches(0.75))
 
             p_baslik = ust_tbl.rows[0].cells[1].paragraphs[0]
-            p_baslik.paragraph_format.space_before = Pt(6)
-            p_baslik.paragraph_format.space_after = Pt(6)
+            p_baslik.paragraph_format.space_before = Pt(2)
+            p_baslik.paragraph_format.space_after = Pt(4)
             r1 = p_baslik.add_run("BULUŞ OTOMASYON\n")
             r1.bold = True
-            r1.font.size = Pt(17)
-            r1.font.color.rgb = RGBColor(255, 255, 255)
+            r1.font.size = Pt(18)
+            r1.font.color.rgb = RGBColor(15, 23, 42)
             r2 = p_baslik.add_run("ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ\n")
             r2.bold = True
-            r2.font.size = Pt(8.8)
-            r2.font.color.rgb = RGBColor(0, 229, 255)
+            r2.font.size = Pt(9)
+            r2.font.color.rgb = RGBColor(2, 132, 199)
             r3 = p_baslik.add_run(f"FİYAT TEKLİF FORMU   |   Teklif No: {tk_no}   |   Tarih: {tk_tarih}")
             r3.bold = True
-            r3.font.size = Pt(9.5)
-            r3.font.color.rgb = RGBColor(226, 232, 240)
+            r3.font.size = Pt(9.8)
+            r3.font.color.rgb = RGBColor(51, 65, 85)
+
 
 
             p_musteri = doc.add_paragraph()
