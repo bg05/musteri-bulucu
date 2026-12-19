@@ -4271,47 +4271,22 @@ if st.session_state["aktif_ekran"] == "teklif":
         para_idx = para_secenekleri.index(yuklenen_tk.get("para_birimi")) if (yuklenen_tk and yuklenen_tk.get("para_birimi") in para_secenekleri) else 0
         tk_para = tu3.selectbox("💱 Para Birimi:", para_secenekleri, index=para_idx, key=f"tk_inp_para_{tk_benzersiz}")
 
-        st.divider()
-        st.subheader("2️⃣ Teklif Kalemleri & Fiyatlandırma")
-        st.caption("Tabloya tıklayarak yeni satır ekleyebilir, miktar ve birim fiyatları düzenleyebilirsiniz:")
+    
 
+    st.divider()
+    st.subheader("2️⃣ Teklif Kalemleri & Fiyatlandırma")
+    st.caption("Tabloya tıklayarak yeni satır ekleyebilir, miktar ve birim fiyatları düzenleyebilirsiniz:")
+
+    tablo_genis_col, _ = st.columns((3.0, 1.0))
+    with tablo_genis_col:
         varsayilan_kalemler = yuklenen_tk.get("kalemler") if (yuklenen_tk and yuklenen_tk.get("kalemler")) else [
             {"Hizmet / Malzeme Açıklaması": "Endüstriyel Elektronik Kart / Sürücü Arıza Tespiti, Onarımı ve Yük Testi", "Miktar": 1, "Birim": "Adet", "Birim Fiyat": 0.0}
         ]
         kalemler_df = pd.DataFrame(varsayilan_kalemler)
-
-
-        st.markdown(
-            """
-            <style>
-            div[data-testid="column"]:has(div[data-testid="stDataEditor"]) {
-                overflow: visible !important;
-                z-index: 20 !important;
-            }
-            div[data-testid="stDataEditor"] {
-                resize: both !important;
-                overflow: auto !important;
-                width: 158% !important;
-                min-width: 100% !important;
-                max-width: 215% !important;
-                min-height: 125px !important;
-                border: 1px solid rgba(56, 189, 248, 0.45) !important;
-                border-radius: 8px !important;
-                box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25) !important;
-            }
-            </style>
-            """,
-            unsafe_allow_html=True
-        )
-
-
-
-
-
         duzenlenen_kalemler_df = st.data_editor(
             kalemler_df,
             num_rows="dynamic",
-            height=125,
+            height=130,
             use_container_width=True,
             key=f"tk_kalem_editor_{tk_benzersiz}_{bool(yuklenen_tk)}",
             column_config={
@@ -4321,6 +4296,18 @@ if st.session_state["aktif_ekran"] == "teklif":
                 "Birim Fiyat": st.column_config.NumberColumn(f"Birim Fiyat ({tk_para})", min_value=0.0, step=50.0, format="%.2f")
             }
         )
+
+    t_sol_alt, t_sag_col = st.columns((1.15, 1.25))
+    with t_sol_alt:
+
+
+
+
+
+
+
+
+
 
 
         # Hesaplamalar
