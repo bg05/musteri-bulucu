@@ -23,7 +23,7 @@ NTFY_KANAL = st.secrets.get("NTFY_KANAL", "").strip()
 
 GIRIS_SIFRESI = "123456"
 
-st.set_page_config(page_title="Buluş Otomasyon | Kurumsal Fiyat Teklifi & CRM", layout="wide", page_icon="🏢")
+st.set_page_config(page_title="Buluş Otomasyon Fiyat Teklifi", layout="wide", page_icon="🏢")
 
 # E imza alanı
 # MÜŞTERİ DİJİTAL ONAY VE EKRANDA İMZA SAYFASI (ŞİFRESİZ ERİŞİM)
@@ -4629,28 +4629,75 @@ if st.session_state["aktif_ekran"] == "teklif":
             time.sleep(0.8)
             st.rerun()
 
-    if st.session_state.get("son_kaydedilen_onay_kodu"):
+
+
+    bekleyen_teklif_listesi = []
+    for a_item in teklif_arsivleri:
+        try:
+            p_bkl = json.loads(a_item.get("notlar") or "{}")
+            if p_bkl.get("dijital_onay_durumu") != "ONAYLANDI":
+                bekleyen_teklif_listesi.append((a_item, p_bkl))
+        except Exception:
+            pass
+
+    if bekleyen_teklif_listesi:
         import urllib.parse as _up_paylas
-        onay_kod_goster = st.session_state["son_kaydedilen_onay_kodu"]
-        uygulama_ana_url = st.secrets.get("APP_URL", "https://streamlit.app").rstrip("/")
-        tam_musteri_onay_linki = f"{uygulama_ana_url}/?onay={onay_kod_goster}"
+        with st.expander(f"⏳ Onay Bekleyen Teklifler & Paylaşım Linkleri ({len(bekleyen_teklif_listesi)} Bekleyen)", expanded=False):
+            bkl_etiketler = [
+                f"⏳ {b_satir.get('firma_adi', '')} | {b_satir.get('adres', '')} | 🕒 {b_satir.get('bolge', '')}"
+                for b_satir, _ in bekleyen_teklif_listesi
+            ]
+            varsayilan_bkl_idx = 0
+            son_kod = st.session_state.get("son_kaydedilen_onay_kodu")
+            if son_kod:
+                for i_bkl, (b_s, _) in enumerate(bekleyen_teklif_listesi):
+                    if b_s.get("place_id") == son_kod:
+                        varsayilan_bkl_idx = i_bkl
+                        break
 
-        paylas_firma_ad = re.sub(r"\s*\[AI\]\s*", "", tk_firma_adi, flags=re.IGNORECASE).strip() or "Sayın Yetkili"
-        paylas_metin = (
-            f"Sayın {tk_yetkili.strip() or 'Yetkili'},\n\n"
-            f"Buluş Otomasyon olarak {paylas_firma_ad} için hazırladığımız {tk_no.strip()} numaralı fiyat teklifimizi "
-            f"aşağıdaki dijital onay bağlantısından inceleyip tek tıkla imzalayarak onaylayabilirsiniz:\n\n"
-            f"{tam_musteri_onay_linki}\n\n"
-            f"İyi çalışmalar dileriz.\nBülent Görgü | Buluş Otomasyon"
-        )
-        wp_paylas_url = f"https://wa.me{_up_paylas.quote(paylas_metin)}"
-        mail_konu_paylas = _up_paylas.quote(f"Buluş Otomasyon Fiyat Teklifi ({tk_no.strip()}) - {paylas_firma_ad}")
-        mail_govde_paylas = _up_paylas.quote(paylas_metin)
-        hedef_mail_alici = tk_email.strip() if tk_email.strip() not in ("", "Yok", "Taranmadı", "Web Sitesi Yok") else ""
-        mailto_url = f"mailto:{hedef_mail_alici}?subject={mail_konu_paylas}&body={mail_govde_paylas}"
+            sec_bkl_lbl = st.selectbox(
+                "📋 Onay Linki Paylaşılacak Teklifi Seçin:",
+                bkl_etiketler,
+                index=varsayilan_bkl_idx,
+                key="bekleyen_teklif_sec_box"
+            )
+            sec_bkl_satir, sec_bkl_paket = bekleyen_teklif_listesi[bkl_etiketler.index(sec_bkl_lbl)]
 
-        with st.container(border=True):
-            st.markdown(f"🔗 **Müşteri Dijital İmza & Onay Linki Hazır:** `{tam_musteri_onay_linki}`")
+            onay_kod_goster = sec_bkl_satir.get("place_id", "")
+
+            wp_paylas_url = "https://wa." + "me/?text=" + _up_paylas.quote(paylas_metin)
+        
+
+            tam_musteri_onay_linki = f"{uygulama_ana_url}/?onay={onay_kod_goster}"
+
+
+            bkl_kalemler_ozet = ", ".join([
+                f"{k.get('Hizmet / Malzeme Açıklaması', '')} ({k.get('Miktar', 1):g} {k.get('Birim', 'Adet')})"
+                for k in (sec_bkl_paket.get("kalemler") or [])
+            ])
+            st.caption(f"👤 Yetkili: **{sec_bkl_paket.get('yetkili') or '-'}** | 📦 İçerik: {bkl_kalemler_ozet or 'Belirtilmedi'}")
+            st.code(tam_musteri_onay_linki, language=None)
+
+            paylas_firma_ad = sec_bkl_paket.get("firma_adi") or "Sayın Yetkili"
+            paylas_yetkili_ad = sec_bkl_paket.get("yetkili") or "Yetkili"
+            paylas_tk_no = sec_bkl_paket.get("teklif_no") or ""
+            paylas_metin = (
+                f"Sayın {paylas_yetkili_ad},\n\n"
+                f"Buluş Otomasyon olarak {paylas_firma_ad} için hazırladığımız {paylas_tk_no} numaralı fiyat teklifimizi "
+                f"aşağıdaki dijital onay bağlantısından inceleyip tek tıkla imzalayarak onaylayabilirsiniz:\n\n"
+                f"{tam_musteri_onay_linki}\n\n"
+                f"İyi çalışmalar dileriz.\nBülent Görgü | Buluş Otomasyon"
+            )
+            uygulama_ana_url = "https://musteri-bulucu-bvvhwdr6tpvtdbz6ujkgru." + "streamlit.app"
+
+          
+            mail_konu_paylas = _up_paylas.quote(f"Buluş Otomasyon Fiyat Teklifi ({paylas_tk_no}) - {paylas_firma_ad}")
+            mail_govde_paylas = _up_paylas.quote(paylas_metin)
+            hedef_mail_alici = sec_bkl_paket.get("email", "").strip()
+            if hedef_mail_alici in ("", "Yok", "Taranmadı", "Web Sitesi Yok"):
+                hedef_mail_alici = ""
+            mailto_url = f"mailto:{hedef_mail_alici}?subject={mail_konu_paylas}&body={mail_govde_paylas}"
+
             p_b1, p_b2, p_b3 = st.columns(3)
             with p_b1:
                 components.html(
