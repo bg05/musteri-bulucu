@@ -4657,18 +4657,13 @@ if st.session_state["aktif_ekran"] == "teklif":
         )
         tk_sunus_metni = st.text_area("✉️ Teklif Bilgilendirme / Sunuş Metni (Belgede Görünür):", value=varsayilan_tk_sunus, height=90, key=f"tk_inp_sunus_{tk_benzersiz}")
 
-        imz_c1, imz_c2 = st.columns(2)
-        tk_veren_kisi = imz_c1.text_input(
-            "✍️ Teklifi Veren (Ad / Ünvan):",
-            value=yuklenen_tk.get("veren_kisi", "Bülent Görgü - Proje Koordinatörü") if yuklenen_tk else "Bülent Görgü - Proje Koordinatörü",
-            key=f"tk_inp_veren_{tk_benzersiz}"
-        )
+        tk_veren_kisi = "Bülent Görgü - Proje Koordinatörü"
         varsayilan_onay_unvan = ""
         if tk_yetkililer and tk_y_sec != "✍️ Farklı Bir Yetkili Yaz" and tk_y_sec in [f"{y.get('ad', '')} ({y.get('unvan')})" if y.get("unvan") else y.get("ad", "") for y in tk_yetkililer]:
             sec_y_o = next((y for y in tk_yetkililer if y.get("ad") == tk_sec_yetkili_ad), {})
             if sec_y_o.get("unvan"):
                 varsayilan_onay_unvan = f"{tk_sec_yetkili_ad} - {sec_y_o.get('unvan')}"
-        tk_onaylayan_kisi = imz_c2.text_input(
+        tk_onaylayan_kisi = st.text_input(
             "🖊️ Onaylayan Müşteri (Ad / Ünvan):",
             value=yuklenen_tk.get("onaylayan_kisi", varsayilan_onay_unvan) if yuklenen_tk else varsayilan_onay_unvan,
             placeholder="Örn: Cihat Güner - Bakım Müdürü",
@@ -4960,22 +4955,46 @@ if st.session_state["aktif_ekran"] == "teklif":
         tk_email_temiz = "" if tk_email.strip() in ("", "Yok", "Taranmadı", "Web Sitesi Yok", "Bulunamadı", "Erişilemedi") else tk_email.strip()
         sunus_html = "<br>".join([s.strip() for s in tk_sunus_metni.split("\n") if s.strip()])
 
+        aktif_onay_kodu_tk = ""
+        if yuklenen_tk:
+            for a_k in teklif_arsivleri:
+                try:
+                    p_tmp = json.loads(a_k.get("notlar") or "{}")
+                    if p_tmp.get("teklif_no") == yuklenen_tk.get("teklif_no") and p_tmp.get("firma_adi") == yuklenen_tk.get("firma_adi"):
+                        aktif_onay_kodu_tk = a_k.get("place_id", "")
+                        break
+                except Exception:
+                    pass
+        if not aktif_onay_kodu_tk:
+            aktif_onay_kodu_tk = st.session_state.get("son_kaydedilen_onay_kodu", "")
+
+        aktif_onay_url_tk = ("https://musteri-bulucu-bvvhwdr6tpvtdbz6ujkgru." + "streamlit.app/?onay=" + aktif_onay_kodu_tk) if aktif_onay_kodu_tk else ""
+        kayitli_imza_b64 = yuklenen_tk.get("dijital_imza_b64", "") if yuklenen_tk else ""
+        onay_durumu_tk = yuklenen_tk.get("dijital_onay_durumu", "") if yuklenen_tk else ""
+        onay_tarihi_tk = yuklenen_tk.get("dijital_onay_tarihi", "") if yuklenen_tk else ""
+        onaylayan_son_ad = (yuklenen_tk.get("dijital_onaylayan") if (yuklenen_tk and onay_durumu_tk == "ONAYLANDI") else "") or tk_onaylayan_kisi.strip() or tk_yetkili_temiz or "-"
+
+        if kayitli_imza_b64:
+            imza_ic_gorsel = f'<img src="{kayitli_imza_b64}" style="max-width: 240px; max-height: 85px; object-fit: contain; display: block; margin: 0 auto;" /><div style="font-size: 9.5px; color: #16A34A; font-weight: 700; margin-top: 2px;">✅ Dijital Onaylandı ({onay_tarihi_tk})</div>'
+        elif aktif_onay_url_tk:
+            imza_ic_gorsel = f'<a href="{aktif_onay_url_tk}" target="_blank" style="display: inline-block; background: #0284C7; color: #FFFFFF; text-decoration: none; padding: 6px 14px; border-radius: 5px; font-size: 11px; font-weight: 700; margin-top: 14px;">✍️ Teklifi Onaya Geç</a>'
+        else:
+            imza_ic_gorsel = '<div style="height: 58px;"></div>'
+
         imza_blok_html = (
-            f'<div style="display: flex; justify-content: space-between; gap: 16px; margin-bottom: 14px; font-size: 11.5px;">'
-            f'<div style="flex: 1; border: 1px solid #CBD5E1; border-radius: 6px; padding: 10px 12px; background: #F8FAFC;">'
-            f'<div style="font-weight: 800; color: #0F172A; border-bottom: 1px solid #CBD5E1; padding-bottom: 4px; margin-bottom: 6px;">TEKLİFİ VEREN</div>'
-            f'<div style="color: #334155;"><b>Firma İsmi:</b> Buluş Otomasyon</div>'
-            f'<div style="color: #334155; margin-top: 2px;"><b>Yetkili / Ünvan:</b> {tk_veren_kisi.strip() or "-"}</div>'
-            f'<div style="color: #64748B; margin-top: 16px; border-top: 1px dashed #94A3B8; padding-top: 4px;">Kaşe / İmza:</div>'
+            f'<div style="display: flex; flex-direction: column; align-items: center; margin: 12px 0 14px 0; font-size: 11.5px;">'
+            f'<div style="width: 310px; max-width: 100%; border: 1.5px solid #334155; background: #FFFFFF; padding: 8px 12px;">'
+            f'<div style="text-align: center; font-weight: 800; color: #0F172A; font-size: 12px; margin-bottom: 5px;">TEKLİFİ ONAYLAYAN</div>'
+            f'<div style="color: #1E293B; margin-bottom: 2px;"><b>Firma:</b> {tk_gorunen_firma}</div>'
+            f'<div style="color: #1E293B;"><b>Yetkili:</b> {onaylayan_son_ad}</div>'
             f'</div>'
-            f'<div style="flex: 1; border: 1px solid #CBD5E1; border-radius: 6px; padding: 10px 12px; background: #F8FAFC;">'
-            f'<div style="font-weight: 800; color: #0F172A; border-bottom: 1px solid #CBD5E1; padding-bottom: 4px; margin-bottom: 6px;">TEKLİFİ ONAYLAYAN</div>'
-            f'<div style="color: #334155;"><b>Firma İsmi:</b> {tk_gorunen_firma}</div>'
-            f'<div style="color: #334155; margin-top: 2px;"><b>Yetkili / Ünvan:</b> {tk_onaylayan_kisi.strip() or tk_yetkili_temiz or "-"}</div>'
-            f'<div style="color: #64748B; margin-top: 16px; border-top: 1px dashed #94A3B8; padding-top: 4px;">Kaşe / İmza:</div>'
+            f'<div style="width: 310px; max-width: 100%; border: 1.5px solid #334155; border-top: none; background: #FFFFFF; min-height: 78px; padding: 6px 10px; text-align: center;">'
+            f'{imza_ic_gorsel}'
             f'</div>'
+            f'<div style="font-size: 11px; color: #475569; font-weight: 600; margin-top: 4px;">imza alanı</div>'
             f'</div>'
         )
+
 
         if "Word" in tk_belge_format:
             w_satirlar_html = ""
@@ -5321,32 +5340,72 @@ if st.session_state["aktif_ekran"] == "teklif":
                     sy -= 11
                 y -= (sart_h + 8)
 
-            # Çift Taraflı Kaşe & İmza Kutuları (Teklifi Veren & Teklifi Onaylayan)
-            imza_kutu_w = (genislik - 98) / 2
-            imza_kutu_h = 68
-            c.setFillColor(colors.HexColor("#F8FAFC"))
-            c.setStrokeColor(colors.HexColor("#CBD5E1"))
-            c.setLineWidth(0.8)
-            c.roundRect(42, y - imza_kutu_h + 8, imza_kutu_w, imza_kutu_h, 5, fill=1, stroke=1)
-            c.roundRect(42 + imza_kutu_w + 14, y - imza_kutu_h + 8, imza_kutu_w, imza_kutu_h, 5, fill=1, stroke=1)
+            # Ortalanmış Tek "TEKLİFİ ONAYLAYAN" Kutusu + Dijital İmza + Yazıcıda Çıkmayan Dijital Onay Butonu
+            kutu_w_pdf = 250
+            kutu_x_pdf = (genislik - kutu_w_pdf) / 2
+            ust_h_pdf = 44
+            alt_h_pdf = 66
+
+            # Üst Kutu (Başlık + Firma + Yetkili)
+            c.setFillColor(colors.white)
+            c.setStrokeColor(colors.HexColor("#334155"))
+            c.setLineWidth(1.0)
+            c.rect(kutu_x_pdf, y - ust_h_pdf + 8, kutu_w_pdf, ust_h_pdf, fill=1, stroke=1)
 
             c.setFillColor(colors.HexColor("#0F172A"))
-            c.setFont(font_kalin, 8.8)
-            c.drawString(50, y - 5, "TEKLİFİ VEREN")
-            c.drawString(50 + imza_kutu_w + 14, y - 5, "TEKLİFİ ONAYLAYAN")
+            c.setFont(font_kalin, 9.2)
+            c.drawCentredString(genislik / 2, y - 4, "TEKLİFİ ONAYLAYAN")
 
-            c.setFont(font_normal, 8.2)
-            c.setFillColor(colors.HexColor("#334155"))
-            c.drawString(50, y - 18, "Firma İsmi: Buluş Otomasyon")
-            c.drawString(50, y - 30, f"Yetkili: {(tk_veren_kisi.strip() or '-')[:38]}")
-            c.drawString(50, y - 44, "Kaşe / İmza:")
+            c.setFont(font_normal, 8.5)
+            c.setFillColor(colors.HexColor("#1E293B"))
+            c.drawString(kutu_x_pdf + 8, y - 18, f"Firma: {tk_gorunen_firma[:38]}")
+            c.drawString(kutu_x_pdf + 8, y - 31, f"Yetkili: {onaylayan_son_ad[:38]}")
 
-            onay_kisi_goster = tk_onaylayan_kisi.strip() or tk_yetkili_temiz or "-"
-            c.drawString(50 + imza_kutu_w + 14, y - 18, f"Firma İsmi: {tk_gorunen_firma[:34]}")
-            c.drawString(50 + imza_kutu_w + 14, y - 30, f"Yetkili: {onay_kisi_goster[:38]}")
-            c.drawString(50 + imza_kutu_w + 14, y - 44, "Kaşe / İmza:")
+            # Alt Kutu (İmza Alanı)
+            alt_y_pdf = y - ust_h_pdf - alt_h_pdf + 8
+            c.setFillColor(colors.white)
+            c.rect(kutu_x_pdf, alt_y_pdf, kutu_w_pdf, alt_h_pdf, fill=1, stroke=1)
 
+            if kayitli_imza_b64 and "," in kayitli_imza_b64:
+                try:
+                    import base64 as _b64_imz_pdf
+                    imz_bytes = _b64_imz_pdf.b64decode(kayitli_imza_b64.split(",", 1)[1])
+                    c.drawImage(ImageReader(io.BytesIO(imz_bytes)), kutu_x_pdf + 45, alt_y_pdf + 14, width=160, height=48, preserveAspectRatio=True, mask="auto")
+                    c.setFillColor(colors.HexColor("#16A34A"))
+                    c.setFont(font_kalin, 7.5)
+                    c.drawCentredString(genislik / 2, alt_y_pdf + 4, f"Dijital Onaylandı: {onay_tarihi_tk}")
+                except Exception:
+                    pass
+            elif aktif_onay_url_tk:
+                # Sadece dijital ekranda görünen, yazıcıdan çıktı alınca görünmeyen (flags=0 -> Print kapalı) etkileşimli buton
+                btn_w_p, btn_h_p = 150, 22
+                btn_x_p = (genislik - btn_w_p) / 2
+                btn_y_p = alt_y_pdf + (alt_h_pdf - btn_h_p) / 2
+                c.acroForm.button(
+                    name="btn_dijital_onay_gec",
+                    tooltip="Teklifi dijital olarak inceleyip imzalamak için tıklayın",
+                    x=btn_x_p,
+                    y=btn_y_p,
+                    width=btn_w_p,
+                    height=btn_h_p,
+                    fillColor=colors.HexColor("#0284C7"),
+                    borderColor=colors.HexColor("#0369A1"),
+                    textColor=colors.white,
+                    fontSize=8.5,
+                    borderWidth=1,
+                    forceBorder=True,
+                    annotationFlags=""
+                )
+                c.linkURL(aktif_onay_url_tk, (btn_x_p, btn_y_p, btn_x_p + btn_w_p, btn_y_p + btn_h_p), relative=0)
+                # Ekranda buton üzerinde görünecek yazı (PDF katmanında yalnızca dijital görüntüleme için)
+                from reportlab.pdfbase.pdfform import textFieldRelative
+                c.setFillColor(colors.white)
+                c.setFont(font_kalin, 8.5)
+                c.drawCentredString(genislik / 2, btn_y_p + 7, "✍️ Teklifi Onaya Geç")
 
+            c.setFillColor(colors.HexColor("#475569"))
+            c.setFont(font_normal, 8.5)
+            c.drawCentredString(genislik / 2, alt_y_pdf - 11, "imza alanı")
 
 
 
@@ -5507,26 +5566,62 @@ if st.session_state["aktif_ekran"] == "teklif":
             rs2 = p_sart.add_run(tk_sartlar)
             rs2.font.size = Pt(9.2)
 
-            imza_tbl = doc.add_table(rows=1, cols=2)
+
+            from docx.enum.table import WD_TABLE_ALIGNMENT
+            imza_tbl = doc.add_table(rows=2, cols=1)
+            imza_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
             imza_tbl.style = 'Table Grid'
-            c_sol_imz = imza_tbl.rows[0].cells[0]
-            p_sol_imz = c_sol_imz.paragraphs[0]
-            ri1 = p_sol_imz.add_run("TEKLİFİ VEREN\n")
-            ri1.bold = True
-            ri1.font.size = Pt(9.5)
-            ri2 = p_sol_imz.add_run(f"Firma İsmi: Buluş Otomasyon\nYetkili / Ünvan: {tk_veren_kisi.strip() or '-'}\n\nKaşe / İmza:")
-            ri2.font.size = Pt(9)
+            imza_tbl.autofit = False
+            imza_tbl.columns[0].width = Inches(3.6)
 
-            c_sag_imz = imza_tbl.rows[0].cells[1]
-            p_sag_imz = c_sag_imz.paragraphs[0]
-            ri3 = p_sag_imz.add_run("TEKLİFİ ONAYLAYAN\n")
-            ri3.bold = True
-            ri3.font.size = Pt(9.5)
-            onay_kisi_w = tk_onaylayan_kisi.strip() or tk_yetkili_temiz or "-"
-            ri4 = p_sag_imz.add_run(f"Firma İsmi: {tk_gorunen_firma}\nYetkili / Ünvan: {onay_kisi_w}\n\nKaşe / İmza:")
-            ri4.font.size = Pt(9)
+            # Üst Hücre: TEKLİFİ ONAYLAYAN + Firma + Yetkili
+            c_ust_imz = imza_tbl.rows[0].cells[0]
+            c_ust_imz.width = Inches(3.6)
+            p_u_bas = c_ust_imz.paragraphs[0]
+            p_u_bas.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p_u_bas.paragraph_format.space_after = Pt(3)
+            ru_b = p_u_bas.add_run("TEKLİFİ ONAYLAYAN")
+            ru_b.bold = True
+            ru_b.font.size = Pt(9.5)
 
+            p_u_det = c_ust_imz.add_paragraph()
+            p_u_det.paragraph_format.space_after = Pt(2)
+            ru_d = p_u_det.add_run(f"Firma: {tk_gorunen_firma}\nYetkili: {onaylayan_son_ad}")
+            ru_d.font.size = Pt(9)
 
+            # Alt Hücre: İmza Alanı
+            c_alt_imz = imza_tbl.rows[1].cells[0]
+            c_alt_imz.width = Inches(3.6)
+            p_a_imz = c_alt_imz.paragraphs[0]
+            p_a_imz.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p_a_imz.paragraph_format.space_before = Pt(4)
+            p_a_imz.paragraph_format.space_after = Pt(4)
+
+            if kayitli_imza_b64 and "," in kayitli_imza_b64:
+                try:
+                    import base64 as _b64_w_imz
+                    w_imz_bytes = _b64_w_imz.b64decode(kayitli_imza_b64.split(",", 1)[1])
+                    p_a_imz.add_run().add_picture(io.BytesIO(w_imz_bytes), width=Inches(2.1))
+                    r_onay_w = p_a_imz.add_run(f"\n✅ Dijital Onaylandı ({onay_tarihi_tk})")
+                    r_onay_w.bold = True
+                    r_onay_w.font.size = Pt(8)
+                    r_onay_w.font.color.rgb = RGBColor(22, 163, 74)
+                except Exception:
+                    p_a_imz.add_run("\n\n")
+            elif aktif_onay_url_tk:
+                r_lnk_w = p_a_imz.add_run(f"\n✍️ Dijital Onaya Geçmek İçin Tıklayın:\n{aktif_onay_url_tk}\n")
+                r_lnk_w.bold = True
+                r_lnk_w.font.size = Pt(8.5)
+                r_lnk_w.font.color.rgb = RGBColor(2, 132, 199)
+            else:
+                p_a_imz.add_run("\n\n")
+
+            p_imz_alt_etiket = doc.add_paragraph()
+            p_imz_alt_etiket.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p_imz_alt_etiket.paragraph_format.space_before = Pt(2)
+            r_etiket = p_imz_alt_etiket.add_run("imza alanı")
+            r_etiket.font.size = Pt(8.5)
+            r_etiket.font.color.rgb = RGBColor(100, 116, 139)
 
 
 
