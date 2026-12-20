@@ -103,16 +103,16 @@ if onay_kodu_param:
     st.subheader("✍️ Dijital İmza & Teklif Onayı")
     onaylayan_ad_inp = st.text_input("👤 Adınız Soyadınız & Ünvanınız*:", value=paket_onay.get("onaylayan_kisi") or paket_onay.get("yetkili", ""))
 
-    # Ekrana parmakla veya fareyle imza çizme alanı (HTML5 Canvas)
+
     imza_canvas_html = """
-    <div style="font-family: 'Segoe UI', sans-serif; margin-bottom: 8px;">
-        <div style="font-size: 14px; font-weight: 600; color: #E2E8F0; margin-bottom: 6px;">🖊️ Aşağıdaki Beyaz Alana Parmağınızla veya Farenizle İmzanızı Çizin:</div>
+    <div style="font-family: 'Segoe UI', sans-serif; margin-bottom: 6px;">
+        <div style="font-size: 14px; font-weight: 600; color: #E2E8F0; margin-bottom: 6px;">🖊️ 1. Adım: Aşağıdaki Beyaz Alana Parmağınızla veya Farenizle İmzanızı Çizin:</div>
         <canvas id="imzaPad" width="460" height="160" style="background: #FFFFFF; border: 2px dashed #0284C7; border-radius: 8px; touch-action: none; cursor: crosshair; max-width: 100%;"></canvas>
-        <div style="margin-top: 8px; display: flex; gap: 10px;">
-            <button type="button" onclick="temizleImza()" style="background: #475569; color: white; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: 600;">🗑️ İmzayı Temizle</button>
-            <button type="button" onclick="imzayiKopyala()" id="btnImzaAl" style="background: #0284C7; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: 700;">✅ İmzayı Hazırla (1. Adım)</button>
+        <div style="margin-top: 10px; display: flex; gap: 10px; flex-wrap: wrap;">
+            <button type="button" onclick="temizleImza()" style="background: #475569; color: white; border: none; padding: 9px 14px; border-radius: 6px; cursor: pointer; font-weight: 600;">🗑️ İmzayı Sıfırla &amp; Yeniden Çiz</button>
+            <button type="button" onclick="imzayiMuhurle()" id="btnImzaAl" style="background: #0284C7; color: white; border: none; padding: 9px 16px; border-radius: 6px; cursor: pointer; font-weight: 700;">🔒 2. Adım: İmzayı Mühürle &amp; Onaya Hazırla</button>
         </div>
-        <div id="imzaDurum" style="font-size: 13px; color: #38BDF8; margin-top: 6px; font-weight: 600;"></div>
+        <div id="imzaDurum" style="font-size: 13.5px; color: #38BDF8; margin-top: 8px; font-weight: 600; line-height: 1.4;"></div>
     </div>
     <script>
     const canvas = document.getElementById('imzaPad');
@@ -121,6 +121,18 @@ if onay_kodu_param:
     ctx.lineWidth = 2.6;
     ctx.lineCap = 'round';
     let ciziyor = false;
+    let cizimYapildi = false;
+    let cizimNoktaSayisi = 0;
+    let muhurlendi = false;
+
+    function kutuyaYaz(deger) {
+        const hedefKutu = window.parent.document.querySelector('input[aria-label*="Hazırlanan İmza Kodu"]');
+        if (hedefKutu) {
+            const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+            nativeSetter.call(hedefKutu, deger);
+            hedefKutu.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+    }
 
     function posAl(e) {
         const rect = canvas.getBoundingClientRect();
@@ -128,50 +140,112 @@ if onay_kodu_param:
         const clientY = e.touches ? e.touches[0].clientY : e.clientY;
         return { x: (clientX - rect.left) * (canvas.width / rect.width), y: (clientY - rect.top) * (canvas.height / rect.height) };
     }
-    canvas.addEventListener('mousedown', (e) => { ciziyor = true; const p = posAl(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
-    canvas.addEventListener('mousemove', (e) => { if (!ciziyor) return; const p = posAl(e); ctx.lineTo(p.x, p.y); ctx.stroke(); });
+
+    canvas.addEventListener('mousedown', (e) => {
+        if (muhurlendi) return;
+        ciziyor = true;
+        const p = posAl(e);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+    });
+    canvas.addEventListener('mousemove', (e) => {
+        if (!ciziyor || muhurlendi) return;
+        const p = posAl(e);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+        cizimYapildi = true;
+        cizimNoktaSayisi++;
+    });
     canvas.addEventListener('mouseup', () => { ciziyor = false; });
-    canvas.addEventListener('touchstart', (e) => { e.preventDefault(); ciziyor = true; const p = posAl(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
-    canvas.addEventListener('touchmove', (e) => { e.preventDefault(); if (!ciziyor) return; const p = posAl(e); ctx.lineTo(p.x, p.y); ctx.stroke(); });
+
+    canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        if (muhurlendi) return;
+        ciziyor = true;
+        const p = posAl(e);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+    });
+    canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (!ciziyor || muhurlendi) return;
+        const p = posAl(e);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+        cizimYapildi = true;
+        cizimNoktaSayisi++;
+    });
     canvas.addEventListener('touchend', () => { ciziyor = false; });
 
     function temizleImza() {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        document.getElementById('imzaDurum').innerText = '';
+        ciziyor = false;
+        cizimYapildi = false;
+        cizimNoktaSayisi = 0;
+        muhurlendi = false;
+        canvas.style.border = '2px dashed #0284C7';
+        canvas.style.background = '#FFFFFF';
+        canvas.style.cursor = 'crosshair';
+        const btn = document.getElementById('btnImzaAl');
+        btn.disabled = false;
+        btn.style.background = '#0284C7';
+        btn.innerText = '🔒 2. Adım: İmzayı Mühürle & Onaya Hazırla';
+        kutuyaYaz('');
+        document.getElementById('imzaDurum').style.color = '#FACC15';
+        document.getElementById('imzaDurum').innerText = '🗑️ İmza alanı temizlendi. Onaylayabilmek için lütfen yeniden imza çizin.';
     }
 
-    function imzayiKopyala() {
-        const dataUrl = canvas.toDataURL('image/png');
-        try { navigator.clipboard.writeText(dataUrl); } catch (e) {}
-        const hedefKutu = window.parent.document.querySelector('input[aria-label*="Hazırlanan İmza Kodu"]');
-        if (hedefKutu) {
-            const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-            nativeSetter.call(hedefKutu, dataUrl);
-            hedefKutu.dispatchEvent(new Event('input', { bubbles: true }));
-            document.getElementById('imzaDurum').innerText = '✅ İmzanız aşağıdaki kutuya otomatik aktarıldı! Şimdi alttaki kırmızı "Teklifi Dijital Olarak Onaylıyorum" butonuna basabilirsiniz.';
-        } else {
-            document.getElementById('imzaDurum').innerText = '✅ İmza panoya kopyalandı! Şimdi aşağıdaki kutuya yapıştırıp (Ctrl+V) Onayla butonuna basın.';
+    function imzayiMuhurle() {
+        if (!cizimYapildi || cizimNoktaSayisi < 8) {
+            document.getElementById('imzaDurum').style.color = '#F87171';
+            document.getElementById('imzaDurum').innerText = '⚠️ İmza alanı boş! Lütfen önce beyaz kutunun içine imzanızı çizin.';
+            return;
         }
+        muhurlendi = true;
+        canvas.style.border = '2px solid #16A34A';
+        canvas.style.background = '#F0FDF4';
+        canvas.style.cursor = 'not-allowed';
+        const btn = document.getElementById('btnImzaAl');
+        btn.disabled = true;
+        btn.style.background = '#16A34A';
+        btn.innerText = '✅ İmza Mühürlendi (Değiştirilemez)';
+        const dataUrl = canvas.toDataURL('image/png');
+        kutuyaYaz(dataUrl);
+        document.getElementById('imzaDurum').style.color = '#4ADE80';
+        document.getElementById('imzaDurum').innerText = '🔒 İmzanız mühürlendi ve kilitlendi! Şimdi aşağıdaki kırmızı "Teklifi Dijital Olarak Onaylıyorum" butonuna basarak işlemi tamamlayın.';
     }
     </script>
     """
-    components.html(imza_canvas_html, height=340)
+    components.html(imza_canvas_html, height=295)
 
+    st.markdown(
+        """
+        <style>
+        div[data-testid="stTextInput"]:has(input[aria-label*="Hazırlanan İmza Kodu"]) {
+            position: absolute !important;
+            opacity: 0 !important;
+            height: 1px !important;
+            overflow: hidden !important;
+            pointer-events: none !important;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True
+    )
+    imza_kodu_inp = st.text_input("Hazırlanan İmza Kodu", value="", key="musteri_imza_b64_inp")
 
-
-
-    imza_kodu_inp = st.text_input("📋 Hazırlanan İmza Kodu (Yukarıdaki 'İmzayı Hazırla'ya bastıktan sonra buraya yapıştırın):", placeholder="data:image/png;base64,...", key="musteri_imza_b64_inp")
-
-    if st.button("✅ Teklifi Dijital Olarak Onaylıyorum", type="primary", use_container_width=True):
+    if st.button("✅ 3. Adım: Teklifi Dijital Olarak Onaylıyorum", type="primary", use_container_width=True):
+        imza_gecerli_mi = imza_kodu_inp.strip().startswith("data:image/png;base64,") and len(imza_kodu_inp.strip()) > 300
         if not onaylayan_ad_inp.strip():
-            st.warning("Lütfen Adınızı Soyadınızı ve Ünvanınızı yazın.")
+            st.warning("⚠️ Lütfen Adınızı Soyadınızı ve Ünvanınızı yazın.")
+        elif not imza_gecerli_mi:
+            st.error("⛔ İmza bulunamadı! Lütfen önce 1. adımda beyaz alana imzanızı çizin ve 2. adımda 'İmzayı Mühürle & Onaya Hazırla' butonuna basın.")
         else:
             onay_zaman_m = (datetime.utcnow() + timedelta(hours=3)).strftime("%d.%m.%Y %H:%M")
             paket_onay["dijital_onay_durumu"] = "ONAYLANDI"
             paket_onay["dijital_onay_tarihi"] = onay_zaman_m
             paket_onay["dijital_onaylayan"] = onaylayan_ad_inp.strip()
-            if imza_kodu_inp.strip().startswith("data:image/png;base64,"):
-                paket_onay["dijital_imza_b64"] = imza_kodu_inp.strip()
+            paket_onay["dijital_imza_b64"] = imza_kodu_inp.strip()
 
             yeni_adres_ozet = f"✅ ONAYLANDI ({onay_zaman_m}) | {kayit_satir.get('adres', '')}"
             sb_musteri.table("firmalar").update({
@@ -192,6 +266,7 @@ if onay_kodu_param:
             st.balloons()
             st.rerun()
     st.stop()
+
 
 
 
