@@ -23,7 +23,7 @@ NTFY_KANAL = st.secrets.get("NTFY_KANAL", "").strip()
 
 GIRIS_SIFRESI = "123456"
 
-st.set_page_config(page_title="AI Firma Bulucu & CRM", layout="wide", page_icon="🏢")
+st.set_page_config(page_title="Buluş Otomasyon | Kurumsal Fiyat Teklifi & CRM", layout="wide", page_icon="🏢")
 
 # E imza alanı
 # MÜŞTERİ DİJİTAL ONAY VE EKRANDA İMZA SAYFASI (ŞİFRESİZ ERİŞİM)
@@ -4630,10 +4630,43 @@ if st.session_state["aktif_ekran"] == "teklif":
             st.rerun()
 
     if st.session_state.get("son_kaydedilen_onay_kodu"):
+        import urllib.parse as _up_paylas
         onay_kod_goster = st.session_state["son_kaydedilen_onay_kodu"]
-        uygulama_ana_url = st.secrets.get("APP_URL", "https://musteri-bulucu-bvvhwdr6tpvtdbz6ujkgru.streamlit.app/").rstrip("/")
+        uygulama_ana_url = st.secrets.get("APP_URL", "https://streamlit.app").rstrip("/")
         tam_musteri_onay_linki = f"{uygulama_ana_url}/?onay={onay_kod_goster}"
-        st.info(f"🔗 **Müşteri Dijital İmza & Onay Linki Hazır:** E-postanızın altına bu linki yapıştırıp müşterinize gönderebilirsiniz:\n\n`{tam_musteri_onay_linki}`")
+
+        paylas_firma_ad = re.sub(r"\s*\[AI\]\s*", "", tk_firma_adi, flags=re.IGNORECASE).strip() or "Sayın Yetkili"
+        paylas_metin = (
+            f"Sayın {tk_yetkili.strip() or 'Yetkili'},\n\n"
+            f"Buluş Otomasyon olarak {paylas_firma_ad} için hazırladığımız {tk_no.strip()} numaralı fiyat teklifimizi "
+            f"aşağıdaki dijital onay bağlantısından inceleyip tek tıkla imzalayarak onaylayabilirsiniz:\n\n"
+            f"{tam_musteri_onay_linki}\n\n"
+            f"İyi çalışmalar dileriz.\nBülent Görgü | Buluş Otomasyon"
+        )
+        wp_paylas_url = f"https://wa.me{_up_paylas.quote(paylas_metin)}"
+        mail_konu_paylas = _up_paylas.quote(f"Buluş Otomasyon Fiyat Teklifi ({tk_no.strip()}) - {paylas_firma_ad}")
+        mail_govde_paylas = _up_paylas.quote(paylas_metin)
+        hedef_mail_alici = tk_email.strip() if tk_email.strip() not in ("", "Yok", "Taranmadı", "Web Sitesi Yok") else ""
+        mailto_url = f"mailto:{hedef_mail_alici}?subject={mail_konu_paylas}&body={mail_govde_paylas}"
+
+        with st.container(border=True):
+            st.markdown(f"🔗 **Müşteri Dijital İmza & Onay Linki Hazır:** `{tam_musteri_onay_linki}`")
+            p_b1, p_b2, p_b3 = st.columns(3)
+            with p_b1:
+                components.html(
+                    f"""
+                    <button onclick="navigator.clipboard.writeText({tam_musteri_onay_linki!r}); this.innerText='✅ Link Kopyalandı!'; this.style.background='#16A34A'; setTimeout(()=>{{this.innerText='📋 Linki Tek Tıkla Kopyala'; this.style.background='#0284C7';}}, 2500);" style="
+                        background: #0284C7; color: white; border: none; padding: 9px 12px;
+                        font-size: 13px; font-weight: 700; border-radius: 7px; cursor: pointer;
+                        width: 100%; font-family: 'Segoe UI', sans-serif;
+                    ">📋 Linki Tek Tıkla Kopyala</button>
+                    """,
+                    height=44
+                )
+            with p_b2:
+                st.link_button("💬 WhatsApp ile Gönder", wp_paylas_url, use_container_width=True)
+            with p_b3:
+                st.link_button("✉️ E-Posta ile Gönder", mailto_url, use_container_width=True)
 
 
     
