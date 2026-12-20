@@ -27,7 +27,9 @@ st.set_page_config(page_title="AI Firma Bulucu & CRM", layout="wide", page_icon=
 
 # E imza alanı
 # MÜŞTERİ DİJİTAL ONAY VE EKRANDA İMZA SAYFASI (ŞİFRESİZ ERİŞİM)
-onay_kodu_param = st.query_params.get("onay", "").strip()
+
+
+onay_kodu_param = re.sub(r"[^a-zA-Z0-9_-]", "", str(st.query_params.get("onay", "")))
 if onay_kodu_param:
     import json as _json_onay
     import base64 as _b64_onay
@@ -35,6 +37,10 @@ if onay_kodu_param:
 
     sb_musteri = _sb_client_onay(SUPABASE_URL, SUPABASE_KEY)
     res_tk_onay = sb_musteri.table("firmalar").select("*").eq("place_id", onay_kodu_param).execute()
+    if not res_tk_onay.data:
+        res_tk_onay = sb_musteri.table("firmalar").select("*").ilike("place_id", f"%{onay_kodu_param}%").execute()
+
+
 
     if not res_tk_onay.data:
         st.error("❌ Geçersiz veya süresi dolmuş teklif onay bağlantısı.")
@@ -4593,7 +4599,7 @@ if st.session_state["aktif_ekran"] == "teklif":
                 "crm_notu": tk_ozel_crm_not.strip()
             }
             teklif_db_satir = {
-                "place_id": f"teklif_arsiv_{ascii_normalize(gorunen_tk_firma)}_{benzersiz_zaman_kodu}",
+                "place_id": f"BO{benzersiz_zaman_kodu.replace('_', '')}",
                 "firma_adi": gorunen_tk_firma,
                 "kategori_basligi": "TeklifArsiv",
                 "bolge": kayit_z_tk,
