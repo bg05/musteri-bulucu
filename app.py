@@ -98,12 +98,15 @@ if onay_kodu_param:
         st.success(f"✅ Bu teklif **{paket_onay.get('dijital_onay_tarihi')}** tarihinde **{paket_onay.get('dijital_onaylayan')}** tarafından dijital olarak onaylanmıştır.")
         if paket_onay.get("dijital_imza_b64"):
             st.markdown(
-                f'<div style="background: #FFFFFF; border: 2px solid #0284C7; border-radius: 10px; padding: 16px 20px 12px 20px; display: inline-block; max-width: 100%; margin-top: 8px;">'
-                f'<img src="{paket_onay["dijital_imza_b64"]}" style="width: 380px; max-width: 100%; height: auto; display: block; margin-bottom: 12px;" />'
-                f'<div style="color: #0F172A; font-size: 12px; font-weight: 700; text-align: center; border-top: 1px dashed #94A3B8; padding-top: 6px;">Müşteri Dijital İmzası</div>'
+                f'<div style="margin-top: 10px;">'
+                f'<div style="background: #FFFFFF; border: 2px solid #0284C7; border-radius: 10px; padding: 24px; min-height: 220px; display: flex; align-items: center; justify-content: center; max-width: 480px;">'
+                f'<img src="{paket_onay["dijital_imza_b64"]}" style="width: 100%; max-height: 210px; object-fit: contain; display: block;" />'
+                f'</div>'
+                f'<div style="color: #94A3B8; font-size: 12.5px; font-weight: 700; margin-top: 6px;">✍️ Müşteri Dijital İmzası</div>'
                 f'</div>',
                 unsafe_allow_html=True
             )
+
 
 
         st.stop()
@@ -119,7 +122,8 @@ if onay_kodu_param:
     imza_tam_bilesen = f"""
     <div style="font-family: 'Segoe UI', sans-serif; color: #E2E8F0;">
         <div style="font-size: 14px; font-weight: 700; margin-bottom: 6px;">🖊️ 1. Adım: Aşağıdaki Beyaz Alana Parmağınızla veya Farenizle İmzanızı Çizin:</div>
-        <canvas id="imzaPad" width="460" height="160" style="background: #FFFFFF; border: 2px dashed #0284C7; border-radius: 8px; touch-action: none; cursor: crosshair; max-width: 100%; display: block;"></canvas>
+        <canvas id="imzaPad" width="520" height="230" style="background: #FFFFFF; border: 2px dashed #0284C7; border-radius: 8px; touch-action: none; cursor: crosshair; width: 100%; max-width: 420px; height: 155px; display: block;"></canvas>
+
 
         <div style="margin-top: 10px; display: flex; gap: 10px; flex-wrap: wrap;">
             <button type="button" onclick="temizleImza()" style="background: #475569; color: white; border: none; padding: 9px 14px; border-radius: 6px; cursor: pointer; font-weight: 600;">🗑️ İmzayı Sıfırla &amp; Yeniden Çiz</button>
@@ -4470,15 +4474,20 @@ if st.session_state["aktif_ekran"] == "teklif":
                 sec_paket_kontrol = json.loads(sec_t_arsiv_obj.get("notlar") or "{}")
                 if sec_paket_kontrol.get("dijital_onay_durumu") == "ONAYLANDI":
                     st.success(f"🎉 **Müşteri Dijital Onayı Alındı!** Onaylayan: **{sec_paket_kontrol.get('dijital_onaylayan', '-')}** | Tarih: **{sec_paket_kontrol.get('dijital_onay_tarihi', '-')}**")
+
                     if sec_paket_kontrol.get("dijital_imza_b64"):
                         st.markdown(
-                            f'<div style="background: #FFFFFF; border: 2px solid #16A34A; border-radius: 10px; padding: 16px 20px 12px 20px; display: inline-block; max-width: 100%; margin: 8px 0;">'
-                            f'<img src="{sec_paket_kontrol["dijital_imza_b64"]}" style="width: 360px; max-width: 100%; height: auto; display: block; margin-bottom: 12px;" />'
-                            f'<div style="color: #0F172A; font-size: 12px; font-weight: 700; text-align: center; border-top: 1px dashed #94A3B8; padding-top: 6px;">Müşterinin Attığı Dijital İmza</div>'
+                            f'<div style="margin: 8px 0;">'
+                            f'<div style="background: #FFFFFF; border: 2px solid #16A34A; border-radius: 10px; padding: 24px; min-height: 220px; display: flex; align-items: center; justify-content: center; max-width: 480px;">'
+                            f'<img src="{sec_paket_kontrol["dijital_imza_b64"]}" style="width: 100%; max-height: 210px; object-fit: contain; display: block;" />'
+                            f'</div>'
+                            f'<div style="color: #94A3B8; font-size: 12.5px; font-weight: 700; margin-top: 6px;">✍️ Müşterinin Attığı Dijital İmza</div>'
                             f'</div>',
                             unsafe_allow_html=True
                         )
-  
+
+
+
 
             except Exception:
                 pass
