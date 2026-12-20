@@ -5719,47 +5719,6 @@ if st.session_state["aktif_ekran"] == "teklif":
                 )
 
 
-        st.divider()
-        st.subheader("5️⃣ Kurumsal Teklif E-Posta Şablonu Düzenleme")
-        st.caption("Konu başlığını ve mesaj metnini düzenleyip yukarıdaki önizlemeden tek tıkla kopyalayabilirsiniz.")
-
-        varsayilan_tk_konu = f"{tk_gorunen_firma} Fiyat Teklifimiz ({tk_no}) | Buluş Otomasyon"
-        if st.session_state.get("son_tk_mail_imza") != f"{tk_gorunen_firma}_{tk_no}":
-            st.session_state["tk_mail_konu_inp"] = varsayilan_tk_konu
-            st.session_state["son_tk_mail_imza"] = f"{tk_gorunen_firma}_{tk_no}"
-
-        duzenlenen_tk_konu = st.text_input("📌 E-Posta Konu Başlığı:", key="tk_mail_konu_inp")
-
-        components.html(
-            f"""
-            <button onclick="navigator.clipboard.writeText({duzenlenen_tk_konu!r}); this.innerText='✅ Konu Başlığı Kopyalandı!'; this.style.backgroundColor='#16A34A'; setTimeout(()=>{{this.innerText='📌 Konu Başlığını Tek Tıkla Kopyala'; this.style.backgroundColor='#334155';}}, 2500);" style="
-                background-color: #334155;
-                color: white;
-                border: none;
-                padding: 10px 16px;
-                font-size: 13.5px;
-                font-weight: 600;
-                border-radius: 8px;
-                cursor: pointer;
-                width: 100%;
-                font-family: 'Segoe UI', sans-serif;
-            ">📌 Konu Başlığını Tek Tıkla Kopyala</button>
-            """,
-            height=48
-        )
-
-        varsayilan_tk_mail_govde = (
-            "Firmamıza göstermiş olduğunuz ilgiye teşekkür ederiz. İşletmeniz için hazırladığımız "
-            f"{tk_no} numaralı bakım, onarım ve malzeme fiyat teklifimizi ekte ve aşağıdaki özet tabloda bilginize sunarız.\n\n"
-            "Teklifimizi incelemek ve dijital olarak imzalayıp onaylamak için aşağıdaki mavi butona tıklayabilirsiniz."
-        )
-        tk_mail_govde = st.text_area(
-            "✍️ E-Posta Mesaj Metniniz (Dilediğiniz gibi düzenleyebilirsiniz):",
-            value=varsayilan_tk_mail_govde,
-            height=135,
-            key="tk_mail_govde_inp"
-        )
-
 
 
 
@@ -5768,8 +5727,7 @@ if st.session_state["aktif_ekran"] == "teklif":
         st.divider()
 
 
-
-        GITHUB_YUVARLAK_LOGO_TK = "https://github.com"
+        GITHUB_YUVARLAK_LOGO_TK = "https://github.com" + "/bg05/musteri-bulucu/blob/main/yuvarlak_logo.png?raw=true"
 
         tk_mail_govde_aktif = st.session_state.get("tk_mail_govde_inp") or (
             f"Firmamıza göstermiş olduğunuz ilgiye teşekkür ederiz. İşletmeniz için hazırladığımız "
@@ -5777,13 +5735,12 @@ if st.session_state["aktif_ekran"] == "teklif":
             f"Teklifimizi incelemek ve dijital olarak imzalayıp onaylamak için aşağıdaki mavi butona tıklayabilirsiniz."
         )
 
-
-
         tk_mail_logo_html = f'<img src="{GITHUB_YUVARLAK_LOGO_TK}" width="54" height="54" style="border-radius: 50%; display: block; border: 0; outline: none;" alt="Buluş Otomasyon" />'
 
         tk_mail_paragraflar = "".join(
-            [f'<p style="font-size: 13.5px; color: #334155; line-height: 1.55; margin: 0 0 10px 0;">{s.strip()}</p>' for s in tk_mail_govde.split("\n") if s.strip()]
+            [f'<p style="font-size: 13.5px; color: #334155; line-height: 1.55; margin: 0 0 10px 0;">{s.strip()}</p>' for s in tk_mail_govde_aktif.split("\n") if s.strip()]
         )
+
 
         # Mail içine sığan şık teklif özeti tablosu
         tk_ozet_satirlar_mail = ""
@@ -5907,3 +5864,43 @@ if st.session_state["aktif_ekran"] == "teklif":
         components.html(tk_mail_onizleme_bilesen, height=480, scrolling=True)
 
  
+        st.divider()
+        st.subheader("6️⃣ Kurumsal Teklif E-Posta Şablonu Düzenleme")
+        st.caption("Konu başlığını ve mesaj metnini düzenleyip yukarıdaki önizlemeden tek tıkla kopyalayabilirsiniz.")
+
+        varsayilan_tk_konu = f"{tk_gorunen_firma} Fiyat Teklifimiz ({tk_no}) | Buluş Otomasyon"
+        if st.session_state.get("son_tk_mail_imza") != f"{tk_gorunen_firma}_{tk_no}":
+            st.session_state["tk_mail_konu_inp"] = varsayilan_tk_konu
+            st.session_state["son_tk_mail_imza"] = f"{tk_gorunen_firma}_{tk_no}"
+
+        duzenlenen_tk_konu = st.text_input("📌 E-Posta Konu Başlığı:", key="tk_mail_konu_inp")
+
+        components.html(
+            f"""
+            <button onclick="navigator.clipboard.writeText({duzenlenen_tk_konu!r}); this.innerText='✅ Konu Başlığı Kopyalandı!'; this.style.backgroundColor='#16A34A'; setTimeout(()=>{{this.innerText='📌 Konu Başlığını Tek Tıkla Kopyala'; this.style.backgroundColor='#334155';}}, 2500);" style="
+                background-color: #334155;
+                color: white;
+                border: none;
+                padding: 10px 16px;
+                font-size: 13.5px;
+                font-weight: 600;
+                border-radius: 8px;
+                cursor: pointer;
+                width: 100%;
+                font-family: 'Segoe UI', sans-serif;
+            ">📌 Konu Başlığını Tek Tıkla Kopyala</button>
+            """,
+            height=48
+        )
+
+        varsayilan_tk_mail_govde = (
+            "Firmamıza göstermiş olduğunuz ilgiye teşekkür ederiz. İşletmeniz için hazırladığımız "
+            f"{tk_no} numaralı bakım, onarım ve malzeme fiyat teklifimizi ekte ve aşağıdaki özet tabloda bilginize sunarız.\n\n"
+            "Teklifimizi incelemek ve dijital olarak imzalayıp onaylamak için aşağıdaki mavi butona tıklayabilirsiniz."
+        )
+        tk_mail_govde = st.text_area(
+            "✍️ E-Posta Mesaj Metniniz (Dilediğiniz gibi düzenleyebilirsiniz):",
+            value=varsayilan_tk_mail_govde,
+            height=135,
+            key="tk_mail_govde_inp"
+        )
