@@ -382,11 +382,7 @@ if not st.session_state["giris_yapildi"]:
         else:
             st.error("Hatalı şifre!")
     st.stop()
-_orijinal_rerun = st.rerun
-def _hizli_rerun():
-    st.cache_data.clear()
-    _orijinal_rerun()
-st.rerun = _hizli_rerun
+
 
 @st.cache_resource
 def init_clients():
@@ -4961,10 +4957,9 @@ if st.session_state["aktif_ekran"] == "teklif":
                         break
                 except Exception:
                     pass
+
         if not aktif_onay_kodu_tk:
             aktif_onay_kodu_tk = st.session_state.get("son_kaydedilen_onay_kodu", "")
-
-        aktif_onay_url_tk = ("https://musteri-bulucu-bvvhwdr6tpvtdbz6ujkgru." + "streamlit.app/?onay=" + aktif_onay_kodu_tk) if (aktif_onay_kodu_tk and not yazdirma_modu_aktif) else ""
 
         teklif_degisti_mi = False
         if yuklenen_tk and yuklenen_tk.get("dijital_onay_durumu") == "ONAYLANDI":
@@ -4977,12 +4972,11 @@ if st.session_state["aktif_ekran"] == "teklif":
             ):
                 teklif_degisti_mi = True
 
+        aktif_onay_url_tk = ("https://musteri-bulucu-bvvhwdr6tpvtdbz6ujkgru." + "streamlit.app/?onay=" + aktif_onay_kodu_tk) if (aktif_onay_kodu_tk and not yazdirma_modu_aktif and not teklif_degisti_mi) else ""
         kayitli_imza_b64 = "" if teklif_degisti_mi else (yuklenen_tk.get("dijital_imza_b64", "") if yuklenen_tk else "")
         onay_durumu_tk = "" if teklif_degisti_mi else (yuklenen_tk.get("dijital_onay_durumu", "") if yuklenen_tk else "")
         onay_tarihi_tk = "" if teklif_degisti_mi else (yuklenen_tk.get("dijital_onay_tarihi", "") if yuklenen_tk else "")
         onaylayan_son_ad = (yuklenen_tk.get("dijital_onaylayan") if (yuklenen_tk and onay_durumu_tk == "ONAYLANDI") else "") or tk_onaylayan_kisi.strip() or tk_yetkili_temiz or "-"
-
-
 
      
 
