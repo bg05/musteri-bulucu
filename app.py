@@ -5719,7 +5719,6 @@ if st.session_state["aktif_ekran"] == "teklif":
                 )
 
 
-
         st.divider()
         st.subheader("5️⃣ Kurumsal Teklif E-Posta Şablonu Düzenleme")
         st.caption("Konu başlığını ve mesaj metnini düzenleyip yukarıdaki önizlemeden tek tıkla kopyalayabilirsiniz.")
@@ -5760,8 +5759,6 @@ if st.session_state["aktif_ekran"] == "teklif":
             height=135,
             key="tk_mail_govde_inp"
         )
-
-
 
 
 
