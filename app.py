@@ -5033,7 +5033,7 @@ if st.session_state["aktif_ekran"] == "teklif":
                 f'</div></div>'
                 f'<div style="margin-bottom: 12px; font-size: 12.5px; line-height: 1.5;">'
                 f'<div style="font-size: 14.5px; font-weight: 800; color: #0F172A;">{tk_gorunen_firma}</div>'
-                f'<div style="color: #334155; font-size: 11.5px;">Adres: {tk_adres}{f" | Tel: {tk_tel}" if tk_tel.strip() else ""}{f" | E-Posta: {tk_email_temiz}" if tk_email_temiz else ""}</div>'
+                f'<div style="color: #334155; font-size: 11.5px;">Adres: {tk_adres}{f" | E-Posta: {tk_email_temiz}" if tk_email_temiz else ""}</div>'
                 f'<div style="color: #0284C7; font-weight: 700; margin-top: 6px;">{tk_hitap_str}</div>'
                 f'{f"<div style=\'color: #1E293B; font-size: 12px; margin-top: 4px;\'>{sunus_html}</div>" if sunus_html else ""}'
                 f'</div>'
@@ -5100,8 +5100,7 @@ if st.session_state["aktif_ekran"] == "teklif":
                 f'</div></div>'
                 f'<div style="background: #F8FAFC; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 12.5px;">'
                 f'<div style="font-size: 14.5px; font-weight: 800; color: #0F172A;">{tk_gorunen_firma}</div>'
-                f'{f"<div style=\'color: #475569; margin-top: 2px;\'>Adres: {tk_adres}</div>" if tk_adres.strip() else ""}'
-                f'{f"<div style=\'color: #475569;\'>Tel: {tk_tel}" + (f" &nbsp;|&nbsp; E-Posta: {tk_email_temiz}" if tk_email_temiz else "") + "</div>" if (tk_tel.strip() or tk_email_temiz) else ""}'
+                f'{f"<div style=\'color: #475569; margin-top: 2px;\'>Adres: {tk_adres}{f\' &nbsp;|&nbsp; E-Posta: {tk_email_temiz}\' if tk_email_temiz else \'\'}</div>" if (tk_adres.strip() or tk_email_temiz) else ""}'
                 f'<div style="color: #0284C7; font-weight: 700; margin-top: 6px;">{tk_hitap_str}</div>'
                 f'{f"<div style=\'color: #1E293B; font-size: 12px; margin-top: 4px; line-height: 1.45;\'>{sunus_html}</div>" if sunus_html else ""}'
                 f'</div>'
@@ -5251,11 +5250,11 @@ if st.session_state["aktif_ekran"] == "teklif":
 
             c.setFillColor(colors.HexColor("#475569"))
             c.setFont(font_normal, 8.6)
-            c.drawString(52, y - 24, f"Adres: {tk_adres[:88]}")
-            iletisim_satir_pdf = f"Tel: {tk_tel}" if tk_tel.strip() else "Tel: -"
+            adres_mail_pdf = f"Adres: {tk_adres[:82]}"
             if tk_email_temiz:
-                iletisim_satir_pdf += f"   |   E-Posta: {tk_email_temiz}"
-            c.drawString(52, y - 36, iletisim_satir_pdf)
+                adres_mail_pdf += f"   |   E-Posta: {tk_email_temiz}"
+            c.drawString(52, y - 26, adres_mail_pdf)
+
 
             c.setFillColor(colors.HexColor("#0284C7"))
             c.setFont(font_kalin, 9.8)
@@ -5499,10 +5498,9 @@ if st.session_state["aktif_ekran"] == "teklif":
             rm1.bold = True
             rm1.font.size = Pt(13)
             w_iletisim = f"Adres: {tk_adres}"
-            if tk_tel.strip():
-                w_iletisim += f"  |  Tel: {tk_tel}"
             if tk_email_temiz:
                 w_iletisim += f"  |  E-Posta: {tk_email_temiz}"
+
             rm_adr = p_musteri.add_run(f"{w_iletisim}\n\n")
             rm_adr.font.size = Pt(9.2)
             rm_adr.font.color.rgb = RGBColor(71, 85, 105)
