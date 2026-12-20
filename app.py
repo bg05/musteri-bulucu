@@ -5717,12 +5717,12 @@ if st.session_state["aktif_ekran"] == "teklif":
                     type="primary",
                     use_container_width=True
                 )
-    with t_sol_col:
+
+
+
         st.divider()
-
-
-        st.subheader("5️⃣ Kurumsal Teklif E-Posta Şablonu")
-        st.caption("Konu başlığını ve görsel e-posta şablonunu ayrı ayrı tek tıkla kopyalayıp Gmail / Outlook'a yapıştırabilirsiniz.")
+        st.subheader("5️⃣ Kurumsal Teklif E-Posta Şablonu Düzenleme")
+        st.caption("Konu başlığını ve mesaj metnini düzenleyip yukarıdaki önizlemeden tek tıkla kopyalayabilirsiniz.")
 
         varsayilan_tk_konu = f"{tk_gorunen_firma} Fiyat Teklifimiz ({tk_no}) | Buluş Otomasyon"
         if st.session_state.get("son_tk_mail_imza") != f"{tk_gorunen_firma}_{tk_no}":
@@ -5761,12 +5761,27 @@ if st.session_state["aktif_ekran"] == "teklif":
             key="tk_mail_govde_inp"
         )
 
+
+
+
+
+
+
     with t_sag_col:
         st.divider()
 
 
 
         GITHUB_YUVARLAK_LOGO_TK = "https://github.com"
+
+        tk_mail_govde_aktif = st.session_state.get("tk_mail_govde_inp") or (
+            f"Firmamıza göstermiş olduğunuz ilgiye teşekkür ederiz. İşletmeniz için hazırladığımız "
+            f"{tk_no} numaralı bakım, onarım ve malzeme fiyat teklifimizi ekte ve aşağıdaki özet tabloda bilginize sunarız.\n\n"
+            f"Teklifimizi incelemek ve dijital olarak imzalayıp onaylamak için aşağıdaki mavi butona tıklayabilirsiniz."
+        )
+
+
+
         tk_mail_logo_html = f'<img src="{GITHUB_YUVARLAK_LOGO_TK}" width="54" height="54" style="border-radius: 50%; display: block; border: 0; outline: none;" alt="Buluş Otomasyon" />'
 
         tk_mail_paragraflar = "".join(
