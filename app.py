@@ -1448,6 +1448,44 @@ if st.sidebar.button("🏠 Ana Sayfa (Saat & Ajanda)", use_container_width=True,
     
 
 
+    # Müşteri Dijital Teklif Onay Bildirimleri (Anlık Kontrol)
+    res_onay_bildirim = supabase.table("firmalar").select("*").eq("durum", "TeklifArsiv").order("olusturulma_tarihi", desc=True).execute()
+    gorulmemis_onaylar = []
+    for ob_satir in (res_onay_bildirim.data or []):
+        try:
+            ob_paket = _json.loads(ob_satir.get("notlar") or "{}")
+            if ob_paket.get("dijital_onay_durumu") == "ONAYLANDI" and not ob_paket.get("admin_bildirim_goruldu"):
+                gorulmemis_onaylar.append((ob_satir, ob_paket))
+        except Exception:
+            pass
+
+    if gorulmemis_onaylar:
+        for ob_s, ob_p in gorulmemis_onaylar:
+            with st.container(border=True):
+                ob_c1, ob_c2, ob_c3 = st.columns((3.6, 1.2, 1.2))
+                ob_c1.success(
+                    f"🎉 **YENİ MÜŞTERİ TEKLİF ONAYI:** **{ob_p.get('firma_adi', '')}** ({ob_p.get('dijital_onaylayan', '-')}) "
+                    f"• {ob_s.get('adres', '')} • Onay Tarihi: **{ob_p.get('dijital_onay_tarihi', '')}**"
+                )
+                with ob_c2:
+                    st.write("")
+                    if st.button("👁️ İmzalı Teklifi Aç", key=f"btn_ob_ac_{ob_s['id']}", type="primary", use_container_width=True):
+                        st.session_state["yuklenen_teklif_arsiv"] = ob_p
+                        st.session_state["aktif_ekran"] = "teklif"
+                        st.rerun()
+                with ob_c3:
+                    st.write("")
+                    if st.button("✅ Görüldü / Kapat", key=f"btn_ob_kapat_{ob_s['id']}", use_container_width=True):
+                        ob_p["admin_bildirim_goruldu"] = True
+                        supabase.table("firmalar").update({"notlar": _json.dumps(ob_p, ensure_ascii=False)}).eq("id", ob_s["id"]).execute()
+                        st.rerun()
+
+
+
+
+
+
+
 if st.sidebar.button("🔍 Akıllı Firma Arama", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "arama" else "secondary"):
     st.session_state["aktif_ekran"] = "arama"
     st.rerun()
@@ -4934,7 +4972,9 @@ if st.session_state["aktif_ekran"] == "teklif":
             tk_logo_html = f'<img src="data:image/png;base64,{_logo_b64_str}" width="54" height="54" style="border-radius: 50%; background: #FFFFFF; padding: 3px; border: 2px solid #00E5FF; box-shadow: 0 0 10px rgba(0,229,255,0.6); flex-shrink: 0; display: block;" />'
 
         aktif_format_rozet = "📕 PDF ÖNİZLEME (A4)" if "PDF" in tk_belge_format else "📘 WORD (.DOCX) ÖNİZLEME"
-        st.caption(f"👁️ Aktif Belge Görünümü: **{aktif_format_rozet}** — Sol taraftaki alanları değiştirdikçe anında güncellenir.")
+        oz_c1, oz_c2 = st.columns((2.2, 1.5))
+        oz_c1.caption(f"👁️ Aktif Görünüm: **{aktif_format_rozet}**")
+        yazdirma_modu_aktif = oz_c2.checkbox("🖨️ Yazdırma Modu (Dijital Butonu Gizle)", value=False, key="tk_yazdirma_modu_chk")
 
 
 
@@ -4968,7 +5008,8 @@ if st.session_state["aktif_ekran"] == "teklif":
         if not aktif_onay_kodu_tk:
             aktif_onay_kodu_tk = st.session_state.get("son_kaydedilen_onay_kodu", "")
 
-        aktif_onay_url_tk = ("https://musteri-bulucu-bvvhwdr6tpvtdbz6ujkgru." + "streamlit.app/?onay=" + aktif_onay_kodu_tk) if aktif_onay_kodu_tk else ""
+        aktif_onay_url_tk = ("https://musteri-bulucu-bvvhwdr6tpvtdbz6ujkgru." + "streamlit.app/?onay=" + aktif_onay_kodu_tk) if (aktif_onay_kodu_tk and not yazdirma_modu_aktif) else ""
+     
         kayitli_imza_b64 = yuklenen_tk.get("dijital_imza_b64", "") if yuklenen_tk else ""
         onay_durumu_tk = yuklenen_tk.get("dijital_onay_durumu", "") if yuklenen_tk else ""
         onay_tarihi_tk = yuklenen_tk.get("dijital_onay_tarihi", "") if yuklenen_tk else ""
