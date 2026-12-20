@@ -4265,30 +4265,50 @@ if st.session_state["aktif_ekran"] == "teklif":
     st.markdown("<h1 style='text-align: center; font-size: 32px; color: #FFFFFF; background: linear-gradient(90deg, #0F172A 0%, #1E293B 50%, #0F172A 100%); border-top: 2px solid #10B981; border-bottom: 2px solid #10B981; padding: 14px; border-radius: 10px;'>💰 Kurumsal Bakım, Onarım & Malzeme Fiyat Teklifi Stüdyosu</h1>", unsafe_allow_html=True)
 
 
-    # 1. Supabase Bulut Arşivi (Teklif Geçmişi)
-    teklif_arsivleri = [k for k in tum_kayitlar if k.get("durum") == "TeklifArsiv"]
-    with st.expander(f"🗄️ Kayıtlı Fiyat Teklifleri Bulut Arşivi ({len(teklif_arsivleri)} Teklif)", expanded=False):
+
+    # 1. Supabase Bulut Arşivi (Önbelleksiz Anlık Sorgu)
+    res_tk_arsiv = supabase.table("firmalar").select("*").eq("durum", "TeklifArsiv").order("olusturulma_tarihi", desc=True).execute()
+    teklif_arsivleri = res_tk_arsiv.data or []
+    with st.expander(f"🗄️ Kayıtlı Fiyat Teklifleri Bulut Arşivi ({len(teklif_arsivleri)} Teklif)", expanded=True):
         if not teklif_arsivleri:
             st.info("Henüz bulut arşive kaydedilmiş bir teklif bulunmuyor.")
         else:
-
             t_arsiv_secenekler = []
             for a in teklif_arsivleri:
                 ilk_urun = ""
+                onay_rozet = "⏳ Bekliyor"
                 try:
                     p_oku = json.loads(a.get("notlar") or "{}")
+                    if p_oku.get("dijital_onay_durumu") == "ONAYLANDI":
+                        onay_rozet = f"✅ ONAYLANDI ({p_oku.get('dijital_onay_tarihi', '')})"
                     klm_l = p_oku.get("kalemler") or []
                     if klm_l:
-                        ilk_urun = f" | 📦 {klm_l[0].get('Hizmet / Malzeme Açıklaması', '')[:30]}..."
+                        ilk_urun = f" | 📦 {klm_l[0].get('Hizmet / Malzeme Açıklaması', '')[:28]}..."
                 except Exception:
                     pass
-                t_arsiv_secenekler.append(f"🕒 {a.get('bolge', '')} | {a.get('firma_adi', '')} — {a.get('adres', '')}{ilk_urun}")
+                t_arsiv_secenekler.append(f"{onay_rozet} | 🕒 {a.get('bolge', '')} | {a.get('firma_adi', '')} — {a.get('adres', '')}{ilk_urun}")
+
+
 
 
             sec_t_arsiv_lbl = st.selectbox("📂 Geri Yüklenecek Kayıtlı Teklifi Seçin:", t_arsiv_secenekler, key="teklif_arsiv_sec_box")
             sec_t_arsiv_obj = teklif_arsivleri[t_arsiv_secenekler.index(sec_t_arsiv_lbl)]
 
+            try:
+                sec_paket_kontrol = json.loads(sec_t_arsiv_obj.get("notlar") or "{}")
+                if sec_paket_kontrol.get("dijital_onay_durumu") == "ONAYLANDI":
+                    st.success(f"🎉 **Müşteri Dijital Onayı Alındı!** Onaylayan: **{sec_paket_kontrol.get('dijital_onaylayan', '-')}** | Tarih: **{sec_paket_kontrol.get('dijital_onay_tarihi', '-')}**")
+                    if sec_paket_kontrol.get("dijital_imza_b64"):
+                        st.image(sec_paket_kontrol["dijital_imza_b64"], caption="Müşterinin Attığı Dijital İmza", width=240)
+            except Exception:
+                pass
+
             ta_c1, ta_c2 = st.columns((3, 1))
+
+
+
+
+
             if ta_c1.button("🔄 Seçili Teklifi Ekrana Geri Yükle", type="primary", use_container_width=True, key="btn_teklif_arsiv_yukle"):
                 try:
                     t_paket = json.loads(sec_t_arsiv_obj.get("notlar") or "{}")
