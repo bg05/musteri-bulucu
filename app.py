@@ -4663,13 +4663,10 @@ if st.session_state["aktif_ekran"] == "teklif":
             )
             sec_bkl_satir, sec_bkl_paket = bekleyen_teklif_listesi[bkl_etiketler.index(sec_bkl_lbl)]
 
+
             onay_kod_goster = sec_bkl_satir.get("place_id", "")
-
-            wp_paylas_url = "https://wa." + "me/?text=" + _up_paylas.quote(paylas_metin)
-        
-
+            uygulama_ana_url = "https://musteri-bulucu-bvvhwdr6tpvtdbz6ujkgru." + "streamlit.app"
             tam_musteri_onay_linki = f"{uygulama_ana_url}/?onay={onay_kod_goster}"
-
 
             bkl_kalemler_ozet = ", ".join([
                 f"{k.get('Hizmet / Malzeme Açıklaması', '')} ({k.get('Miktar', 1):g} {k.get('Birim', 'Adet')})"
@@ -4688,15 +4685,18 @@ if st.session_state["aktif_ekran"] == "teklif":
                 f"{tam_musteri_onay_linki}\n\n"
                 f"İyi çalışmalar dileriz.\nBülent Görgü | Buluş Otomasyon"
             )
-            uygulama_ana_url = "https://musteri-bulucu-bvvhwdr6tpvtdbz6ujkgru." + "streamlit.app"
-
-          
+            wp_paylas_url = "https://wa." + "me/?text=" + _up_paylas.quote(paylas_metin)
             mail_konu_paylas = _up_paylas.quote(f"Buluş Otomasyon Fiyat Teklifi ({paylas_tk_no}) - {paylas_firma_ad}")
             mail_govde_paylas = _up_paylas.quote(paylas_metin)
             hedef_mail_alici = sec_bkl_paket.get("email", "").strip()
             if hedef_mail_alici in ("", "Yok", "Taranmadı", "Web Sitesi Yok"):
                 hedef_mail_alici = ""
             mailto_url = f"mailto:{hedef_mail_alici}?subject={mail_konu_paylas}&body={mail_govde_paylas}"
+
+
+
+
+
 
             p_b1, p_b2, p_b3 = st.columns(3)
             with p_b1:
