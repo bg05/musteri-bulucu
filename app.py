@@ -5063,7 +5063,8 @@ if st.session_state["aktif_ekran"] == "teklif":
                 f'<div>Adres: Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL | https://bulusotomasyon.com</div>'
                 f'</div></div>'
             )
-            st.markdown(word_onizleme_html, unsafe_allow_html=True)
+            components.html(f"<div style='font-family: \"Segoe UI\", sans-serif;'>{word_onizleme_html}</div>", height=470, scrolling=True)
+
 
 
 
@@ -5130,7 +5131,8 @@ if st.session_state["aktif_ekran"] == "teklif":
                 f'<div style="margin-top: 3px;"><a href="{tk_harita_url}" target="_blank" rel="noopener noreferrer" style="color: #94A3B8; text-decoration: none;">📍 Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL</a>  |  <a href="https://bulusotomasyon.com" target="_blank" rel="noopener noreferrer" style="color: #38BDF8; text-decoration: none;">https://bulusotomasyon.com</a></div>'
                 f'</div></div>'
             )
-            st.markdown(pdf_onizleme_html, unsafe_allow_html=True)
+            components.html(f"<div style='font-family: \"Segoe UI\", sans-serif;'>{pdf_onizleme_html}</div>", height=470, scrolling=True)
+
 
 
 
@@ -5716,3 +5718,179 @@ if st.session_state["aktif_ekran"] == "teklif":
                     type="primary",
                     use_container_width=True
                 )
+
+
+    st.divider()
+    tk_mail_sol, tk_mail_sag = st.columns((1.1, 1.3))
+
+    with tk_mail_sol:
+        st.subheader("5️⃣ Kurumsal Teklif E-Posta Şablonu")
+        st.caption("Konu başlığını ve görsel e-posta şablonunu ayrı ayrı tek tıkla kopyalayıp Gmail / Outlook'a yapıştırabilirsiniz.")
+
+        varsayilan_tk_konu = f"{tk_gorunen_firma} Fiyat Teklifimiz ({tk_no}) | Buluş Otomasyon"
+        if st.session_state.get("son_tk_mail_imza") != f"{tk_gorunen_firma}_{tk_no}":
+            st.session_state["tk_mail_konu_inp"] = varsayilan_tk_konu
+            st.session_state["son_tk_mail_imza"] = f"{tk_gorunen_firma}_{tk_no}"
+
+        duzenlenen_tk_konu = st.text_input("📌 E-Posta Konu Başlığı:", key="tk_mail_konu_inp")
+
+        components.html(
+            f"""
+            <button onclick="navigator.clipboard.writeText({duzenlenen_tk_konu!r}); this.innerText='✅ Konu Başlığı Kopyalandı!'; this.style.backgroundColor='#16A34A'; setTimeout(()=>{{this.innerText='📌 Konu Başlığını Tek Tıkla Kopyala'; this.style.backgroundColor='#334155';}}, 2500);" style="
+                background-color: #334155;
+                color: white;
+                border: none;
+                padding: 10px 16px;
+                font-size: 13.5px;
+                font-weight: 600;
+                border-radius: 8px;
+                cursor: pointer;
+                width: 100%;
+                font-family: 'Segoe UI', sans-serif;
+            ">📌 Konu Başlığını Tek Tıkla Kopyala</button>
+            """,
+            height=48
+        )
+
+        varsayilan_tk_mail_govde = (
+            "Firmamıza göstermiş olduğunuz ilgiye teşekkür ederiz. İşletmeniz için hazırladığımız "
+            f"{tk_no} numaralı bakım, onarım ve malzeme fiyat teklifimizi ekte ve aşağıdaki özet tabloda bilginize sunarız.\n\n"
+            "Teklifimizi incelemek ve dijital olarak imzalayıp onaylamak için aşağıdaki mavi butona tıklayabilirsiniz."
+        )
+        tk_mail_govde = st.text_area(
+            "✍️ E-Posta Mesaj Metniniz (Dilediğiniz gibi düzenleyebilirsiniz):",
+            value=varsayilan_tk_mail_govde,
+            height=135,
+            key="tk_mail_govde_inp"
+        )
+
+
+    with tk_mail_sag:
+        GITHUB_YUVARLAK_LOGO_TK = "https://github.com"
+        tk_mail_logo_html = f'<img src="{GITHUB_YUVARLAK_LOGO_TK}" width="54" height="54" style="border-radius: 50%; display: block; border: 0; outline: none;" alt="Buluş Otomasyon" />'
+
+        tk_mail_paragraflar = "".join(
+            [f'<p style="font-size: 13.5px; color: #334155; line-height: 1.55; margin: 0 0 10px 0;">{s.strip()}</p>' for s in tk_mail_govde.split("\n") if s.strip()]
+        )
+
+        # Mail içine sığan şık teklif özeti tablosu
+        tk_ozet_satirlar_mail = ""
+        for idx_m_k, klm_m in enumerate(gecerli_kalemler, 1):
+            bg_m = "#F8FAFC" if idx_m_k % 2 == 1 else "#FFFFFF"
+            tk_ozet_satirlar_mail += (
+                f'<tr style="background-color: {bg_m};">'
+                f'<td style="padding: 7px 10px; border-bottom: 1px solid #E2E8F0; font-size: 12.5px; color: #0F172A;">{idx_m_k}. {klm_m["Hizmet / Malzeme Açıklaması"]}</td>'
+                f'<td style="padding: 7px 10px; border-bottom: 1px solid #E2E8F0; font-size: 12.5px; color: #475569; text-align: center; white-space: nowrap;">{klm_m["Miktar"]:g} {klm_m["Birim"]}</td>'
+                f'<td style="padding: 7px 10px; border-bottom: 1px solid #E2E8F0; font-size: 12.5px; color: #0F172A; font-weight: 700; text-align: right; white-space: nowrap;">{para_fmt(klm_m["Tutar"])}</td>'
+                f'</tr>'
+            )
+
+        # Aktif onay linkini (henüz kaydedilmediyse bile uyarı vermeden) belirle
+        mail_onay_link_hedef = aktif_onay_url_tk or (
+            ("https://musteri-bulucu-bvvhwdr6tpvtdbz6ujkgru." + "streamlit.app/?onay=" + aktif_onay_kodu_tk)
+            if aktif_onay_kodu_tk else ""
+        )
+
+        if mail_onay_link_hedef:
+            mail_onay_buton_html = (
+                f'<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 16px 0 8px 0;">'
+                f'<tr><td align="center" style="background-color: #F0F9FF; border: 1.5px dashed #0284C7; border-radius: 8px; padding: 14px 16px;">'
+                f'<div style="font-size: 12px; color: #0369A1; font-weight: 700; margin-bottom: 8px;">Teklifi incelemek ve ekrandan dijital imzanızla onaylamak için tıklayın:</div>'
+                f'<a href="{mail_onay_link_hedef}" target="_blank" style="display: inline-block; background-color: #0284C7; color: #FFFFFF !important; text-decoration: none; font-size: 13.5px; font-weight: 800; padding: 11px 24px; border-radius: 6px; letter-spacing: 0.3px;">'
+                f'<span style="color: #FFFFFF !important;">✍️ TEKLİFİ ONAYA GEÇ &nbsp;➜</span>'
+                f'</a>'
+                f'</td></tr></table>'
+            )
+        else:
+            mail_onay_buton_html = (
+                f'<div style="background-color: #FEF9C3; border-left: 4px solid #EAB308; padding: 9px 12px; border-radius: 4px; font-size: 12px; color: #854D0E; margin: 12px 0;">'
+                f'ℹ️ Tıklanabilir <b>"TEKLİFİ ONAYA GEÇ"</b> butonunun aktif olması için önce sol taraftan <b>"💾 Teklifi & Müşteri Notunu Bulut Arşive Kaydet"</b> butonuna basın.'
+                f'</div>'
+            )
+
+        tk_email_sablon_html = (
+            f'<table width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#FEFEFE" style="max-width: 650px; font-family: \'Segoe UI\', Tahoma, Arial, sans-serif; border: 1px solid #CBD5E1; border-radius: 10px; overflow: hidden; background-color: #FEFEFE;">'
+            f'<tr><td bgcolor="#0F172A" style="background-color: #0F172A; padding: 15px 18px; border-bottom: 4px solid #00E1FA;">'
+            f'<table width="100%" cellpadding="0" cellspacing="0" border="0"><tr>'
+            f'<td width="60" valign="middle" style="padding: 0;">{tk_mail_logo_html}</td>'
+            f'<td valign="middle" style="padding-left: 14px;">'
+            f'<div style="font-size: 19px; font-weight: 800; color: #FEFEFE !important; letter-spacing: 0.5px;"><span style="color: #FEFEFE !important;">BULUŞ OTOMASYON</span></div>'
+            f'<div style="font-size: 9.5px; font-weight: 700; color: #00E1FA !important; letter-spacing: 0.4px; margin-top: 3px;"><span style="color: #00E1FA !important;">ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ</span></div>'
+            f'</td>'
+            f'<td align="right" valign="middle" style="font-size: 11px; color: #CBD5E1 !important;">'
+            f'<span style="color: #CBD5E1 !important;">No: <strong style="color: #FFFFFF !important;">{tk_no}</strong><br>{tk_tarih}</span>'
+            f'</td>'
+            f'</tr></table></td></tr>'
+            f'<tr><td bgcolor="#FEFEFE" style="padding: 20px 22px; color: #1E293B; background-color: #FEFEFE;">'
+            f'<div style="font-size: 15px; font-weight: 800; color: #0F172A;">{tk_gorunen_firma}</div>'
+            f'<div style="font-size: 13.5px; font-weight: 700; color: #0284C7; margin: 3px 0 12px 0;">{tk_hitap_str}</div>'
+            f'{tk_mail_paragraflar}'
+            f'<table width="100%" cellpadding="0" cellspacing="0" border="0" style="border: 1px solid #CBD5E1; border-radius: 6px; overflow: hidden; margin: 12px 0;">'
+            f'<tr style="background-color: #0F172A; color: #FFFFFF;">'
+            f'<th align="left" style="padding: 7px 10px; font-size: 11.5px; color: #FFFFFF !important;">Hizmet / Malzeme</th>'
+            f'<th align="center" style="padding: 7px 10px; font-size: 11.5px; color: #FFFFFF !important;">Miktar</th>'
+            f'<th align="right" style="padding: 7px 10px; font-size: 11.5px; color: #FFFFFF !important;">Tutar</th>'
+            f'</tr>{tk_ozet_satirlar_mail}'
+            f'<tr style="background-color: #F1F5F9;">'
+            f'<td colspan="2" align="right" style="padding: 8px 10px; font-size: 12.5px; font-weight: 800; color: #0F172A;">GENEL TOPLAM (KDV Dahil):</td>'
+            f'<td align="right" style="padding: 8px 10px; font-size: 13.5px; font-weight: 800; color: #0284C7; white-space: nowrap;">{para_fmt(genel_toplam)}</td>'
+            f'</tr></table>'
+            f'{mail_onay_buton_html}'
+            f'</td></tr>'
+            f'<tr><td bgcolor="#0F172A" style="background-color: #0F172A; padding: 14px 22px; color: #FEFEFE;">'
+            f'<div style="font-size: 14px; font-weight: 800; color: #FEFEFE !important;"><span style="color: #FEFEFE !important;">Bülent Görgü</span> <span style="font-size: 11px; color: #00E1FA !important; font-weight: 600;">| 7/24 Teknik Destek &amp; Proje Koordinatörü</span></div>'
+            f'<div style="font-size: 11.5px; color: #F1F5F9 !important; margin-top: 4px;"><span style="color: #F1F5F9 !important;">GSM: 0(536) 887 27 25 &nbsp;|&nbsp; Tel: 0(216) 393 14 04 &nbsp;|&nbsp; bulent@bulusotomasyon.com</span></div>'
+            f'<div style="font-size: 10.5px; color: #CBD5E1 !important; margin-top: 4px;"><a href="{tk_harita_url}" target="_blank" style="color: #CBD5E1 !important; text-decoration: none;">📍 Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL</a> &nbsp;|&nbsp; <a href="https://bulusotomasyon.com" target="_blank" style="color: #38BDF8 !important; text-decoration: none;">bulusotomasyon.com</a></div>'
+            f'</td></tr></table>'
+        )
+
+        tk_mail_onizleme_bilesen = f"""
+        <div style="font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0;">
+            <div style="
+                position: sticky;
+                top: 0;
+                z-index: 999;
+                background-color: #0E1117;
+                padding: 4px 0 10px 0;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 10px;
+            ">
+                <span style="font-size: 18px; font-weight: 700; color: #FAFAFA; white-space: nowrap;">6️⃣ E-Posta Görsel Önizleme</span>
+                <button onclick="kopyalaTkSablon()" id="btnTkMailKopyala" style="
+                    background: linear-gradient(90deg, #0284C7 0%, #0369A1 100%);
+                    color: white;
+                    border: none;
+                    padding: 8px 14px;
+                    font-size: 13px;
+                    font-weight: 700;
+                    border-radius: 7px;
+                    cursor: pointer;
+                    white-space: nowrap;
+                    box-shadow: 0 3px 8px rgba(2, 132, 199, 0.35);
+                ">📋 Şablonu Kopyala</button>
+            </div>
+            <div id="tkSablonAlani">{tk_email_sablon_html}</div>
+            <script>
+            function kopyalaTkSablon() {{
+                const alan = document.getElementById('tkSablonAlani');
+                const range = document.createRange();
+                range.selectNode(alan);
+                window.getSelection().removeAllRanges();
+                window.getSelection().addRange(range);
+                document.execCommand('copy');
+                window.getSelection().removeAllRanges();
+                const btn = document.getElementById('btnTkMailKopyala');
+                btn.innerText = '✅ Kopyalandı! (Ctrl+V)';
+                btn.style.background = '#16A34A';
+                setTimeout(() => {{
+                    btn.innerText = '📋 Şablonu Kopyala';
+                    btn.style.background = 'linear-gradient(90deg, #0284C7 0%, #0369A1 100%)';
+                }}, 3000);
+            }}
+            </script>
+        </div>
+        """
+        components.html(tk_mail_onizleme_bilesen, height=480, scrolling=True)
+
