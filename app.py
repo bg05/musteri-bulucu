@@ -362,7 +362,8 @@ if onay_kodu_param:
     }}
     </script>
     """
-    components.html(imza_tam_bilesen, height=390)
+    components.html(imza_tam_bilesen, height=510)
+
     st.stop()
 
 
