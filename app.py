@@ -4774,7 +4774,8 @@ if st.session_state["aktif_ekran"] == "teklif":
                 f'<div style="background: #F8FAFC; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 12.5px;">'
                 f'<div style="font-size: 14.5px; font-weight: 800; color: #0F172A;">{tk_gorunen_firma}</div>'
                 f'{f"<div style=\'color: #475569; margin-top: 2px;\'>Adres: {tk_adres}</div>" if tk_adres.strip() else ""}'
-                f'{f"<div style=\'color: #475569;\'>Tel: {tk_tel}{f\' &nbsp;|&nbsp; E-Posta: {tk_email_temiz}\' if tk_email_temiz else \'\'}</div>" if (tk_tel.strip() or tk_email_temiz) else ""}'
+                f'{f"<div style=\'color: #475569;\'>Tel: {tk_tel}" + (f" &nbsp;|&nbsp; E-Posta: {tk_email_temiz}" if tk_email_temiz else "") + "</div>" if (tk_tel.strip() or tk_email_temiz) else ""}'
+
                 f'<div style="color: #0284C7; font-weight: 700; margin-top: 6px;">{tk_hitap_str},</div>'
                 f'{f"<div style=\'color: #1E293B; font-size: 12px; margin-top: 4px; line-height: 1.45;\'>{sunus_html}</div>" if sunus_html else ""}'
                 f'</div>'
