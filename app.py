@@ -272,14 +272,14 @@ if onay_kodu_param:
     function imzayiMuhurle() {{
         const genislik = maxX - minX;
         const yukseklik = maxY - minY;
-        if (maxX < 0 || toplamYol < 115 || (genislik < 65 && yukseklik < 35)) {{
+        if (maxX < 0 || toplamYol < 115 || (genislik < 65 && yukseklik < 35) || yonDegisimSayisi < 2) {{
             document.getElementById('imzaDurum').style.color = '#F87171';
-            document.getElementById('imzaDurum').innerText = '⛔ Geçersiz nokta veya çok kısa çizik! Lütfen en azından belirgin bir imza çizin.';
+            document.getElementById('imzaDurum').innerText = '⛔ Geçersiz imza! Nokta, kısa çizgi veya kıvrımsız düz çizgiler kabul edilmez. Lütfen gerçek imzanızı çizin.';
             return;
         }}
+        duzVeyaBasitMi = (yonDegisimSayisi < 5 || yukseklik < 22 || genislik < 45);
 
-
-        duzVeyaBasitMi = (yonDegisimSayisi < 4 || yukseklik < 18 || genislik < 25);
+        
         muhurlendi = true;
         canvas.style.border = duzVeyaBasitMi ? '2px solid #EAB308' : '2px solid #16A34A';
         canvas.style.background = duzVeyaBasitMi ? '#FEFCE8' : '#F0FDF4';
