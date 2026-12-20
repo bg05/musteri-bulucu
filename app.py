@@ -103,6 +103,8 @@ if onay_kodu_param:
     st.subheader("✍️ Dijital İmza & Teklif Onayı")
     onaylayan_ad_inp = st.text_input("👤 Adınız Soyadınız & Ünvanınız*:", value=paket_onay.get("onaylayan_kisi") or paket_onay.get("yetkili", ""))
 
+ 
+
 
     imza_canvas_html = """
     <div style="font-family: 'Segoe UI', sans-serif; margin-bottom: 6px;">
@@ -121,16 +123,23 @@ if onay_kodu_param:
     ctx.lineWidth = 2.6;
     ctx.lineCap = 'round';
     let ciziyor = false;
-    let cizimYapildi = false;
-    let cizimNoktaSayisi = 0;
     let muhurlendi = false;
+    let minX = 9999, maxX = -1, minY = 9999, maxY = -1;
+    let toplamYol = 0;
+    let sonX = null, sonY = null;
+    let ilkX = null, ilkY = null;
 
     function kutuyaYaz(deger) {
-        const hedefKutu = window.parent.document.querySelector('input[aria-label*="Hazırlanan İmza Kodu"]');
-        if (hedefKutu) {
-            const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-            nativeSetter.call(hedefKutu, deger);
-            hedefKutu.dispatchEvent(new Event('input', { bubbles: true }));
+        const tumInputlar = window.parent.document.querySelectorAll('input[type="text"]');
+        for (let inp of tumInputlar) {
+            const lbl = (inp.getAttribute('aria-label') || '') + (inp.getAttribute('placeholder') || '');
+            if (lbl.includes('Dijital İmza Doğrulama Kodu')) {
+                const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+                nativeSetter.call(inp, deger);
+                inp.dispatchEvent(new Event('input', { bubbles: true }));
+                inp.dispatchEvent(new Event('change', { bubbles: true }));
+                break;
+            }
         }
     }
 
@@ -141,20 +150,33 @@ if onay_kodu_param:
         return { x: (clientX - rect.left) * (canvas.width / rect.width), y: (clientY - rect.top) * (canvas.height / rect.height) };
     }
 
+    function noktaKaydet(p, yeniBaslangic) {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+        if (ilkX === null) { ilkX = p.x; ilkY = p.y; }
+        if (!yeniBaslangic && sonX !== null) {
+            toplamYol += Math.hypot(p.x - sonX, p.y - sonY);
+        }
+        sonX = p.x;
+        sonY = p.y;
+    }
+
     canvas.addEventListener('mousedown', (e) => {
         if (muhurlendi) return;
         ciziyor = true;
         const p = posAl(e);
+        noktaKaydet(p, true);
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
     });
     canvas.addEventListener('mousemove', (e) => {
         if (!ciziyor || muhurlendi) return;
         const p = posAl(e);
+        noktaKaydet(p, false);
         ctx.lineTo(p.x, p.y);
         ctx.stroke();
-        cizimYapildi = true;
-        cizimNoktaSayisi++;
     });
     canvas.addEventListener('mouseup', () => { ciziyor = false; });
 
@@ -163,6 +185,7 @@ if onay_kodu_param:
         if (muhurlendi) return;
         ciziyor = true;
         const p = posAl(e);
+        noktaKaydet(p, true);
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
     });
@@ -170,19 +193,18 @@ if onay_kodu_param:
         e.preventDefault();
         if (!ciziyor || muhurlendi) return;
         const p = posAl(e);
+        noktaKaydet(p, false);
         ctx.lineTo(p.x, p.y);
         ctx.stroke();
-        cizimYapildi = true;
-        cizimNoktaSayisi++;
     });
     canvas.addEventListener('touchend', () => { ciziyor = false; });
 
     function temizleImza() {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ciziyor = false;
-        cizimYapildi = false;
-        cizimNoktaSayisi = 0;
         muhurlendi = false;
+        minX = 9999; maxX = -1; minY = 9999; maxY = -1;
+        toplamYol = 0; sonX = null; sonY = null; ilkX = null; ilkY = null;
         canvas.style.border = '2px dashed #0284C7';
         canvas.style.background = '#FFFFFF';
         canvas.style.cursor = 'crosshair';
@@ -196,56 +218,66 @@ if onay_kodu_param:
     }
 
     function imzayiMuhurle() {
-        if (!cizimYapildi || cizimNoktaSayisi < 8) {
+        const genislik = maxX - minX;
+        const yukseklik = maxY - minY;
+        if (maxX < 0 || toplamYol < 25 || (genislik < 28 && yukseklik < 16)) {
             document.getElementById('imzaDurum').style.color = '#F87171';
-            document.getElementById('imzaDurum').innerText = '⚠️ İmza alanı boş! Lütfen önce beyaz kutunun içine imzanızı çizin.';
+            document.getElementById('imzaDurum').innerText = '⚠️ Geçersiz veya çok küçük nokta/çizgi! Lütfen imzanızı normal boyutta çizin.';
             return;
         }
+        const kusUcusu = Math.hypot((sonX - ilkX), (sonY - ilkY));
+        const duzCizgiMi = (yukseklik < 15 || genislik < 15 || (toplamYol < kusUcusu * 1.18));
+        const onEk = duzCizgiMi ? 'DUZ_CIZGI|' : 'NORMAL_IMZA|';
+
         muhurlendi = true;
-        canvas.style.border = '2px solid #16A34A';
-        canvas.style.background = '#F0FDF4';
+        canvas.style.border = duzCizgiMi ? '2px solid #EAB308' : '2px solid #16A34A';
+        canvas.style.background = duzCizgiMi ? '#FEFCE8' : '#F0FDF4';
         canvas.style.cursor = 'not-allowed';
         const btn = document.getElementById('btnImzaAl');
         btn.disabled = true;
         btn.style.background = '#16A34A';
         btn.innerText = '✅ İmza Mühürlendi (Değiştirilemez)';
         const dataUrl = canvas.toDataURL('image/png');
-        kutuyaYaz(dataUrl);
-        document.getElementById('imzaDurum').style.color = '#4ADE80';
-        document.getElementById('imzaDurum').innerText = '🔒 İmzanız mühürlendi ve kilitlendi! Şimdi aşağıdaki kırmızı "Teklifi Dijital Olarak Onaylıyorum" butonuna basarak işlemi tamamlayın.';
+        kutuyaYaz(onEk + dataUrl);
+        document.getElementById('imzaDurum').style.color = duzCizgiMi ? '#FACC15' : '#4ADE80';
+        document.getElementById('imzaDurum').innerText = duzCizgiMi
+            ? '⚠️ Çiziminiz düz çizgi / çok sade görünüyor. Aşağıdaki onay kutusunu işaretleyerek bu işaretin imzanız olduğunu doğrulayın.'
+            : '🔒 İmzanız mühürlendi ve kilitlendi! Şimdi aşağıdaki "Teklifi Dijital Olarak Onaylıyorum" butonuna basabilirsiniz.';
     }
     </script>
     """
-    components.html(imza_canvas_html, height=295)
+    components.html(imza_canvas_html, height=300)
 
-    st.markdown(
-        """
-        <style>
-        div[data-testid="stTextInput"]:has(input[aria-label*="Hazırlanan İmza Kodu"]) {
-            position: absolute !important;
-            opacity: 0 !important;
-            height: 1px !important;
-            overflow: hidden !important;
-            pointer-events: none !important;
-        }
-        </style>
-        """,
-        unsafe_allow_html=True
+    imza_kodu_inp = st.text_input(
+        "🔐 Dijital İmza Doğrulama Kodu (Otomatik Dolar):",
+        value="",
+        placeholder="Dijital İmza Doğrulama Kodu otomatik aktarılır...",
+        key="musteri_imza_b64_inp"
     )
-    imza_kodu_inp = st.text_input("Hazırlanan İmza Kodu", value="", key="musteri_imza_b64_inp")
+
+    ham_imza_degeri = imza_kodu_inp.strip()
+    duz_cizgi_uyarisi = ham_imza_degeri.startswith("DUZ_CIZGI|")
+    temiz_b64_imza = ham_imza_degeri.replace("DUZ_CIZGI|", "").replace("NORMAL_IMZA|", "")
+
+    ek_imza_onayi = True
+    if duz_cizgi_uyarisi:
+        st.warning("⚠️ **Dikkat:** Attığınız imza tek bir çizgi veya çok sade görünüyor.")
+        ek_imza_onayi = st.checkbox("✅ Evet, bu çizimin şahsıma ait resmi imza olduğunu kabul ve beyan ediyorum.", key="chk_duz_cizgi_onay")
 
     if st.button("✅ 3. Adım: Teklifi Dijital Olarak Onaylıyorum", type="primary", use_container_width=True):
-        imza_gecerli_mi = imza_kodu_inp.strip().startswith("data:image/png;base64,") and len(imza_kodu_inp.strip()) > 300
+        imza_gecerli_mi = temiz_b64_imza.startswith("data:image/png;base64,") and len(temiz_b64_imza) > 250
         if not onaylayan_ad_inp.strip():
             st.warning("⚠️ Lütfen Adınızı Soyadınızı ve Ünvanınızı yazın.")
         elif not imza_gecerli_mi:
-            st.error("⛔ İmza bulunamadı! Lütfen önce 1. adımda beyaz alana imzanızı çizin ve 2. adımda 'İmzayı Mühürle & Onaya Hazırla' butonuna basın.")
+            st.error("⛔ Geçerli bir imza bulunamadı! Lütfen 1. adımda imzanızı çizip 2. adımda 'İmzayı Mühürle & Onaya Hazırla' butonuna basın.")
+        elif not ek_imza_onayi:
+            st.error("⛔ Lütfen yukarıdaki 'Evet, bu çizimin şahsıma ait resmi imza olduğunu kabul ve beyan ediyorum' kutusunu işaretleyin.")
         else:
             onay_zaman_m = (datetime.utcnow() + timedelta(hours=3)).strftime("%d.%m.%Y %H:%M")
             paket_onay["dijital_onay_durumu"] = "ONAYLANDI"
             paket_onay["dijital_onay_tarihi"] = onay_zaman_m
             paket_onay["dijital_onaylayan"] = onaylayan_ad_inp.strip()
-            paket_onay["dijital_imza_b64"] = imza_kodu_inp.strip()
+            paket_onay["dijital_imza_b64"] = temiz_b64_imza
 
             yeni_adres_ozet = f"✅ ONAYLANDI ({onay_zaman_m}) | {kayit_satir.get('adres', '')}"
             sb_musteri.table("firmalar").update({
@@ -266,7 +298,6 @@ if onay_kodu_param:
             st.balloons()
             st.rerun()
     st.stop()
-
 
 
 
