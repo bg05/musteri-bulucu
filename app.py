@@ -98,12 +98,13 @@ if onay_kodu_param:
         st.success(f"✅ Bu teklif **{paket_onay.get('dijital_onay_tarihi')}** tarihinde **{paket_onay.get('dijital_onaylayan')}** tarafından dijital olarak onaylanmıştır.")
         if paket_onay.get("dijital_imza_b64"):
             st.markdown(
-                f'<div style="background: #FFFFFF; border: 2px solid #0284C7; border-radius: 8px; padding: 10px 14px; display: inline-block; margin-top: 6px;">'
-                f'<img src="{paket_onay["dijital_imza_b64"]}" width="260" style="display: block;" />'
-                f'<div style="color: #0F172A; font-size: 11px; font-weight: 700; text-align: center; margin-top: 4px; border-top: 1px dashed #94A3B8; padding-top: 3px;">Müşteri Dijital İmzası</div>'
+                f'<div style="background: #FFFFFF; border: 2px solid #0284C7; border-radius: 10px; padding: 16px 20px 12px 20px; display: inline-block; max-width: 100%; margin-top: 8px;">'
+                f'<img src="{paket_onay["dijital_imza_b64"]}" style="width: 380px; max-width: 100%; height: auto; display: block; margin-bottom: 12px;" />'
+                f'<div style="color: #0F172A; font-size: 12px; font-weight: 700; text-align: center; border-top: 1px dashed #94A3B8; padding-top: 6px;">Müşteri Dijital İmzası</div>'
                 f'</div>',
                 unsafe_allow_html=True
             )
+
 
         st.stop()
 
@@ -4471,12 +4472,13 @@ if st.session_state["aktif_ekran"] == "teklif":
                     st.success(f"🎉 **Müşteri Dijital Onayı Alındı!** Onaylayan: **{sec_paket_kontrol.get('dijital_onaylayan', '-')}** | Tarih: **{sec_paket_kontrol.get('dijital_onay_tarihi', '-')}**")
                     if sec_paket_kontrol.get("dijital_imza_b64"):
                         st.markdown(
-                            f'<div style="background: #FFFFFF; border: 2px solid #16A34A; border-radius: 8px; padding: 10px 14px; display: inline-block; margin: 6px 0;">'
-                            f'<img src="{sec_paket_kontrol["dijital_imza_b64"]}" width="240" style="display: block;" />'
-                            f'<div style="color: #0F172A; font-size: 11px; font-weight: 700; text-align: center; margin-top: 4px; border-top: 1px dashed #94A3B8; padding-top: 3px;">Müşterinin Attığı Dijital İmza</div>'
+                            f'<div style="background: #FFFFFF; border: 2px solid #16A34A; border-radius: 10px; padding: 16px 20px 12px 20px; display: inline-block; max-width: 100%; margin: 8px 0;">'
+                            f'<img src="{sec_paket_kontrol["dijital_imza_b64"]}" style="width: 360px; max-width: 100%; height: auto; display: block; margin-bottom: 12px;" />'
+                            f'<div style="color: #0F172A; font-size: 12px; font-weight: 700; text-align: center; border-top: 1px dashed #94A3B8; padding-top: 6px;">Müşterinin Attığı Dijital İmza</div>'
                             f'</div>',
                             unsafe_allow_html=True
                         )
+  
 
             except Exception:
                 pass
