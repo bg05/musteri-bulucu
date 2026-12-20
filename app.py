@@ -5035,7 +5035,7 @@ if st.session_state["aktif_ekran"] == "teklif":
                 f'</div></div>'
                 f'<div style="margin-bottom: 12px; font-size: 12.5px; line-height: 1.5;">'
                 f'<div style="font-size: 14.5px; font-weight: 800; color: #0F172A;">{tk_gorunen_firma}</div>'
-                f'<div style="color: #334155; font-size: 11.5px;">Adres: {tk_adres}{f" | E-Posta: {tk_email_temiz}" if tk_email_temiz else ""}</div>'
+                f'<div style="color: #334155; font-size: 11.5px;">{tk_adres}{f" | E-Posta: {tk_email_temiz}" if tk_email_temiz else ""}</div>'
                 f'<div style="color: #0284C7; font-weight: 700; margin-top: 6px;">{tk_hitap_str}</div>'
                 f'{f"<div style=\'color: #1E293B; font-size: 12px; margin-top: 4px;\'>{sunus_html}</div>" if sunus_html else ""}'
                 f'</div>'
@@ -5102,7 +5102,7 @@ if st.session_state["aktif_ekran"] == "teklif":
                 f'</div></div>'
                 f'<div style="background: #F8FAFC; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 12.5px;">'
                 f'<div style="font-size: 14.5px; font-weight: 800; color: #0F172A;">{tk_gorunen_firma}</div>'
-                f'{f"<div style=\'color: #475569; margin-top: 2px;\'>Adres: {tk_adres}" + (f" &nbsp;|&nbsp; E-Posta: {tk_email_temiz}" if tk_email_temiz else "") + "</div>" if (tk_adres.strip() or tk_email_temiz) else ""}'
+                f'{f"<div style=\'color: #475569; margin-top: 2px;\'>{tk_adres}" + (f" &nbsp;|&nbsp; E-Posta: {tk_email_temiz}" if tk_email_temiz else "") + "</div>" if (tk_adres.strip() or tk_email_temiz) else ""}'
                 f'<div style="color: #0284C7; font-weight: 700; margin-top: 6px;">{tk_hitap_str}</div>'
                 f'{f"<div style=\'color: #1E293B; font-size: 12px; margin-top: 4px; line-height: 1.45;\'>{sunus_html}</div>" if sunus_html else ""}'
                 f'</div>'
@@ -5252,7 +5252,8 @@ if st.session_state["aktif_ekran"] == "teklif":
 
             c.setFillColor(colors.HexColor("#475569"))
             c.setFont(font_normal, 8.6)
-            adres_mail_pdf = f"Adres: {tk_adres[:82]}"
+            adres_mail_pdf = f"{tk_adres[:88]}"
+
             if tk_email_temiz:
                 adres_mail_pdf += f"   |   E-Posta: {tk_email_temiz}"
             c.drawString(52, y - 26, adres_mail_pdf)
@@ -5499,7 +5500,8 @@ if st.session_state["aktif_ekran"] == "teklif":
             rm1 = p_musteri.add_run(f"{tk_gorunen_firma}\n")
             rm1.bold = True
             rm1.font.size = Pt(13)
-            w_iletisim = f"Adres: {tk_adres}"
+            w_iletisim = f"{tk_adres}"
+
             if tk_email_temiz:
                 w_iletisim += f"  |  E-Posta: {tk_email_temiz}"
 
