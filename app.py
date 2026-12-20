@@ -5586,6 +5586,19 @@ if st.session_state["aktif_ekran"] == "teklif":
                 tcPr.append(tcBorders)
 
             imza_tbl = doc.add_table(rows=2, cols=3)
+
+            tblPr = imza_tbl._tbl.tblPr
+            tblBorders = OxmlElement('w:tblBorders')
+            for b_name in ('top', 'left', 'bottom', 'right', 'insideH', 'insideV'):
+                b_el = OxmlElement(f'w:{b_name}')
+                b_el.set(qn('w:val'), 'none')
+                tblBorders.append(b_el)
+            tblPr.append(tblBorders)
+
+
+
+
+
             imza_tbl.autofit = False
             sutun_genislikleri = [Inches(1.75), Inches(3.65), Inches(1.75)]
             for r_i in range(2):
