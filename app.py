@@ -272,11 +272,13 @@ if onay_kodu_param:
     function imzayiMuhurle() {{
         const genislik = maxX - minX;
         const yukseklik = maxY - minY;
-        if (maxX < 0 || toplamYol < 30 || (genislik < 32 && yukseklik < 18)) {{
+        if (maxX < 0 || toplamYol < 115 || (genislik < 65 && yukseklik < 35)) {{
             document.getElementById('imzaDurum').style.color = '#F87171';
-            document.getElementById('imzaDurum').innerText = '⛔ Geçersiz nokta veya çok kısa çizgi! Lütfen imzanızı normal boyutta çizin.';
+            document.getElementById('imzaDurum').innerText = '⛔ Geçersiz nokta veya çok kısa çizik! Lütfen en azından belirgin bir imza çizin.';
             return;
         }}
+
+
         duzVeyaBasitMi = (yonDegisimSayisi < 4 || yukseklik < 18 || genislik < 25);
         muhurlendi = true;
         canvas.style.border = duzVeyaBasitMi ? '2px solid #EAB308' : '2px solid #16A34A';
