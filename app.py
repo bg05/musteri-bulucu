@@ -4690,33 +4690,8 @@ if st.session_state["aktif_ekran"] == "teklif":
         )
         tk_kayit_buton_alani = st.empty()
 
-    # Sayfanın alt-orta bölümünde sağdan ve soldan ortalanmış tam genişlikte Teklif Kalemleri Tablosu
-    st.divider()
-    _, orta_tablo_col, _ = st.columns((0.35, 5.3, 0.35))
-    with orta_tablo_col:
-        st.subheader("3️⃣ Teklif Kalemleri & Fiyatlandırma Tablosu")
-        st.caption("Tabloya tıklayarak yeni satır ekleyebilir, açıklama, miktar ve birim fiyatları geniş alanda rahatça düzenleyebilirsiniz:")
+    tablo_yer_tutucu = st.container()
 
-
-        varsayilan_kalemler = yuklenen_tk.get("kalemler") if (yuklenen_tk and yuklenen_tk.get("kalemler")) else [
-            {"Hizmet / Malzeme Açıklaması": "Endüstriyel Elektronik Bakım, Onarımı ve Test", "Miktar": 1, "Birim": "Adet", "Birim Fiyat": 0.0}
-        ]
-
-
-        kalemler_df = pd.DataFrame(varsayilan_kalemler)
-        duzenlenen_kalemler_df = st.data_editor(
-            kalemler_df,
-            num_rows="dynamic",
-            height=150,
-            use_container_width=True,
-            key=f"tk_kalem_editor_{tk_benzersiz}_{bool(yuklenen_tk)}",
-            column_config={
-                "Hizmet / Malzeme Açıklaması": st.column_config.TextColumn("Hizmet / Malzeme Açıklaması", width="large", required=True),
-                "Miktar": st.column_config.NumberColumn("Miktar", min_value=0.0, step=1.0, format="%.2f"),
-                "Birim": st.column_config.SelectboxColumn("Birim", options=["Adet", "Set", "Saat", "Gün", "Hizmet", "Metre"], default="Adet"),
-                "Birim Fiyat": st.column_config.NumberColumn(f"Birim Fiyat ({tk_para})", min_value=0.0, step=50.0, format="%.2f")
-            }
-        )
 
     gecerli_kalemler = []
     ara_toplam = 0.0
@@ -5718,12 +5693,10 @@ if st.session_state["aktif_ekran"] == "teklif":
                     type="primary",
                     use_container_width=True
                 )
+    with t_sol_col:
+        st.divider()
 
 
-    st.divider()
-    tk_mail_sol, tk_mail_sag = st.columns((1.1, 1.3))
-
-    with tk_mail_sol:
         st.subheader("5️⃣ Kurumsal Teklif E-Posta Şablonu")
         st.caption("Konu başlığını ve görsel e-posta şablonunu ayrı ayrı tek tıkla kopyalayıp Gmail / Outlook'a yapıştırabilirsiniz.")
 
@@ -5764,8 +5737,11 @@ if st.session_state["aktif_ekran"] == "teklif":
             key="tk_mail_govde_inp"
         )
 
+    with t_sag_col:
+        st.divider()
 
-    with tk_mail_sag:
+
+
         GITHUB_YUVARLAK_LOGO_TK = "https://github.com"
         tk_mail_logo_html = f'<img src="{GITHUB_YUVARLAK_LOGO_TK}" width="54" height="54" style="border-radius: 50%; display: block; border: 0; outline: none;" alt="Buluş Otomasyon" />'
 
@@ -5894,3 +5870,28 @@ if st.session_state["aktif_ekran"] == "teklif":
         """
         components.html(tk_mail_onizleme_bilesen, height=480, scrolling=True)
 
+    with tablo_yer_tutucu:
+        st.divider()
+        _, orta_tablo_col, _ = st.columns((0.35, 5.3, 0.35))
+        with orta_tablo_col:
+            st.subheader("3️⃣ Teklif Kalemleri & Fiyatlandırma Tablosu")
+            st.caption("Tabloya tıklayarak yeni satır ekleyebilir, açıklama, miktar ve birim fiyatları geniş alanda rahatça düzenleyebilirsiniz:")
+
+            varsayilan_kalemler = yuklenen_tk.get("kalemler") if (yuklenen_tk and yuklenen_tk.get("kalemler")) else [
+                {"Hizmet / Malzeme Açıklaması": "Endüstriyel Elektronik Bakım, Onarımı ve Test", "Miktar": 1, "Birim": "Adet", "Birim Fiyat": 0.0}
+            ]
+
+            kalemler_df = pd.DataFrame(varsayilan_kalemler)
+            duzenlenen_kalemler_df = st.data_editor(
+                kalemler_df,
+                num_rows="dynamic",
+                height=160,
+                use_container_width=True,
+                key=f"tk_kalem_editor_{tk_benzersiz}_{bool(yuklenen_tk)}",
+                column_config={
+                    "Hizmet / Malzeme Açıklaması": st.column_config.TextColumn("Hizmet / Malzeme Açıklaması", width="large", required=True),
+                    "Miktar": st.column_config.NumberColumn("Miktar", min_value=0.0, step=1.0, format="%.2f"),
+                    "Birim": st.column_config.SelectboxColumn("Birim", options=["Adet", "Set", "Saat", "Gün", "Hizmet", "Metre"], default="Adet"),
+                    "Birim Fiyat": st.column_config.NumberColumn(f"Birim Fiyat ({tk_para})", min_value=0.0, step=50.0, format="%.2f")
+                }
+            )
