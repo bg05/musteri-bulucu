@@ -5567,16 +5567,35 @@ if st.session_state["aktif_ekran"] == "teklif":
             rs2.font.size = Pt(9.2)
 
 
-            from docx.enum.table import WD_TABLE_ALIGNMENT
-            imza_tbl = doc.add_table(rows=2, cols=1)
-            imza_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
-            imza_tbl.style = 'Table Grid'
-            imza_tbl.autofit = False
-            imza_tbl.columns[0].width = Inches(3.6)
+            from docx.oxml import OxmlElement
+            from docx.oxml.ns import qn
 
-            # Üst Hücre: TEKLİFİ ONAYLAYAN + Firma + Yetkili
-            c_ust_imz = imza_tbl.rows[0].cells[0]
-            c_ust_imz.width = Inches(3.6)
+            def _hucre_kenarlik(cell, cizgili=True):
+                tcPr = cell._tc.get_or_add_tcPr()
+                tcBorders = OxmlElement('w:tcBorders')
+                for yon in ('top', 'bottom', 'left', 'right'):
+                    el = OxmlElement(f'w:{yon}')
+                    if cizgili:
+                        el.set(qn('w:val'), 'single')
+                        el.set(qn('w:sz'), '8')
+                        el.set(qn('w:space'), '0')
+                        el.set(qn('w:color'), '334155')
+                    else:
+                        el.set(qn('w:val'), 'none')
+                    tcBorders.append(el)
+                tcPr.append(tcBorders)
+
+            imza_tbl = doc.add_table(rows=2, cols=3)
+            imza_tbl.autofit = False
+            sutun_genislikleri = [Inches(1.75), Inches(3.65), Inches(1.75)]
+            for r_i in range(2):
+                for c_i in range(3):
+                    hucre = imza_tbl.rows[r_i].cells[c_i]
+                    hucre.width = sutun_genislikleri[c_i]
+                    _hucre_kenarlik(hucre, cizgili=(c_i == 1))
+
+            # Orta Üst Hücre: TEKLİFİ ONAYLAYAN + Firma + Yetkili
+            c_ust_imz = imza_tbl.rows[0].cells[1]
             p_u_bas = c_ust_imz.paragraphs[0]
             p_u_bas.alignment = WD_ALIGN_PARAGRAPH.CENTER
             p_u_bas.paragraph_format.space_after = Pt(3)
@@ -5589,20 +5608,24 @@ if st.session_state["aktif_ekran"] == "teklif":
             ru_d = p_u_det.add_run(f"Firma: {tk_gorunen_firma}\nYetkili: {onaylayan_son_ad}")
             ru_d.font.size = Pt(9)
 
-            # Alt Hücre: İmza Alanı
-            c_alt_imz = imza_tbl.rows[1].cells[0]
-            c_alt_imz.width = Inches(3.6)
+            # Orta Alt Hücre: İmza Görseli (Tam Ortalanmış)
+            c_alt_imz = imza_tbl.rows[1].cells[1]
             p_a_imz = c_alt_imz.paragraphs[0]
             p_a_imz.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            p_a_imz.paragraph_format.space_before = Pt(4)
+            p_a_imz.paragraph_format.space_before = Pt(6)
             p_a_imz.paragraph_format.space_after = Pt(4)
 
             if kayitli_imza_b64 and "," in kayitli_imza_b64:
                 try:
                     import base64 as _b64_w_imz
                     w_imz_bytes = _b64_w_imz.b64decode(kayitli_imza_b64.split(",", 1)[1])
-                    p_a_imz.add_run().add_picture(io.BytesIO(w_imz_bytes), width=Inches(2.1))
-                    r_onay_w = p_a_imz.add_run(f"\n✅ Dijital Onaylandı ({onay_tarihi_tk})")
+                    run_img = p_a_imz.add_run()
+                    run_img.add_picture(io.BytesIO(w_imz_bytes), width=Inches(2.1))
+                    p_onay_yazi = c_alt_imz.add_paragraph()
+                    p_onay_yazi.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                    p_onay_yazi.paragraph_format.space_before = Pt(2)
+                    p_onay_yazi.paragraph_format.space_after = Pt(2)
+                    r_onay_w = p_onay_yazi.add_run(f"✅ Dijital Onaylandı ({onay_tarihi_tk})")
                     r_onay_w.bold = True
                     r_onay_w.font.size = Pt(8)
                     r_onay_w.font.color.rgb = RGBColor(22, 163, 74)
@@ -5622,7 +5645,6 @@ if st.session_state["aktif_ekran"] == "teklif":
             r_etiket = p_imz_alt_etiket.add_run("imza alanı")
             r_etiket.font.size = Pt(8.5)
             r_etiket.font.color.rgb = RGBColor(100, 116, 139)
-
 
 
 
