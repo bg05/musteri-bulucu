@@ -5417,32 +5417,20 @@ if st.session_state["aktif_ekran"] == "teklif":
                     c.drawCentredString(genislik / 2, alt_y_pdf + 4, f"Dijital Onaylandı: {onay_tarihi_tk}")
                 except Exception:
                     pass
+
             elif aktif_onay_url_tk:
-                # Sadece dijital ekranda görünen, yazıcıdan çıktı alınca görünmeyen (flags=0 -> Print kapalı) etkileşimli buton
-                btn_w_p, btn_h_p = 150, 22
+                btn_w_p, btn_h_p = 164, 24
                 btn_x_p = (genislik - btn_w_p) / 2
                 btn_y_p = alt_y_pdf + (alt_h_pdf - btn_h_p) / 2
-                c.acroForm.button(
-                    name="btn_dijital_onay_gec",
-                    tooltip="Teklifi dijital olarak inceleyip imzalamak için tıklayın",
-                    x=btn_x_p,
-                    y=btn_y_p,
-                    width=btn_w_p,
-                    height=btn_h_p,
-                    fillColor=colors.HexColor("#0284C7"),
-                    borderColor=colors.HexColor("#0369A1"),
-                    textColor=colors.white,
-                    fontSize=8.5,
-                    borderWidth=1,
-                    forceBorder=True,
-                    annotationFlags=""
-                )
-                c.linkURL(aktif_onay_url_tk, (btn_x_p, btn_y_p, btn_x_p + btn_w_p, btn_y_p + btn_h_p), relative=0)
-                # Ekranda buton üzerinde görünecek yazı (PDF katmanında yalnızca dijital görüntüleme için)
-                from reportlab.pdfbase.pdfform import textFieldRelative
+                c.setFillColor(colors.HexColor("#0284C7"))
+                c.setStrokeColor(colors.HexColor("#0369A1"))
+                c.setLineWidth(1.0)
+                c.roundRect(btn_x_p, btn_y_p, btn_w_p, btn_h_p, 5, fill=1, stroke=1)
                 c.setFillColor(colors.white)
-                c.setFont(font_kalin, 8.5)
-                c.drawCentredString(genislik / 2, btn_y_p + 7, "✍️ Teklifi Onaya Geç")
+                c.setFont(font_kalin, 9.0)
+                c.drawCentredString(genislik / 2, btn_y_p + 8, "TEKLİFİ ONAYA GEÇ  ➜")
+                c.linkURL(aktif_onay_url_tk, (btn_x_p, btn_y_p, btn_x_p + btn_w_p, btn_y_p + btn_h_p), relative=0)
+
 
             c.setFillColor(colors.HexColor("#475569"))
             c.setFont(font_normal, 8.5)
@@ -5686,10 +5674,34 @@ if st.session_state["aktif_ekran"] == "teklif":
                 except Exception:
                     p_a_imz.add_run("\n\n")
             elif aktif_onay_url_tk:
-                r_lnk_w = p_a_imz.add_run(f"\n✍️ Dijital Onaya Geçmek İçin Tıklayın:\n{aktif_onay_url_tk}\n")
-                r_lnk_w.bold = True
-                r_lnk_w.font.size = Pt(8.5)
-                r_lnk_w.font.color.rgb = RGBColor(2, 132, 199)
+
+                import docx.opc.constants
+                from docx.oxml.shared import qn as _qn_wbtn
+                btn_w_img = Image.new("RGBA", (540, 88), (255, 255, 255, 0))
+                d_wbtn = ImageDraw.Draw(btn_w_img)
+                d_wbtn.rounded_rectangle((6, 6, 534, 82), radius=14, fill=(2, 132, 199), outline=(3, 105, 161), width=3)
+                fnt_wbtn = ImageFont.load_default()
+                for fp_wb in ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"):
+                    if os.path.exists(fp_wb):
+                        fnt_wbtn = ImageFont.truetype(fp_wb, 30)
+                        break
+                d_wbtn.text((270, 44), "TEKLİFİ ONAYA GEÇ  ➜", fill=(255, 255, 255), font=fnt_wbtn, anchor="mm")
+                wbtn_buf = io.BytesIO()
+                btn_w_img.save(wbtn_buf, format="PNG")
+                wbtn_buf.seek(0)
+
+                part_w = p_a_imz.part
+                r_id_w = part_w.relate_to(aktif_onay_url_tk, docx.opc.constants.RELATIONSHIP_TYPE.HYPERLINK, is_external=True)
+                run_wbtn = p_a_imz.add_run()
+                run_wbtn.add_picture(wbtn_buf, width=Inches(2.35))
+                drawing_el = run_wbtn._r.find(_qn_wbtn('w:drawing'))
+                if drawing_el is not None:
+                    docPr = drawing_el.find('.//' + _qn_wbtn('wp:docPr'))
+                    if docPr is not None:
+                        hlinkClick = OxmlElement('a:hlinkClick')
+                        hlinkClick.set(_qn_wbtn('r:id'), r_id_w)
+                        docPr.append(hlinkClick)
+
             else:
                 p_a_imz.add_run("\n\n")
 
