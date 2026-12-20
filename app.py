@@ -1448,41 +1448,6 @@ if st.sidebar.button("🏠 Ana Sayfa (Saat & Ajanda)", use_container_width=True,
     
 
 
-    # Müşteri Dijital Teklif Onay Bildirimleri (Anlık Kontrol)
-    res_onay_bildirim = supabase.table("firmalar").select("*").eq("durum", "TeklifArsiv").order("olusturulma_tarihi", desc=True).execute()
-    gorulmemis_onaylar = []
-    for ob_satir in (res_onay_bildirim.data or []):
-        try:
-            ob_paket = _json.loads(ob_satir.get("notlar") or "{}")
-            if ob_paket.get("dijital_onay_durumu") == "ONAYLANDI" and not ob_paket.get("admin_bildirim_goruldu"):
-                gorulmemis_onaylar.append((ob_satir, ob_paket))
-        except Exception:
-            pass
-
-    if gorulmemis_onaylar:
-        for ob_s, ob_p in gorulmemis_onaylar:
-            with st.container(border=True):
-                ob_c1, ob_c2, ob_c3 = st.columns((3.6, 1.2, 1.2))
-                ob_c1.success(
-                    f"🎉 **YENİ MÜŞTERİ TEKLİF ONAYI:** **{ob_p.get('firma_adi', '')}** ({ob_p.get('dijital_onaylayan', '-')}) "
-                    f"• {ob_s.get('adres', '')} • Onay Tarihi: **{ob_p.get('dijital_onay_tarihi', '')}**"
-                )
-                with ob_c2:
-                    st.write("")
-                    if st.button("👁️ İmzalı Teklifi Aç", key=f"btn_ob_ac_{ob_s['id']}", type="primary", use_container_width=True):
-                        st.session_state["yuklenen_teklif_arsiv"] = ob_p
-                        st.session_state["aktif_ekran"] = "teklif"
-                        st.rerun()
-                with ob_c3:
-                    st.write("")
-                    if st.button("✅ Görüldü / Kapat", key=f"btn_ob_kapat_{ob_s['id']}", use_container_width=True):
-                        ob_p["admin_bildirim_goruldu"] = True
-                        supabase.table("firmalar").update({"notlar": _json.dumps(ob_p, ensure_ascii=False)}).eq("id", ob_s["id"]).execute()
-                        st.rerun()
-
-
-
-
 
 
 
@@ -1497,15 +1462,6 @@ if st.sidebar.button("🎯 Müşteri Sunum & PDF", use_container_width=True, typ
 if st.sidebar.button("💰 Bakım Onarım Teklifi", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "teklif" else "secondary"):
     st.session_state["aktif_ekran"] = "teklif"
     st.rerun()
-
-
-
-
-
-
-
-
-
 
 
 
@@ -5009,11 +4965,26 @@ if st.session_state["aktif_ekran"] == "teklif":
             aktif_onay_kodu_tk = st.session_state.get("son_kaydedilen_onay_kodu", "")
 
         aktif_onay_url_tk = ("https://musteri-bulucu-bvvhwdr6tpvtdbz6ujkgru." + "streamlit.app/?onay=" + aktif_onay_kodu_tk) if (aktif_onay_kodu_tk and not yazdirma_modu_aktif) else ""
-     
-        kayitli_imza_b64 = yuklenen_tk.get("dijital_imza_b64", "") if yuklenen_tk else ""
-        onay_durumu_tk = yuklenen_tk.get("dijital_onay_durumu", "") if yuklenen_tk else ""
-        onay_tarihi_tk = yuklenen_tk.get("dijital_onay_tarihi", "") if yuklenen_tk else ""
+
+        teklif_degisti_mi = False
+        if yuklenen_tk and yuklenen_tk.get("dijital_onay_durumu") == "ONAYLANDI":
+            eski_kalem_ozet = [(k.get("Hizmet / Malzeme Açıklaması", "").strip(), float(k.get("Miktar", 0)), float(k.get("Birim Fiyat", 0))) for k in (yuklenen_tk.get("kalemler") or [])]
+            yeni_kalem_ozet = [(k.get("Hizmet / Malzeme Açıklaması", "").strip(), float(k.get("Miktar", 0)), float(k.get("Birim Fiyat", 0))) for k in gecerli_kalemler]
+            if (
+                eski_kalem_ozet != yeni_kalem_ozet
+                or float(yuklenen_tk.get("iskonto", 0)) != float(tk_iskonto)
+                or int(yuklenen_tk.get("kdv_orani", 20)) != int(tk_kdv_oran)
+            ):
+                teklif_degisti_mi = True
+
+        kayitli_imza_b64 = "" if teklif_degisti_mi else (yuklenen_tk.get("dijital_imza_b64", "") if yuklenen_tk else "")
+        onay_durumu_tk = "" if teklif_degisti_mi else (yuklenen_tk.get("dijital_onay_durumu", "") if yuklenen_tk else "")
+        onay_tarihi_tk = "" if teklif_degisti_mi else (yuklenen_tk.get("dijital_onay_tarihi", "") if yuklenen_tk else "")
         onaylayan_son_ad = (yuklenen_tk.get("dijital_onaylayan") if (yuklenen_tk and onay_durumu_tk == "ONAYLANDI") else "") or tk_onaylayan_kisi.strip() or tk_yetkili_temiz or "-"
+
+
+
+     
 
         if kayitli_imza_b64:
             imza_ic_gorsel = f'<img src="{kayitli_imza_b64}" style="max-width: 240px; max-height: 85px; object-fit: contain; display: block; margin: 0 auto;" /><div style="font-size: 9.5px; color: #16A34A; font-weight: 700; margin-top: 2px;">✅ Dijital Onaylandı ({onay_tarihi_tk})</div>'
@@ -5069,7 +5040,7 @@ if st.session_state["aktif_ekran"] == "teklif":
                 f'<div style="margin-bottom: 12px; font-size: 12.5px; line-height: 1.5;">'
                 f'<div style="font-size: 14.5px; font-weight: 800; color: #0F172A;">{tk_gorunen_firma}</div>'
                 f'<div style="color: #334155; font-size: 11.5px;">Adres: {tk_adres}{f" | Tel: {tk_tel}" if tk_tel.strip() else ""}{f" | E-Posta: {tk_email_temiz}" if tk_email_temiz else ""}</div>'
-                f'<div style="color: #0284C7; font-weight: 700; margin-top: 6px;">{tk_hitap_str},</div>'
+                f'<div style="color: #0284C7; font-weight: 700; margin-top: 6px;">{tk_hitap_str}</div>'
                 f'{f"<div style=\'color: #1E293B; font-size: 12px; margin-top: 4px;\'>{sunus_html}</div>" if sunus_html else ""}'
                 f'</div>'
                 f'<table style="width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 12px;">'
@@ -5137,8 +5108,7 @@ if st.session_state["aktif_ekran"] == "teklif":
                 f'<div style="font-size: 14.5px; font-weight: 800; color: #0F172A;">{tk_gorunen_firma}</div>'
                 f'{f"<div style=\'color: #475569; margin-top: 2px;\'>Adres: {tk_adres}</div>" if tk_adres.strip() else ""}'
                 f'{f"<div style=\'color: #475569;\'>Tel: {tk_tel}" + (f" &nbsp;|&nbsp; E-Posta: {tk_email_temiz}" if tk_email_temiz else "") + "</div>" if (tk_tel.strip() or tk_email_temiz) else ""}'
-
-                f'<div style="color: #0284C7; font-weight: 700; margin-top: 6px;">{tk_hitap_str},</div>'
+                f'<div style="color: #0284C7; font-weight: 700; margin-top: 6px;">{tk_hitap_str}</div>'
                 f'{f"<div style=\'color: #1E293B; font-size: 12px; margin-top: 4px; line-height: 1.45;\'>{sunus_html}</div>" if sunus_html else ""}'
                 f'</div>'
                 f'<div style="margin-bottom: 12px;">'
@@ -5295,7 +5265,8 @@ if st.session_state["aktif_ekran"] == "teklif":
 
             c.setFillColor(colors.HexColor("#0284C7"))
             c.setFont(font_kalin, 9.8)
-            c.drawString(52, y - 51, f"{tk_hitap_str},")
+            c.drawString(52, y - 51, f"{tk_hitap_str}")
+
 
             c.setFillColor(colors.HexColor("#1E293B"))
             c.setFont(font_normal, 8.5)
@@ -5542,7 +5513,8 @@ if st.session_state["aktif_ekran"] == "teklif":
             rm_adr.font.size = Pt(9.2)
             rm_adr.font.color.rgb = RGBColor(71, 85, 105)
 
-            rm2 = p_musteri.add_run(f"{tk_hitap_str},\n")
+            rm2 = p_musteri.add_run(f"{tk_hitap_str}\n")
+
             rm2.bold = True
             rm2.font.size = Pt(10.5)
             rm2.font.color.rgb = RGBColor(2, 132, 199)
