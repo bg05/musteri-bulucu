@@ -25,6 +25,161 @@ GIRIS_SIFRESI = "123456"
 
 st.set_page_config(page_title="AI Firma Bulucu & CRM", layout="wide", page_icon="🏢")
 
+# E imza alanı
+# MÜŞTERİ DİJİTAL ONAY VE EKRANDA İMZA SAYFASI (ŞİFRESİZ ERİŞİM)
+onay_kodu_param = st.query_params.get("onay", "").strip()
+if onay_kodu_param:
+    import json as _json_onay
+    import base64 as _b64_onay
+    from supabase import create_client as _sb_client_onay
+
+    sb_musteri = _sb_client_onay(SUPABASE_URL, SUPABASE_KEY)
+    res_tk_onay = sb_musteri.table("firmalar").select("*").eq("place_id", onay_kodu_param).execute()
+
+    if not res_tk_onay.data:
+        st.error("❌ Geçersiz veya süresi dolmuş teklif onay bağlantısı.")
+        st.stop()
+
+    kayit_satir = res_tk_onay.data[0]
+    paket_onay = _json_onay.loads(kayit_satir.get("notlar") or "{}")
+    p_sembol = (paket_onay.get("para_birimi") or "₺ TL").split()[0]
+
+    def _p_fmt_m(s):
+        return f"{float(s):,.2f} {p_sembol}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+    st.markdown(
+        """
+        <div style="background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); padding: 18px 22px; border-radius: 10px; border-bottom: 3px solid #00E5FF; margin-bottom: 16px;">
+            <div style="font-size: 22px; font-weight: 800; color: #FFFFFF;">BULUŞ OTOMASYON</div>
+            <div style="font-size: 11px; color: #00E5FF; font-weight: 700;">ENDÜSTRİYEL MAKİNA, YAZILIM, OTOMASYON VE ROBOT TEKNOLOJİLERİ</div>
+            <div style="font-size: 13px; color: #E2E8F0; margin-top: 6px;">📑 <b>Dijital Fiyat Teklifi İnceleme & Onay Formu</b></div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    with st.container(border=True):
+        st.markdown(f"### 🏢 {paket_onay.get('firma_adi', '')}")
+        st.caption(f"📍 {paket_onay.get('adres', '')}  |  🔢 Teklif No: **{paket_onay.get('teklif_no', '')}**  |  📅 Tarih: **{paket_onay.get('tarih', '')}**")
+        st.markdown(f"**Sayın {paket_onay.get('yetkili', 'Yetkili')},**")
+        if paket_onay.get("sunus_metni"):
+            st.write(paket_onay.get("sunus_metni"))
+
+        st.divider()
+        st.markdown("**📋 Teklif Kalemleri & Fiyatlandırma:**")
+        kalem_listesi_m = paket_onay.get("kalemler") or []
+        ara_t_m = sum(float(k.get("Tutar", 0)) for k in kalem_listesi_m)
+        isk_m = float(paket_onay.get("iskonto", 0))
+        kdv_o_m = int(paket_onay.get("kdv_orani", 20))
+        isk_sonrasi_m = max(0.0, ara_t_m - isk_m)
+        kdv_t_m = round(isk_sonrasi_m * (kdv_o_m / 100.0), 2)
+        genel_t_m = round(isk_sonrasi_m + kdv_t_m, 2)
+
+        for i_m, km in enumerate(kalem_listesi_m, 1):
+            st.markdown(f"**{i_m}.** {km.get('Hizmet / Malzeme Açıklaması')} — `{km.get('Miktar'):g} {km.get('Birim')}` × `{_p_fmt_m(km.get('Birim Fiyat', 0))}` = **{_p_fmt_m(km.get('Tutar', 0))}**")
+
+        st.divider()
+        st.markdown(f"• **Ara Toplam:** {_p_fmt_m(ara_t_m)}")
+        if isk_m > 0:
+            st.markdown(f"• **İskonto:** -{_p_fmt_m(isk_m)}")
+        st.markdown(f"• **KDV (%{kdv_o_m}):** {_p_fmt_m(kdv_t_m)}")
+        st.markdown(f"#### 💰 GENEL TOPLAM: {_p_fmt_m(genel_t_m)}")
+
+        if paket_onay.get("ticari_sartlar"):
+            st.info(f"**📜 Ticari Şartlar & Garanti Koşulları:**\n\n{paket_onay.get('ticari_sartlar')}")
+
+    if paket_onay.get("dijital_onay_durumu") == "ONAYLANDI":
+        st.success(f"✅ Bu teklif **{paket_onay.get('dijital_onay_tarihi')}** tarihinde **{paket_onay.get('dijital_onaylayan')}** tarafından dijital olarak onaylanmıştır.")
+        if paket_onay.get("dijital_imza_b64"):
+            st.image(paket_onay["dijital_imza_b64"], caption="Müşteri Dijital İmzası", width=280)
+        st.stop()
+
+    st.subheader("✍️ Dijital İmza & Teklif Onayı")
+    onaylayan_ad_inp = st.text_input("👤 Adınız Soyadınız & Ünvanınız*:", value=paket_onay.get("onaylayan_kisi") or paket_onay.get("yetkili", ""))
+
+    # Ekrana parmakla veya fareyle imza çizme alanı (HTML5 Canvas)
+    imza_canvas_html = """
+    <div style="font-family: 'Segoe UI', sans-serif; margin-bottom: 8px;">
+        <div style="font-size: 14px; font-weight: 600; color: #E2E8F0; margin-bottom: 6px;">🖊️ Aşağıdaki Beyaz Alana Parmağınızla veya Farenizle İmzanızı Çizin:</div>
+        <canvas id="imzaPad" width="460" height="160" style="background: #FFFFFF; border: 2px dashed #0284C7; border-radius: 8px; touch-action: none; cursor: crosshair; max-width: 100%;"></canvas>
+        <div style="margin-top: 8px; display: flex; gap: 10px;">
+            <button type="button" onclick="temizleImza()" style="background: #475569; color: white; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: 600;">🗑️ İmzayı Temizle</button>
+            <button type="button" onclick="imzayiKopyala()" id="btnImzaAl" style="background: #0284C7; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: 700;">✅ İmzayı Hazırla (1. Adım)</button>
+        </div>
+        <div id="imzaDurum" style="font-size: 13px; color: #38BDF8; margin-top: 6px; font-weight: 600;"></div>
+    </div>
+    <script>
+    const canvas = document.getElementById('imzaPad');
+    const ctx = canvas.getContext('2d');
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    let ciziyor = false;
+
+    function posAl(e) {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: (clientX - rect.left) * (canvas.width / rect.width), y: (clientY - rect.top) * (canvas.height / rect.height) };
+    }
+    canvas.addEventListener('mousedown', (e) => { ciziyor = true; const p = posAl(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
+    canvas.addEventListener('mousemove', (e) => { if (!ciziyor) return; const p = posAl(e); ctx.lineTo(p.x, p.y); ctx.stroke(); });
+    canvas.addEventListener('mouseup', () => { ciziyor = false; });
+    canvas.addEventListener('touchstart', (e) => { e.preventDefault(); ciziyor = true; const p = posAl(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
+    canvas.addEventListener('touchmove', (e) => { e.preventDefault(); if (!ciziyor) return; const p = posAl(e); ctx.lineTo(p.x, p.y); ctx.stroke(); });
+    canvas.addEventListener('touchend', () => { ciziyor = false; });
+
+    function temizleImza() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        document.getElementById('imzaDurum').innerText = '';
+    }
+    function imzayiKopyala() {
+        const dataUrl = canvas.toDataURL('image/png');
+        navigator.clipboard.writeText(dataUrl);
+        document.getElementById('imzaDurum').innerText = '✅ İmza hazırlandı! Şimdi aşağıdaki kutuya yapıştırıp (Ctrl+V / Yapıştır) Onayla butonuna basın.';
+    }
+    </script>
+    """
+    components.html(imza_canvas_html, height=255)
+
+    imza_kodu_inp = st.text_input("📋 Hazırlanan İmza Kodu (Yukarıdaki 'İmzayı Hazırla'ya bastıktan sonra buraya yapıştırın):", placeholder="data:image/png;base64,...", key="musteri_imza_b64_inp")
+
+    if st.button("✅ Teklifi Dijital Olarak Onaylıyorum", type="primary", use_container_width=True):
+        if not onaylayan_ad_inp.strip():
+            st.warning("Lütfen Adınızı Soyadınızı ve Ünvanınızı yazın.")
+        else:
+            onay_zaman_m = (datetime.utcnow() + timedelta(hours=3)).strftime("%d.%m.%Y %H:%M")
+            paket_onay["dijital_onay_durumu"] = "ONAYLANDI"
+            paket_onay["dijital_onay_tarihi"] = onay_zaman_m
+            paket_onay["dijital_onaylayan"] = onaylayan_ad_inp.strip()
+            if imza_kodu_inp.strip().startswith("data:image/png;base64,"):
+                paket_onay["dijital_imza_b64"] = imza_kodu_inp.strip()
+
+            yeni_adres_ozet = f"✅ ONAYLANDI ({onay_zaman_m}) | {kayit_satir.get('adres', '')}"
+            sb_musteri.table("firmalar").update({
+                "adres": yeni_adres_ozet[:180],
+                "notlar": _json_onay.dumps(paket_onay, ensure_ascii=False)
+            }).eq("id", kayit_satir["id"]).execute()
+
+            if NTFY_KANAL:
+                try:
+                    requests.post(
+                        "https://ntfy." + f"sh/{NTFY_KANAL}",
+                        data=f"✅ TEKLİF ONAYLANDI: {paket_onay.get('firma_adi')} ({onaylayan_ad_inp.strip()}) - Tutar: {_p_fmt_m(genel_t_m)}".encode("utf-8"),
+                        headers={"Title": "Bulus Otomasyon Teklif Onayi", "Priority": "high", "Tags": "white_check_mark,moneybag"},
+                        timeout=5
+                    )
+                except Exception:
+                    pass
+            st.balloons()
+            st.rerun()
+    st.stop()
+
+
+
+
+
+
 if "giris_yapildi" not in st.session_state:
     st.session_state["giris_yapildi"] = False
 
@@ -4104,10 +4259,20 @@ if st.session_state["aktif_ekran"] == "teklif":
         if not teklif_arsivleri:
             st.info("Henüz bulut arşive kaydedilmiş bir teklif bulunmuyor.")
         else:
-            t_arsiv_secenekler = [
-                f"{a.get('bolge', '')} | {a.get('firma_adi', '')} — {a.get('adres', '')}"
-                for a in teklif_arsivleri
-            ]
+
+            t_arsiv_secenekler = []
+            for a in teklif_arsivleri:
+                ilk_urun = ""
+                try:
+                    p_oku = json.loads(a.get("notlar") or "{}")
+                    klm_l = p_oku.get("kalemler") or []
+                    if klm_l:
+                        ilk_urun = f" | 📦 {klm_l[0].get('Hizmet / Malzeme Açıklaması', '')[:30]}..."
+                except Exception:
+                    pass
+                t_arsiv_secenekler.append(f"🕒 {a.get('bolge', '')} | {a.get('firma_adi', '')} — {a.get('adres', '')}{ilk_urun}")
+
+
             sec_t_arsiv_lbl = st.selectbox("📂 Geri Yüklenecek Kayıtlı Teklifi Seçin:", t_arsiv_secenekler, key="teklif_arsiv_sec_box")
             sec_t_arsiv_obj = teklif_arsivleri[t_arsiv_secenekler.index(sec_t_arsiv_lbl)]
 
@@ -4263,6 +4428,31 @@ if st.session_state["aktif_ekran"] == "teklif":
         para_idx = para_secenekleri.index(yuklenen_tk.get("para_birimi")) if (yuklenen_tk and yuklenen_tk.get("para_birimi") in para_secenekleri) else 0
         tk_para = tu3.selectbox("💱 Para Birimi:", para_secenekleri, index=para_idx, key=f"tk_inp_para_{tk_benzersiz}")
 
+        varsayilan_tk_sunus = yuklenen_tk.get("sunus_metni") if (yuklenen_tk and yuklenen_tk.get("sunus_metni") is not None) else (
+            "Firmamıza göndermiş olduğunuz aşağıdaki cihazların bakım ve onarım işlemlerine ait ayrıntılı "
+            "fiyatlandırma tablosunu bilginize sunuyoruz. Cihazların bakım ve onarım işlemini onaylıyorsanız "
+            "lütfen imzalayarak aşağıdaki e-posta adresimize göndermenizi rica ederiz."
+        )
+        tk_sunus_metni = st.text_area("✉️ Teklif Bilgilendirme / Sunuş Metni (Belgede Görünür):", value=varsayilan_tk_sunus, height=90, key=f"tk_inp_sunus_{tk_benzersiz}")
+
+        imz_c1, imz_c2 = st.columns(2)
+        tk_veren_kisi = imz_c1.text_input(
+            "✍️ Teklifi Veren (Ad / Ünvan):",
+            value=yuklenen_tk.get("veren_kisi", "Bülent Görgü - Proje Koordinatörü") if yuklenen_tk else "Bülent Görgü - Proje Koordinatörü",
+            key=f"tk_inp_veren_{tk_benzersiz}"
+        )
+        varsayilan_onay_unvan = ""
+        if tk_yetkililer and tk_y_sec != "✍️ Farklı Bir Yetkili Yaz" and tk_y_sec in [f"{y.get('ad', '')} ({y.get('unvan')})" if y.get("unvan") else y.get("ad", "") for y in tk_yetkililer]:
+            sec_y_o = next((y for y in tk_yetkililer if y.get("ad") == tk_sec_yetkili_ad), {})
+            if sec_y_o.get("unvan"):
+                varsayilan_onay_unvan = f"{tk_sec_yetkili_ad} - {sec_y_o.get('unvan')}"
+        tk_onaylayan_kisi = imz_c2.text_input(
+            "🖊️ Onaylayan Müşteri (Ad / Ünvan):",
+            value=yuklenen_tk.get("onaylayan_kisi", varsayilan_onay_unvan) if yuklenen_tk else varsayilan_onay_unvan,
+            placeholder="Örn: Cihat Güner - Bakım Müdürü",
+            key=f"tk_inp_onaylayan_{tk_benzersiz}_{ascii_normalize(tk_y_sec)[:15]}"
+        )
+
     
 
         st.divider()
@@ -4345,7 +4535,12 @@ if st.session_state["aktif_ekran"] == "teklif":
     with tk_kayit_buton_alani:
         if st.button("💾 Teklifi & Müşteri Notunu Bulut Arşive Kaydet", type="primary", use_container_width=True, key="btn_teklif_arsiv_kaydet"):
             gorunen_tk_firma = re.sub(r"\s*\[AI\]\s*", "", tk_firma_adi, flags=re.IGNORECASE).strip() or "Musteri"
-            kayit_z_tk = (datetime.utcnow() + timedelta(hours=3)).strftime("%d.%m.%Y %H:%M")
+           
+            simdi_kayit_obj = datetime.utcnow() + timedelta(hours=3)
+            kayit_z_tk = simdi_kayit_obj.strftime("%d.%m.%Y %H:%M:%S")
+            benzersiz_zaman_kodu = simdi_kayit_obj.strftime("%Y%m%d_%H%M%S")
+
+
             teklif_paketi = {
                 "firma_adi": gorunen_tk_firma,
                 "yetkili": tk_yetkili.strip(),
@@ -4356,6 +4551,9 @@ if st.session_state["aktif_ekran"] == "teklif":
                 "teklif_no": tk_no.strip(),
                 "tarih": tk_tarih.strip(),
                 "para_birimi": tk_para,
+                "sunus_metni": tk_sunus_metni.strip(),
+                "veren_kisi": tk_veren_kisi.strip(),
+                "onaylayan_kisi": tk_onaylayan_kisi.strip(),
                 "kalemler": gecerli_kalemler,
                 "kdv_orani": tk_kdv_oran,
                 "iskonto": tk_iskonto,
@@ -4363,7 +4561,7 @@ if st.session_state["aktif_ekran"] == "teklif":
                 "crm_notu": tk_ozel_crm_not.strip()
             }
             teklif_db_satir = {
-                "place_id": f"teklif_arsiv_{ascii_normalize(gorunen_tk_firma)}_{ascii_normalize(tk_no)}",
+                "place_id": f"teklif_arsiv_{ascii_normalize(gorunen_tk_firma)}_{benzersiz_zaman_kodu}",
                 "firma_adi": gorunen_tk_firma,
                 "kategori_basligi": "TeklifArsiv",
                 "bolge": kayit_z_tk,
@@ -4379,14 +4577,25 @@ if st.session_state["aktif_ekran"] == "teklif":
                 "durum": "TeklifArsiv",
                 "notlar": json.dumps(teklif_paketi, ensure_ascii=False)
             }
+
+
+
             supabase.table("firmalar").upsert([teklif_db_satir], on_conflict="place_id").execute()
             if sec_tk_obj is not None and tk_ozel_crm_not.strip() != tk_crm_not.strip():
                 yeni_f_not = yetkililerle_not_birlestir(tk_yetkililer, tk_ozel_crm_not.strip())
                 supabase.table("firmalar").update({"notlar": yeni_f_not}).eq("id", sec_tk_obj["id"]).execute()
+
             st.session_state.pop("yuklenen_teklif_arsiv", None)
+            st.session_state["son_kaydedilen_onay_kodu"] = teklif_db_satir["place_id"]
             st.success(f"✅ '{gorunen_tk_firma}' için {tk_no.strip()} numaralı teklif bulut arşive kaydedildi!")
             time.sleep(0.8)
             st.rerun()
+
+    if st.session_state.get("son_kaydedilen_onay_kodu"):
+        onay_kod_goster = st.session_state["son_kaydedilen_onay_kodu"]
+        uygulama_ana_url = st.secrets.get("APP_URL", "https://musteri-bulucu-bvvhwdr6tpvtdbz6ujkgru.streamlit.app/").rstrip("/")
+        tam_musteri_onay_linki = f"{uygulama_ana_url}/?onay={onay_kod_goster}"
+        st.info(f"🔗 **Müşteri Dijital İmza & Onay Linki Hazır:** E-postanızın altına bu linki yapıştırıp müşterinize gönderebilirsiniz:\n\n`{tam_musteri_onay_linki}`")
 
 
     
@@ -4444,6 +4653,28 @@ if st.session_state["aktif_ekran"] == "teklif":
         iskonto_satir_html = f'<tr><td style="padding: 4px 10px; color: #DC2626;">İskonto:</td><td style="padding: 4px 10px; text-align: right; color: #DC2626; font-weight: 600;">-{para_fmt(tk_iskonto)}</td></tr>' if tk_iskonto > 0 else ""
         sartlar_html = "<br>".join([s.strip() for s in tk_sartlar.split("\n") if s.strip()])
 
+
+
+        tk_email_temiz = "" if tk_email.strip() in ("", "Yok", "Taranmadı", "Web Sitesi Yok", "Bulunamadı", "Erişilemedi") else tk_email.strip()
+        sunus_html = "<br>".join([s.strip() for s in tk_sunus_metni.split("\n") if s.strip()])
+
+        imza_blok_html = (
+            f'<div style="display: flex; justify-content: space-between; gap: 16px; margin-bottom: 14px; font-size: 11.5px;">'
+            f'<div style="flex: 1; border: 1px solid #CBD5E1; border-radius: 6px; padding: 10px 12px; background: #F8FAFC;">'
+            f'<div style="font-weight: 800; color: #0F172A; border-bottom: 1px solid #CBD5E1; padding-bottom: 4px; margin-bottom: 6px;">TEKLİFİ VEREN</div>'
+            f'<div style="color: #334155;"><b>Firma İsmi:</b> Buluş Otomasyon</div>'
+            f'<div style="color: #334155; margin-top: 2px;"><b>Yetkili / Ünvan:</b> {tk_veren_kisi.strip() or "-"}</div>'
+            f'<div style="color: #64748B; margin-top: 16px; border-top: 1px dashed #94A3B8; padding-top: 4px;">Kaşe / İmza:</div>'
+            f'</div>'
+            f'<div style="flex: 1; border: 1px solid #CBD5E1; border-radius: 6px; padding: 10px 12px; background: #F8FAFC;">'
+            f'<div style="font-weight: 800; color: #0F172A; border-bottom: 1px solid #CBD5E1; padding-bottom: 4px; margin-bottom: 6px;">TEKLİFİ ONAYLAYAN</div>'
+            f'<div style="color: #334155;"><b>Firma İsmi:</b> {tk_gorunen_firma}</div>'
+            f'<div style="color: #334155; margin-top: 2px;"><b>Yetkili / Ünvan:</b> {tk_onaylayan_kisi.strip() or tk_yetkili_temiz or "-"}</div>'
+            f'<div style="color: #64748B; margin-top: 16px; border-top: 1px dashed #94A3B8; padding-top: 4px;">Kaşe / İmza:</div>'
+            f'</div>'
+            f'</div>'
+        )
+
         if "Word" in tk_belge_format:
             w_satirlar_html = ""
             for idx_k, klm in enumerate(gecerli_kalemler, 1):
@@ -4473,10 +4704,11 @@ if st.session_state["aktif_ekran"] == "teklif":
                 f'<span style="border: 1px solid #00E5FF; color: #00E5FF; padding: 2px 8px; border-radius: 3px; font-weight: 700;">FİYAT TEKLİF FORMU</span>'
                 f'<span style="color: #E2E8F0;">Teklif No: <b>{tk_no}</b> | Tarih: <b>{tk_tarih}</b></span>'
                 f'</div></div>'
-                f'<div style="margin-bottom: 12px; font-size: 12.5px; line-height: 1.45;">'
+                f'<div style="margin-bottom: 12px; font-size: 12.5px; line-height: 1.5;">'
                 f'<div style="font-size: 14.5px; font-weight: 800; color: #0F172A;">{tk_gorunen_firma}</div>'
-                f'<div style="color: #0284C7; font-weight: 700;">{tk_hitap_str}</div>'
-                f'<div style="color: #334155; font-size: 11.5px;">Adres: {tk_adres} | Tel: {tk_tel} | E-Posta: {tk_email}</div>'
+                f'<div style="color: #334155; font-size: 11.5px;">Adres: {tk_adres}{f" | Tel: {tk_tel}" if tk_tel.strip() else ""}{f" | E-Posta: {tk_email_temiz}" if tk_email_temiz else ""}</div>'
+                f'<div style="color: #0284C7; font-weight: 700; margin-top: 6px;">{tk_hitap_str},</div>'
+                f'{f"<div style=\'color: #1E293B; font-size: 12px; margin-top: 4px;\'>{sunus_html}</div>" if sunus_html else ""}'
                 f'</div>'
                 f'<table style="width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 12px;">'
                 f'<thead><tr style="background: #F1F5F9; color: #0F172A;">'
@@ -4496,6 +4728,7 @@ if st.session_state["aktif_ekran"] == "teklif":
                 f'<div style="font-weight: 800; margin-bottom: 2px;">TİCARİ ŞARTLAR & GARANTİ KOŞULLARI:</div>'
                 f'<div>{sartlar_html}</div>'
                 f'</div>'
+                f'{imza_blok_html}'
                 f'<div style="border-top: 1px solid #CBD5E1; padding-top: 8px; font-size: 11px; color: #475569;">'
                 f'<div>Bülent Görgü | GSM: 0(536) 887 27 25 | Tel: 0(216) 393 14 04 | bulent@bulusotomasyon.com</div>'
                 f'<div>Adres: Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL | https://bulusotomasyon.com</div>'
@@ -4506,10 +4739,7 @@ if st.session_state["aktif_ekran"] == "teklif":
 
 
 
-
         else:
-
-
             p_satirlar_html = ""
             for idx_k, klm in enumerate(gecerli_kalemler, 1):
                 bg_renk = "#F8FAFC" if idx_k % 2 == 1 else "#FFFFFF"
@@ -4543,9 +4773,10 @@ if st.session_state["aktif_ekran"] == "teklif":
                 f'</div></div>'
                 f'<div style="background: #F8FAFC; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; font-size: 12.5px;">'
                 f'<div style="font-size: 14.5px; font-weight: 800; color: #0F172A;">{tk_gorunen_firma}</div>'
-                f'<div style="color: #0284C7; font-weight: 700; margin-bottom: 3px;">{tk_hitap_str}</div>'
-                f'{f"<div style=\'color: #475569;\'>Adres: {tk_adres}</div>" if tk_adres.strip() else ""}'
-                f'{f"<div style=\'color: #475569;\'>Tel: {tk_tel} &nbsp;|&nbsp; E-Posta: {tk_email}</div>" if (tk_tel.strip() or tk_email.strip()) else ""}'
+                f'{f"<div style=\'color: #475569; margin-top: 2px;\'>Adres: {tk_adres}</div>" if tk_adres.strip() else ""}'
+                f'{f"<div style=\'color: #475569;\'>Tel: {tk_tel}{f\' &nbsp;|&nbsp; E-Posta: {tk_email_temiz}\' if tk_email_temiz else \'\'}</div>" if (tk_tel.strip() or tk_email_temiz) else ""}'
+                f'<div style="color: #0284C7; font-weight: 700; margin-top: 6px;">{tk_hitap_str},</div>'
+                f'{f"<div style=\'color: #1E293B; font-size: 12px; margin-top: 4px; line-height: 1.45;\'>{sunus_html}</div>" if sunus_html else ""}'
                 f'</div>'
                 f'<div style="margin-bottom: 12px;">'
                 f'<div style="display: flex; align-items: center; background: #0F172A; color: #FFFFFF; padding: 8px; font-size: 12px; font-weight: 700;">'
@@ -4562,8 +4793,9 @@ if st.session_state["aktif_ekran"] == "teklif":
                 f'<div style="display: flex; justify-content: space-between; padding: 5px 10px; color: #334155;"><span>KDV (%{tk_kdv_oran}):</span><span style="font-weight: 600;">{para_fmt(kdv_tutari)}</span></div>'
                 f'<div style="display: flex; justify-content: space-between; padding: 7px 10px; background: #0F172A; color: #FFFFFF; font-weight: 800;"><span>GENEL TOPLAM:</span><span style="color: #38BDF8;">{para_fmt(genel_toplam)}</span></div>'
                 f'</div></div>'
-                f'<div style="background: #FEF9C3; border-left: 4px solid #EAB308; padding: 9px 12px; border-radius: 4px; font-size: 11.5px; color: #713F12; margin-bottom: 12px;">'
+                f'<div style="background: #FEFCE8; border-left: 4px solid #EAB308; padding: 9px 12px; border-radius: 4px; font-size: 11.5px; color: #713F12; margin-bottom: 12px;">'
                 f'<div style="font-weight: 800; margin-bottom: 3px;">TİCARİ ŞARTLAR & GARANTİ KOŞULLARI</div>{sartlar_html}</div>'
+                f'{imza_blok_html}'
                 f'<div style="padding: 10px 12px; background: #0F172A; color: #F8FAFC; border-radius: 6px; font-size: 11px;">'
                 f'<div style="font-weight: 700; color: #00E5FF;">Bülent Görgü  |  7/24 Teknik Destek & Proje Koordinatörü</div>'
                 f'<div>GSM: 0(536) 887 27 25  •  Tel: 0(216) 393 14 04  •  E-Posta: bulent@bulusotomasyon.com</div>'
@@ -4571,7 +4803,6 @@ if st.session_state["aktif_ekran"] == "teklif":
                 f'</div></div>'
             )
             st.markdown(pdf_onizleme_html, unsafe_allow_html=True)
-
 
 
 
@@ -4677,22 +4908,40 @@ if st.session_state["aktif_ekran"] == "teklif":
             c.drawRightString(genislik - 42, yukseklik - 96, f"Teklif No: {tk_no}    |    Tarih: {tk_tarih}")
 
 
+            sunus_satirlari_pdf = []
+            for s_par in tk_sunus_metni.split("\n"):
+                if s_par.strip():
+                    sunus_satirlari_pdf.extend(textwrap.wrap(s_par.strip(), width=88))
 
+            musteri_kutu_h = 62 + (len(sunus_satirlari_pdf) * 11.5)
             y = yukseklik - 118
             c.setFillColor(colors.HexColor("#F8FAFC"))
-            c.roundRect(42, y - 58, genislik - 84, 64, 5, fill=1, stroke=0)
+            c.roundRect(42, y - musteri_kutu_h + 6, genislik - 84, musteri_kutu_h, 5, fill=1, stroke=0)
+
             c.setFillColor(colors.HexColor("#0F172A"))
             c.setFont(font_kalin, 12)
-            c.drawString(52, y - 12, tk_gorunen_firma)
-            c.setFillColor(colors.HexColor("#0284C7"))
-            c.setFont(font_kalin, 10)
-            c.drawString(52, y - 27, tk_hitap_str)
-            c.setFillColor(colors.HexColor("#475569"))
-            c.setFont(font_normal, 8.8)
-            c.drawString(52, y - 41, f"Adres: {tk_adres[:85]}")
-            c.drawString(52, y - 53, f"Tel: {tk_tel}   |   E-Posta: {tk_email}")
+            c.drawString(52, y - 10, tk_gorunen_firma)
 
-            y -= 78
+            c.setFillColor(colors.HexColor("#475569"))
+            c.setFont(font_normal, 8.6)
+            c.drawString(52, y - 24, f"Adres: {tk_adres[:88]}")
+            iletisim_satir_pdf = f"Tel: {tk_tel}" if tk_tel.strip() else "Tel: -"
+            if tk_email_temiz:
+                iletisim_satir_pdf += f"   |   E-Posta: {tk_email_temiz}"
+            c.drawString(52, y - 36, iletisim_satir_pdf)
+
+            c.setFillColor(colors.HexColor("#0284C7"))
+            c.setFont(font_kalin, 9.8)
+            c.drawString(52, y - 51, f"{tk_hitap_str},")
+
+            c.setFillColor(colors.HexColor("#1E293B"))
+            c.setFont(font_normal, 8.5)
+            sy_giris = y - 64
+            for s_sat in sunus_satirlari_pdf:
+                c.drawString(52, sy_giris, s_sat)
+                sy_giris -= 11.5
+
+            y -= (musteri_kutu_h + 12)
             c.setFillColor(colors.HexColor("#0F172A"))
             c.rect(42, y - 18, genislik - 84, 22, fill=1, stroke=0)
             c.setFillColor(colors.white)
@@ -4726,47 +4975,78 @@ if st.session_state["aktif_ekran"] == "teklif":
                 c.drawRightString(genislik - 48, y - 12, para_fmt(klm["Tutar"]))
                 y -= satir_h
 
-            y -= 10
+            y -= 8
             kutu_x = genislik - 230
             c.setFillColor(colors.HexColor("#F1F5F9"))
-            c.rect(kutu_x, y - 62, 188, 64, fill=1, stroke=0)
+            c.rect(kutu_x, y - 60, 188, 62, fill=1, stroke=0)
             c.setFillColor(colors.HexColor("#334155"))
             c.setFont(font_normal, 9)
-            c.drawString(kutu_x + 8, y - 14, "Ara Toplam:")
-            c.drawRightString(genislik - 48, y - 14, para_fmt(ara_toplam))
+            c.drawString(kutu_x + 8, y - 13, "Ara Toplam:")
+            c.drawRightString(genislik - 48, y - 13, para_fmt(ara_toplam))
             if tk_iskonto > 0:
                 c.setFillColor(colors.HexColor("#DC2626"))
-                c.drawString(kutu_x + 8, y - 28, "İskonto:")
-                c.drawRightString(genislik - 48, y - 28, f"-{para_fmt(tk_iskonto)}")
+                c.drawString(kutu_x + 8, y - 27, "İskonto:")
+                c.drawRightString(genislik - 48, y - 27, f"-{para_fmt(tk_iskonto)}")
             c.setFillColor(colors.HexColor("#334155"))
-            c.drawString(kutu_x + 8, y - 42, f"KDV (%{tk_kdv_oran}):")
-            c.drawRightString(genislik - 48, y - 42, para_fmt(kdv_tutari))
+            c.drawString(kutu_x + 8, y - 40, f"KDV (%{tk_kdv_oran}):")
+            c.drawRightString(genislik - 48, y - 40, para_fmt(kdv_tutari))
 
             c.setFillColor(colors.HexColor("#0F172A"))
-            c.rect(kutu_x, y - 64, 188, 19, fill=1, stroke=0)
+            c.rect(kutu_x, y - 62, 188, 19, fill=1, stroke=0)
             c.setFillColor(colors.white)
             c.setFont(font_kalin, 9.5)
-            c.drawString(kutu_x + 8, y - 58, "GENEL TOPLAM:")
+            c.drawString(kutu_x + 8, y - 56, "GENEL TOPLAM:")
             c.setFillColor(colors.HexColor("#38BDF8"))
-            c.drawRightString(genislik - 48, y - 58, para_fmt(genel_toplam))
+            c.drawRightString(genislik - 48, y - 56, para_fmt(genel_toplam))
 
-            y -= 82
+            y -= 76
             sart_satirlari = []
             for ham_s in tk_sartlar.split("\n"):
                 if ham_s.strip():
-                    sart_satirlari.extend(textwrap.wrap(ham_s.strip(), width=90))
+                    sart_satirlari.extend(textwrap.wrap(ham_s.strip(), width=92))
             if sart_satirlari:
-                sart_h = 20 + len(sart_satirlari) * 11.5
+                sart_h = 18 + len(sart_satirlari) * 11
                 c.setFillColor(colors.HexColor("#FEF9C3"))
                 c.roundRect(42, y - sart_h + 10, genislik - 84, sart_h, 5, fill=1, stroke=0)
                 c.setFillColor(colors.HexColor("#854D0E"))
-                c.setFont(font_kalin, 9)
-                c.drawString(50, y - 3, "TİCARİ ŞARTLAR & GARANTİ KOŞULLARI:")
-                c.setFont(font_normal, 8.3)
-                sy = y - 16
+                c.setFont(font_kalin, 8.8)
+                c.drawString(50, y - 2, "TİCARİ ŞARTLAR & GARANTİ KOŞULLARI:")
+                c.setFont(font_normal, 8.1)
+                sy = y - 14
                 for sl in sart_satirlari:
                     c.drawString(50, sy, sl)
-                    sy -= 11.5
+                    sy -= 11
+                y -= (sart_h + 8)
+
+            # Çift Taraflı Kaşe & İmza Kutuları (Teklifi Veren & Teklifi Onaylayan)
+            imza_kutu_w = (genislik - 98) / 2
+            imza_kutu_h = 68
+            c.setFillColor(colors.HexColor("#F8FAFC"))
+            c.setStrokeColor(colors.HexColor("#CBD5E1"))
+            c.setLineWidth(0.8)
+            c.roundRect(42, y - imza_kutu_h + 8, imza_kutu_w, imza_kutu_h, 5, fill=1, stroke=1)
+            c.roundRect(42 + imza_kutu_w + 14, y - imza_kutu_h + 8, imza_kutu_w, imza_kutu_h, 5, fill=1, stroke=1)
+
+            c.setFillColor(colors.HexColor("#0F172A"))
+            c.setFont(font_kalin, 8.8)
+            c.drawString(50, y - 5, "TEKLİFİ VEREN")
+            c.drawString(50 + imza_kutu_w + 14, y - 5, "TEKLİFİ ONAYLAYAN")
+
+            c.setFont(font_normal, 8.2)
+            c.setFillColor(colors.HexColor("#334155"))
+            c.drawString(50, y - 18, "Firma İsmi: Buluş Otomasyon")
+            c.drawString(50, y - 30, f"Yetkili: {(tk_veren_kisi.strip() or '-')[:38]}")
+            c.drawString(50, y - 44, "Kaşe / İmza:")
+
+            onay_kisi_goster = tk_onaylayan_kisi.strip() or tk_yetkili_temiz or "-"
+            c.drawString(50 + imza_kutu_w + 14, y - 18, f"Firma İsmi: {tk_gorunen_firma[:34]}")
+            c.drawString(50 + imza_kutu_w + 14, y - 30, f"Yetkili: {onay_kisi_goster[:38]}")
+            c.drawString(50 + imza_kutu_w + 14, y - 44, "Kaşe / İmza:")
+
+
+
+
+
 
             c.setFillColor(colors.HexColor("#0F172A"))
             c.rect(0, 0, genislik, 64, fill=1, stroke=0)
@@ -4856,22 +5136,29 @@ if st.session_state["aktif_ekran"] == "teklif":
 
 
 
-
-
-
-
-
             p_musteri = doc.add_paragraph()
-            p_musteri.paragraph_format.space_before = Pt(8)
+            p_musteri.paragraph_format.space_before = Pt(6)
+            p_musteri.paragraph_format.space_after = Pt(6)
             rm1 = p_musteri.add_run(f"{tk_gorunen_firma}\n")
             rm1.bold = True
             rm1.font.size = Pt(13)
-            rm2 = p_musteri.add_run(f"{tk_hitap_str}\n")
+            w_iletisim = f"Adres: {tk_adres}"
+            if tk_tel.strip():
+                w_iletisim += f"  |  Tel: {tk_tel}"
+            if tk_email_temiz:
+                w_iletisim += f"  |  E-Posta: {tk_email_temiz}"
+            rm_adr = p_musteri.add_run(f"{w_iletisim}\n\n")
+            rm_adr.font.size = Pt(9.2)
+            rm_adr.font.color.rgb = RGBColor(71, 85, 105)
+
+            rm2 = p_musteri.add_run(f"{tk_hitap_str},\n")
             rm2.bold = True
             rm2.font.size = Pt(10.5)
             rm2.font.color.rgb = RGBColor(2, 132, 199)
-            rm3 = p_musteri.add_run(f"Adres: {tk_adres}  |  Tel: {tk_tel}  |  E-Posta: {tk_email}")
-            rm3.font.size = Pt(9.5)
+            if tk_sunus_metni.strip():
+                rm_sunus = p_musteri.add_run(tk_sunus_metni.strip())
+                rm_sunus.font.size = Pt(9.5)
+                rm_sunus.font.color.rgb = RGBColor(30, 41, 59)
 
             tbl = doc.add_table(rows=1, cols=5)
             tbl.style = 'Table Grid'
@@ -4894,26 +5181,52 @@ if st.session_state["aktif_ekran"] == "teklif":
 
             p_top = doc.add_paragraph()
             p_top.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-            p_top.paragraph_format.space_before = Pt(8)
+            p_top.paragraph_format.space_before = Pt(6)
+            p_top.paragraph_format.space_after = Pt(6)
             rt1 = p_top.add_run(f"Ara Toplam: {para_fmt(ara_toplam)}\n")
-            rt1.font.size = Pt(10)
+            rt1.font.size = Pt(9.8)
             if tk_iskonto > 0:
                 rt_isk = p_top.add_run(f"İskonto: -{para_fmt(tk_iskonto)}\n")
-                rt_isk.font.size = Pt(10)
+                rt_isk.font.size = Pt(9.8)
                 rt_isk.font.color.rgb = RGBColor(220, 38, 38)
             rt2 = p_top.add_run(f"KDV (%{tk_kdv_oran}): {para_fmt(kdv_tutari)}\n")
-            rt2.font.size = Pt(10)
+            rt2.font.size = Pt(9.8)
             rt3 = p_top.add_run(f"GENEL TOPLAM: {para_fmt(genel_toplam)}")
             rt3.bold = True
-            rt3.font.size = Pt(12)
+            rt3.font.size = Pt(11.5)
             rt3.font.color.rgb = RGBColor(2, 132, 199)
 
             p_sart = doc.add_paragraph()
+            p_sart.paragraph_format.space_after = Pt(8)
             rs1 = p_sart.add_run("TİCARİ ŞARTLAR & GARANTİ KOŞULLARI:\n")
             rs1.bold = True
-            rs1.font.size = Pt(10)
+            rs1.font.size = Pt(9.8)
             rs2 = p_sart.add_run(tk_sartlar)
-            rs2.font.size = Pt(9.5)
+            rs2.font.size = Pt(9.2)
+
+            imza_tbl = doc.add_table(rows=1, cols=2)
+            imza_tbl.style = 'Table Grid'
+            c_sol_imz = imza_tbl.rows[0].cells[0]
+            p_sol_imz = c_sol_imz.paragraphs[0]
+            ri1 = p_sol_imz.add_run("TEKLİFİ VEREN\n")
+            ri1.bold = True
+            ri1.font.size = Pt(9.5)
+            ri2 = p_sol_imz.add_run(f"Firma İsmi: Buluş Otomasyon\nYetkili / Ünvan: {tk_veren_kisi.strip() or '-'}\n\nKaşe / İmza:")
+            ri2.font.size = Pt(9)
+
+            c_sag_imz = imza_tbl.rows[0].cells[1]
+            p_sag_imz = c_sag_imz.paragraphs[0]
+            ri3 = p_sag_imz.add_run("TEKLİFİ ONAYLAYAN\n")
+            ri3.bold = True
+            ri3.font.size = Pt(9.5)
+            onay_kisi_w = tk_onaylayan_kisi.strip() or tk_yetkili_temiz or "-"
+            ri4 = p_sag_imz.add_run(f"Firma İsmi: {tk_gorunen_firma}\nYetkili / Ünvan: {onay_kisi_w}\n\nKaşe / İmza:")
+            ri4.font.size = Pt(9)
+
+
+
+
+
 
             p_alt_w = doc.add_paragraph()
             p_alt_w.paragraph_format.space_before = Pt(10)
