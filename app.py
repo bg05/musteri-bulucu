@@ -133,14 +133,26 @@ if onay_kodu_param:
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         document.getElementById('imzaDurum').innerText = '';
     }
+
     function imzayiKopyala() {
         const dataUrl = canvas.toDataURL('image/png');
-        navigator.clipboard.writeText(dataUrl);
-        document.getElementById('imzaDurum').innerText = '✅ İmza hazırlandı! Şimdi aşağıdaki kutuya yapıştırıp (Ctrl+V / Yapıştır) Onayla butonuna basın.';
+        try { navigator.clipboard.writeText(dataUrl); } catch (e) {}
+        const hedefKutu = window.parent.document.querySelector('input[aria-label*="Hazırlanan İmza Kodu"]');
+        if (hedefKutu) {
+            const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+            nativeSetter.call(hedefKutu, dataUrl);
+            hedefKutu.dispatchEvent(new Event('input', { bubbles: true }));
+            document.getElementById('imzaDurum').innerText = '✅ İmzanız aşağıdaki kutuya otomatik aktarıldı! Şimdi alttaki kırmızı "Teklifi Dijital Olarak Onaylıyorum" butonuna basabilirsiniz.';
+        } else {
+            document.getElementById('imzaDurum').innerText = '✅ İmza panoya kopyalandı! Şimdi aşağıdaki kutuya yapıştırıp (Ctrl+V) Onayla butonuna basın.';
+        }
     }
     </script>
     """
-    components.html(imza_canvas_html, height=255)
+    components.html(imza_canvas_html, height=340)
+
+
+
 
     imza_kodu_inp = st.text_input("📋 Hazırlanan İmza Kodu (Yukarıdaki 'İmzayı Hazırla'ya bastıktan sonra buraya yapıştırın):", placeholder="data:image/png;base64,...", key="musteri_imza_b64_inp")
 
