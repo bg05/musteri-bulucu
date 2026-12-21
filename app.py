@@ -493,7 +493,7 @@ if not st.session_state["giris_yapildi"]:
             <div class="kurumsal-dis-kutu" style="text-align: center; padding: 8px 16px 24px 16px;">
                 {giris_logo_html}
                 <div style="font-size: 30px; font-weight: 800; color: #F8FAFC; letter-spacing: 1.2px; line-height: 1.2;">BULUŞ OTOMASYON</div>
-                <div style="font-size: 13px; font-weight: 700; color: #7DD3FC; letter-spacing: 4px; margin-top: 8px;">KURUMSAL CRM</div>
+                <div style="font-size: 16.5px; font-weight: 700; color: #7DD3FC; letter-spacing: 6.5px; margin-top: 10px;">AKILLI İŞ PLATFORMU</div>
             </div>
             """,
             unsafe_allow_html=True
