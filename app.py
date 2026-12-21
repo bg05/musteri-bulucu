@@ -3451,17 +3451,17 @@ else:
         st.markdown(
             """
             <style>
-            div[data-baseweb="tab-list"] {
-                border-bottom: 4.5px solid #00E5FF !important;
-                padding-bottom: 4px !important;
-                box-shadow: 0 3px 12px rgba(0, 229, 255, 0.25) !important;
-            }
-            div[data-baseweb="tab-highlight"] {
+            div[data-testid="stTabs"] div[data-baseweb="tab-border"] {
                 background-color: #00E5FF !important;
                 height: 5px !important;
-                box-shadow: 0 0 12px #00E5FF !important;
+                box-shadow: 0 0 12px rgba(0, 229, 255, 0.55) !important;
             }
-            button[data-baseweb="tab"][aria-selected="true"] p {
+            div[data-testid="stTabs"] div[data-baseweb="tab-highlight"] {
+                background-color: #FFFFFF !important;
+                height: 5px !important;
+                box-shadow: 0 0 14px #00E5FF !important;
+            }
+            div[data-testid="stTabs"] button[data-baseweb="tab"][aria-selected="true"] p {
                 color: #00E5FF !important;
                 font-weight: 800 !important;
             }
@@ -3469,6 +3469,7 @@ else:
             """,
             unsafe_allow_html=True
         )
+
 
 
         with tab_mukerrer:
