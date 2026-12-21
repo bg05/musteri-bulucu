@@ -431,8 +431,8 @@ if not st.session_state["giris_yapildi"]:
     else:
         giris_logo_html = '<div style="font-size: 44px; margin-bottom: 10px;">🏢</div>'
 
-   
-    st.markdown(
+ 
+     st.markdown(
         """
         <style>
         [data-testid="stAppViewContainer"],
@@ -440,19 +440,11 @@ if not st.session_state["giris_yapildi"]:
         .stApp {
             background-color: #1E222A !important;
         }
-        div[data-testid="stVerticalBlockBorderWrapper"]:has(.kurumsal-dis-kutu),
-        div[data-testid="stContainer"]:has(.kurumsal-dis-kutu),
-        div[data-testid="stVerticalBlock"]:has(.kurumsal-dis-kutu) {
-            background: transparent !important;
-            border: none !important;
-            box-shadow: none !important;
-            padding: 0 !important;
-        }
-        div[data-testid="stVerticalBlock"]:has(> div > div > .kurumsal-dis-kutu) {
+        div[data-testid="stColumn"]:has(.kurumsal-dis-kutu) {
             background: #0A1320 !important;
             border: 1.5px solid #2B4568 !important;
             border-radius: 16px !important;
-            padding: 28px 32px 32px 32px !important;
+            padding: 32px 34px 40px 34px !important;
             box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45) !important;
         }
         div[data-testid="stForm"] {
@@ -492,75 +484,73 @@ if not st.session_state["giris_yapildi"]:
         """,
         unsafe_allow_html=True
     )
-  
-
 
     st.markdown("<div style='height: 22px;'></div>", unsafe_allow_html=True)
     _, dis_cerceve_col, _ = st.columns((0.75, 2.5, 0.75))
     with dis_cerceve_col:
-        with st.container(border=True):
-            st.markdown(
-                f"""
-                <div class="kurumsal-dis-kutu" style="background: rgba(10, 19, 32, 0.55); border: 1px solid #2B4568; border-radius: 12px; padding: 28px 24px 24px 24px; text-align: center; margin-bottom: 22px;">
-                    {giris_logo_html}
-                    <div style="font-size: 30px; font-weight: 800; color: #F8FAFC; letter-spacing: 1.2px; line-height: 1.2;">BULUŞ OTOMASYON</div>
-                    <div style="font-size: 13px; font-weight: 700; color: #7DD3FC; letter-spacing: 4px; margin-top: 8px;">KURUMSAL CRM</div>
-                </div>
-                """,
-                unsafe_allow_html=True
-            )
+        st.markdown(
+            f"""
+            <div class="kurumsal-dis-kutu" style="text-align: center; padding: 8px 16px 24px 16px;">
+                {giris_logo_html}
+                <div style="font-size: 30px; font-weight: 800; color: #F8FAFC; letter-spacing: 1.2px; line-height: 1.2;">BULUŞ OTOMASYON</div>
+                <div style="font-size: 13px; font-weight: 700; color: #7DD3FC; letter-spacing: 4px; margin-top: 8px;">KURUMSAL CRM</div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
 
-            _, ic_form_col, _ = st.columns((0.9, 1.4, 0.9))
-            with ic_form_col:
-                with st.form("crm_kurumsal_giris_form", border=True):
-                    sifre = st.text_input("🔑 Uygulama Şifresi:", type="password", placeholder="Şifrenizi girin...")
-                    giris_gonder = st.form_submit_button("Giriş Yap", type="primary", use_container_width=True)
-                    if giris_gonder:
-                        if sifre == GIRIS_SIFRESI:
-                            st.session_state["giris_yapildi"] = True
-                            st.session_state["ekran_kilitli"] = False
-                            st.query_params["oturum"] = _oturum_token
-                            components.html(f"<script>try{{window.parent.sessionStorage.setItem('crm_oturum_aktif', {_oturum_token!r});}}catch(e){{}}</script>", height=0)
-                            st.rerun()
+        _, ic_form_col, _ = st.columns((0.9, 1.4, 0.9))
+        with ic_form_col:
+            with st.form("crm_kurumsal_giris_form", border=True):
+                sifre = st.text_input("🔑 Uygulama Şifresi:", type="password", placeholder="Şifrenizi girin...")
+                giris_gonder = st.form_submit_button("Giriş Yap", type="primary", use_container_width=True)
+                if giris_gonder:
+                    if sifre == GIRIS_SIFRESI:
+                        st.session_state["giris_yapildi"] = True
+                        st.session_state["ekran_kilitli"] = False
+                        st.query_params["oturum"] = _oturum_token
+                        components.html(f"<script>try{{window.parent.sessionStorage.setItem('crm_oturum_aktif', {_oturum_token!r});}}catch(e){{}}</script>", height=0)
+                        st.rerun()
+                    else:
+                        st.error("❌ Hatalı şifre!")
+
+            with st.expander("🛠️ Şifre / PIN Oluştur veya Değiştir", expanded=False):
+                st.caption(f"❓ **Güvenlik Sorusu:** {GUVENLIK_SORUSU}")
+                with st.form("crm_sifre_yenile_form", border=False):
+                    soru_cevap_inp = st.text_input("Güvenlik Cevabınız:", type="password", placeholder="Cevabınızı yazın...")
+                    yeni_sifre_inp = st.text_input("Yeni Giriş Şifreniz:", type="password", placeholder="En az 4 karakter")
+                    yeni_pin_inp = st.text_input("Yeni 4 Haneli Kilit PIN'iniz:", type="password", max_chars=4, placeholder="4 haneli rakam")
+                    kaydet_guv_btn = st.form_submit_button("💾 Yeni Şifre & PIN Kaydet", use_container_width=True)
+                    if kaydet_guv_btn:
+                        if soru_cevap_inp.strip().lower() != str(GUVENLIK_CEVABI).strip().lower():
+                            st.error("❌ Güvenlik sorusu cevabı hatalı!")
+                        elif len(yeni_sifre_inp.strip()) < 4:
+                            st.warning("⚠️ Giriş şifresi en az 4 karakter olmalıdır.")
+                        elif not (yeni_pin_inp.strip().isdigit() and len(yeni_pin_inp.strip()) == 4):
+                            st.warning("⚠️ Kilit PIN kodu tam olarak 4 rakamdan oluşmalıdır.")
                         else:
-                            st.error("❌ Hatalı şifre!")
-
-                with st.expander("🛠️ Şifre / PIN Oluştur veya Değiştir", expanded=False):
-                    st.caption(f"❓ **Güvenlik Sorusu:** {GUVENLIK_SORUSU}")
-                    with st.form("crm_sifre_yenile_form", border=False):
-                        soru_cevap_inp = st.text_input("Güvenlik Cevabınız:", type="password", placeholder="Cevabınızı yazın...")
-                        yeni_sifre_inp = st.text_input("Yeni Giriş Şifreniz:", type="password", placeholder="En az 4 karakter")
-                        yeni_pin_inp = st.text_input("Yeni 4 Haneli Kilit PIN'iniz:", type="password", max_chars=4, placeholder="4 haneli rakam")
-                        kaydet_guv_btn = st.form_submit_button("💾 Yeni Şifre & PIN Kaydet", use_container_width=True)
-                        if kaydet_guv_btn:
-                            if soru_cevap_inp.strip().lower() != str(GUVENLIK_CEVABI).strip().lower():
-                                st.error("❌ Güvenlik sorusu cevabı hatalı!")
-                            elif len(yeni_sifre_inp.strip()) < 4:
-                                st.warning("⚠️ Giriş şifresi en az 4 karakter olmalıdır.")
-                            elif not (yeni_pin_inp.strip().isdigit() and len(yeni_pin_inp.strip()) == 4):
-                                st.warning("⚠️ Kilit PIN kodu tam olarak 4 rakamdan oluşmalıdır.")
-                            else:
-                                sb_g_kayit = create_client(SUPABASE_URL, SUPABASE_KEY)
-                                veri_guv = {
-                                    "place_id": "sabit_guvenlik_ayarlari",
-                                    "firma_adi": "SABİT - GÜVENLİK AYARLARI",
-                                    "kategori_basligi": "Sabit",
-                                    "bolge": "Sabit",
-                                    "il": "Sabit",
-                                    "ilce": "Sabit",
-                                    "alt_klasor": "Sabit",
-                                    "telefon": "Yok",
-                                    "email": "Yok",
-                                    "adres": "Sabit",
-                                    "web_sitesi": "",
-                                    "enlem": None,
-                                    "boylam": None,
-                                    "durum": "SabitKonum",
-                                    "notlar": f"{yeni_sifre_inp.strip()}|{yeni_pin_inp.strip()}"
-                                }
-                                sb_g_kayit.table("firmalar").upsert([veri_guv], on_conflict="place_id").execute()
-                                st.success("✅ Yeni şifreniz ve 4 haneli PIN kodunuz buluta kaydedildi! Yukarıdan giriş yapabilirsiniz.")
+                            sb_g_kayit = create_client(SUPABASE_URL, SUPABASE_KEY)
+                            veri_guv = {
+                                "place_id": "sabit_guvenlik_ayarlari",
+                                "firma_adi": "SABİT - GÜVENLİK AYARLARI",
+                                "kategori_basligi": "Sabit",
+                                "bolge": "Sabit",
+                                "il": "Sabit",
+                                "ilce": "Sabit",
+                                "alt_klasor": "Sabit",
+                                "telefon": "Yok",
+                                "email": "Yok",
+                                "adres": "Sabit",
+                                "web_sitesi": "",
+                                "enlem": None,
+                                "boylam": None,
+                                "durum": "SabitKonum",
+                                "notlar": f"{yeni_sifre_inp.strip()}|{yeni_pin_inp.strip()}"
+                            }
+                            sb_g_kayit.table("firmalar").upsert([veri_guv], on_conflict="place_id").execute()
+                            st.success("✅ Yeni şifreniz ve 4 haneli PIN kodunuz buluta kaydedildi! Yukarıdan giriş yapabilirsiniz.")
     st.stop()
+       
 
 
 
