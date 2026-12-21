@@ -22,6 +22,8 @@ NTFY_KANAL = st.secrets.get("NTFY_KANAL", "").strip()
 
 
 GIRIS_SIFRESI = "123456"
+KILIT_PIN = "2580"
+
 
 st.set_page_config(page_title="Buluş Otomasyon Fiyat Teklifi", layout="wide", page_icon="🏢")
 
@@ -369,21 +371,115 @@ if onay_kodu_param:
     st.stop()
 
 
-
+import hashlib as _hl_oturum
+_oturum_token = _hl_oturum.sha256(f"bulus_oturum_{GIRIS_SIFRESI}".encode()).hexdigest()[:16]
+_kilit_token = _hl_oturum.sha256(f"bulus_kilit_{KILIT_PIN}".encode()).hexdigest()[:16]
 
 if "giris_yapildi" not in st.session_state:
-    st.session_state["giris_yapildi"] = False
+    st.session_state["giris_yapildi"] = (st.query_params.get("oturum") == _oturum_token)
+if "ekran_kilitli" not in st.session_state:
+    st.session_state["ekran_kilitli"] = (st.query_params.get("kilit") == _kilit_token)
 
 if not st.session_state["giris_yapildi"]:
+    components.html(
+        f"""
+        <script>
+        try {{
+            const sTok = window.parent.sessionStorage.getItem('crm_oturum_aktif');
+            if (sTok === {_oturum_token!r}) {{
+                const u = new URL(window.parent.location.href);
+                if (u.searchParams.get('oturum') !== {_oturum_token!r}) {{
+                    u.searchParams.set('oturum', {_oturum_token!r});
+                    window.parent.location.replace(u.toString());
+                }}
+            }}
+        }} catch (e) {{}}
+        </script>
+        """,
+        height=0
+    )
     st.title("🔒 Firma CRM Girişi")
     sifre = st.text_input("Uygulama Şifresini Girin:", type="password")
-    if st.button("Giriş Yap"):
+    if st.button("Giriş Yap", type="primary"):
         if sifre == GIRIS_SIFRESI:
             st.session_state["giris_yapildi"] = True
+            st.session_state["ekran_kilitli"] = False
+            st.query_params["oturum"] = _oturum_token
+            components.html(f"<script>try{{window.parent.sessionStorage.setItem('crm_oturum_aktif', {_oturum_token!r});}}catch(e){{}}</script>", height=0)
             st.rerun()
         else:
             st.error("Hatalı şifre!")
     st.stop()
+
+if st.session_state.get("ekran_kilitli"):
+    st.markdown(
+        """
+        <div style="max-width: 420px; margin: 40px auto 16px auto; background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); padding: 24px; border-radius: 12px; border: 2px solid #00E5FF; text-align: center;">
+            <div style="font-size: 38px;">🔐</div>
+            <h2 style="color: #FFFFFF; margin: 6px 0;">Ekran Kilitlendi</h2>
+            <p style="color: #CBD5E1; font-size: 13.5px; margin: 0;">Güvenlik nedeniyle oturum kilitlendi. Devam etmek için 4 haneli PIN kodunuzu girin.</p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+    _, kilit_orta, _ = st.columns((1.2, 1.4, 1.2))
+    with kilit_orta:
+        girilen_pin = st.text_input("🔢 4 Haneli Kilit PIN Kodu:", type="password", max_chars=4, placeholder="••••", key="kilit_pin_giris_inp")
+        if st.button("🔓 Kilidi Aç", type="primary", use_container_width=True):
+            if girilen_pin == str(KILIT_PIN):
+                st.session_state["ekran_kilitli"] = False
+                if "kilit" in st.query_params:
+                    del st.query_params["kilit"]
+                components.html("<script>try{window.parent.sessionStorage.removeItem('crm_ekran_kilitli');}catch(e){}</script>", height=0)
+                st.rerun()
+            else:
+                st.error("❌ Hatalı PIN kodu!")
+    st.stop()
+
+# Tarayıcı sekmesi açık kaldığı sürece oturumu koru + 30 dakika hareketsizlikte PIN kilidine geç
+components.html(
+    f"""
+    <script>
+    (function() {{
+        const ust = window.parent;
+        try {{
+            ust.sessionStorage.setItem('crm_oturum_aktif', {_oturum_token!r});
+            if (ust.sessionStorage.getItem('crm_ekran_kilitli') === '1') {{
+                const uK = new URL(ust.location.href);
+                if (uK.searchParams.get('kilit') !== {_kilit_token!r}) {{
+                    uK.searchParams.set('kilit', {_kilit_token!r});
+                    ust.location.replace(uK.toString());
+                }}
+            }}
+        }} catch (e) {{}}
+
+        const SURE_MS = 30 * 60 * 1000;
+        function ekranKilitle() {{
+            try {{
+                ust.sessionStorage.setItem('crm_ekran_kilitli', '1');
+                const u = new URL(ust.location.href);
+                u.searchParams.set('oturum', {_oturum_token!r});
+                u.searchParams.set('kilit', {_kilit_token!r});
+                ust.location.replace(u.toString());
+            }} catch (e) {{}}
+        }}
+        function sayacSifirla() {{
+            if (ust.__crmIdleTimer) ust.clearTimeout(ust.__crmIdleTimer);
+            ust.__crmIdleTimer = ust.setTimeout(ekranKilitle, SURE_MS);
+        }}
+        if (!ust.__crmIdleDinleyiciVar) {{
+            ust.__crmIdleDinleyiciVar = true;
+            ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll'].forEach(ev => {{
+                ust.document.addEventListener(ev, sayacSifirla, true);
+            }});
+        }}
+        sayacSifirla();
+    }})();
+    </script>
+    """,
+    height=0
+)
+
 
 
 @st.cache_resource
@@ -1177,7 +1273,12 @@ gorusulen_liste = [k for k in tum_kayitlar if k["durum"] == "Görüşüldü"]
 
 for k_adi, v_deg in [("aktif_ekran", "home"), ("secili_il", "Tümü"), ("secili_ilce", "Tümü"), ("secili_alt_klasor", "Tümü")]:
     if k_adi not in st.session_state:
-        st.session_state[k_adi] = v_deg
+        st.session_state[k_adi] = st.query_params.get(k_adi, v_deg)
+
+for _qp_k in ("aktif_ekran", "secili_il", "secili_ilce", "secili_alt_klasor"):
+    _mevcut_deger = str(st.session_state.get(_qp_k, ""))
+    if _mevcut_deger and st.query_params.get(_qp_k) != _mevcut_deger:
+        st.query_params[_qp_k] = _mevcut_deger
 
 
 
@@ -1533,10 +1634,36 @@ with st.sidebar.expander("💼 Kendi Firma / Hizmet Bilgim", expanded=(not bool(
     girilen_hizmet = st.text_area("Sunduğunuz Ürün / Hizmet:", value=mevcut_hizmet_metni, height=90, label_visibility="collapsed")
     if st.button("💾 Hizmet Bilgimi Kaydet", use_container_width=True):
         veri_h = {"place_id": "sabit_kendi_hizmetim", "firma_adi": "SABİT - KENDİ HİZMETİM", "kategori_basligi": "Sabit", "bolge": "Sabit", "il": "Sabit", "ilce": "Sabit", "alt_klasor": "Sabit", "telefon": "Yok", "email": "Yok", "adres": "Sabit", "web_sitesi": "", "enlem": None, "boylam": None, "durum": "SabitKonum", "notlar": girilen_hizmet.strip()}
+
+
         supabase.table("firmalar").upsert([veri_h], on_conflict="place_id").execute()
         st.success("Kaydedildi!")
         time.sleep(0.6)
         st.rerun()
+
+st.sidebar.divider()
+ot_c1, ot_c2 = st.sidebar.columns(2)
+if ot_c1.button("🔒 Ekranı Kilitle", use_container_width=True, key="btn_sidebar_kilitle"):
+    st.session_state["ekran_kilitli"] = True
+    st.query_params["kilit"] = _kilit_token
+    components.html("<script>try{window.parent.sessionStorage.setItem('crm_ekran_kilitli', '1');}catch(e){}</script>", height=0)
+    st.rerun()
+
+if ot_c2.button("🚪 Çıkış Yap", use_container_width=True, key="btn_sidebar_cikis"):
+    st.session_state["giris_yapildi"] = False
+    st.session_state["ekran_kilitli"] = False
+    for _sil_qp in ("oturum", "kilit", "aktif_ekran", "secili_il", "secili_ilce", "secili_alt_klasor"):
+        if _sil_qp in st.query_params:
+            del st.query_params[_sil_qp]
+    components.html(
+        "<script>try{window.parent.sessionStorage.removeItem('crm_oturum_aktif'); window.parent.sessionStorage.removeItem('crm_ekran_kilitli');}catch(e){}</script>",
+        height=0
+    )
+    st.rerun()
+
+
+
+
 # 10. PARÇA
 
 
