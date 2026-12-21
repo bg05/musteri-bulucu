@@ -1980,11 +1980,38 @@ st.markdown(
 )
 
 
-
-st.sidebar.title("🧭 CRM Menü")
-
 if AKTIF_DB_MODU == "YEREL":
     st.sidebar.warning("💻 **YEREL MOD AKTİF** (Çevrimdışı SQLite)")
+    st.markdown(
+        """
+        <style>
+        .yerel-mod-sabit-serit {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            z-index: 999999;
+            background: linear-gradient(90deg, #FACC15 0%, #FDE047 50%, #FACC15 100%);
+            color: #0F172A;
+            text-align: center;
+            font-family: 'Segoe UI', sans-serif;
+            font-size: 13.5px;
+            font-weight: 800;
+            padding: 7px 14px;
+            border-bottom: 2px solid #CA8A04;
+            box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
+            letter-spacing: 0.3px;
+        }
+        .stApp {
+            padding-top: 34px !important;
+        }
+        </style>
+        <div class="yerel-mod-sabit-serit">
+            ⚠️ DİKKAT: ŞU AN YEREL (ÇEVRİMDIŞI) MODDASINIZ — Yaptığınız değişiklikler buluta değil yerel diske kaydedilir.
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
 else:
     st.sidebar.caption("☁️ **Aktif Veritabanı:** Bulut (Supabase)")
 
