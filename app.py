@@ -1640,12 +1640,23 @@ def ai_ile_derin_firma_kesfet(il_adi, ilce_adi, semt_adi, sektor_adi, ozel_kelim
 
 
 @st.cache_data(ttl=60, show_spinner=False)
-def veritabanindan_tumunu_cek():
+def veritabanindan_tumunu_cek(db_modu="BULUT"):
     sabit_res = supabase.table("firmalar").select("*").in_("durum", ["SabitKonum", "AlarmAjanda"]).execute()
-    kayit_res = supabase.table("firmalar").select("*").not_.in_("durum", ["SabitKonum", "AlarmAjanda"]).order("olusturulma_tarihi", desc=True).limit(10000).execute()
-    return (sabit_res.data or []) + (kayit_res.data or [])
+    tum_diger = []
+    baslangic = 0
+    while True:
+        res_parca = supabase.table("firmalar").select("*").not_.in_("durum", ["SabitKonum", "AlarmAjanda"]).order("id", desc=True).limit(1000).execute()
+        veri_p = res_parca.data or []
+        if db_modu == "YEREL" or len(veri_p) < 1000:
+            tum_diger.extend(veri_p)
+            break
+        tum_diger.extend(veri_p)
+        baslangic += 1000
+        if baslangic >= 10000:
+            break
+    return (sabit_res.data or []) + tum_diger
 
-tum_kayitlar = veritabanindan_tumunu_cek()
+tum_kayitlar = veritabanindan_tumunu_cek(AKTIF_DB_MODU)
 
 
 
@@ -2269,8 +2280,18 @@ with st.sidebar.expander("🗄️ Veri Yedekleme & Geri Yükleme", expanded=Fals
                 try:
                     sb_kaynak = create_client(SUPABASE_URL, SUPABASE_KEY)
                     yerel_hedef = _YerelSQLiteClient("bulus_crm_yerel.db")
-                    tum_b_veri = sb_kaynak.table("firmalar").select("*").limit(10000).execute().data or []
+                    tum_b_veri = []
+                    ofset_b = 0
+                    while True:
+                        parca_b = sb_kaynak.table("firmalar").select("*").order("id", desc=False).range(ofset_b, ofset_b + 999).execute().data or []
+                        tum_b_veri.extend(parca_b)
+                        if len(parca_b) < 1000:
+                            break
+                        ofset_b += 1000
                     temiz_b = [{k: v for k, v in r.items() if k != "id"} for r in tum_b_veri if r.get("place_id")]
+
+                    
+                    
                     if temiz_b:
                         yerel_hedef.table("firmalar").upsert(temiz_b, on_conflict="place_id").execute()
                     st.cache_data.clear()
