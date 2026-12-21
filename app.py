@@ -1637,24 +1637,32 @@ def ai_ile_derin_firma_kesfet(il_adi, ilce_adi, semt_adi, sektor_adi, ozel_kelim
 
 
 # 9. PARÇA
-
-
 @st.cache_data(ttl=60, show_spinner=False)
 def veritabanindan_tumunu_cek(db_modu="BULUT"):
     sabit_res = supabase.table("firmalar").select("*").in_("durum", ["SabitKonum", "AlarmAjanda"]).execute()
     tum_diger = []
-    baslangic = 0
-    while True:
-        res_parca = supabase.table("firmalar").select("*").not_.in_("durum", ["SabitKonum", "AlarmAjanda"]).order("id", desc=True).limit(1000).execute()
-        veri_p = res_parca.data or []
-        if db_modu == "YEREL" or len(veri_p) < 1000:
+    if db_modu == "YEREL":
+        res_y = supabase.table("firmalar").select("*").not_.in_("durum", ["SabitKonum", "AlarmAjanda"]).order("id", desc=True).limit(10000).execute()
+        tum_diger = res_y.data or []
+    else:
+        baslangic = 0
+        while True:
+            res_parca = supabase.table("firmalar").select("*").not_.in_("durum", ["SabitKonum", "AlarmAjanda"]).order("id", desc=True).range(baslangic, baslangic + 999).execute()
+            veri_p = res_parca.data or []
             tum_diger.extend(veri_p)
-            break
-        tum_diger.extend(veri_p)
-        baslangic += 1000
-        if baslangic >= 10000:
-            break
-    return (sabit_res.data or []) + tum_diger
+            if len(veri_p) < 1000 or baslangic >= 9000:
+                break
+            baslangic += 1000
+
+    gorulen_id = set()
+    benzersiz_sonuc = []
+    for satir in (sabit_res.data or []) + tum_diger:
+        s_id = satir.get("id")
+        if s_id not in gorulen_id:
+            gorulen_id.add(s_id)
+            benzersiz_sonuc.append(satir)
+    return benzersiz_sonuc
+
 
 tum_kayitlar = veritabanindan_tumunu_cek(AKTIF_DB_MODU)
 
