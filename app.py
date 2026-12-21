@@ -1985,23 +1985,29 @@ if AKTIF_DB_MODU == "YEREL":
     st.markdown(
         """
         <style>
+
         .yerel-mod-sabit-serit {
             position: fixed;
             top: 0;
             left: 0;
             width: 100%;
             z-index: 999999;
-            background: linear-gradient(90deg, #FACC15 0%, #FDE047 50%, #FACC15 100%);
-            color: #0F172A;
+            background: rgba(250, 204, 21, 0.16);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            color: #FEF08A;
             text-align: center;
             font-family: 'Segoe UI', sans-serif;
-            font-size: 13.5px;
-            font-weight: 800;
-            padding: 7px 14px;
-            border-bottom: 2px solid #CA8A04;
-            box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
+            font-size: 13px;
+            font-weight: 600;
+            padding: 6px 14px;
+            border-bottom: 1px solid rgba(250, 204, 21, 0.45);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
             letter-spacing: 0.3px;
         }
+
+
+
         .stApp {
             padding-top: 34px !important;
         }
