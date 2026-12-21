@@ -552,36 +552,86 @@ if not st.session_state["giris_yapildi"]:
     st.stop()
        
 
-
-
 if st.session_state.get("ekran_kilitli"):
-    st.markdown("<div style='height: 40px;'></div>", unsafe_allow_html=True)
-    _, kilit_orta, _ = st.columns((1.6, 1.0, 1.6))
-    with kilit_orta:
+    st.markdown(
+        """
+        <style>
+        [data-testid="stAppViewContainer"],
+        [data-testid="stHeader"],
+        .stApp {
+            background-color: #1E222A !important;
+        }
+        div[data-testid="stColumn"]:has(.kurumsal-kilit-kutu) {
+            background: #0A1320 !important;
+            border: 1.5px solid #2B4568 !important;
+            border-radius: 16px !important;
+            padding: 32px 34px 40px 34px !important;
+            box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45) !important;
+        }
+        div[data-testid="stForm"] {
+            background-color: #0B1624 !important;
+            border: 1.5px solid #3A5D8A !important;
+            border-radius: 12px !important;
+            padding: 20px 22px !important;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35) !important;
+        }
+        div[data-testid="stForm"] input {
+            background-color: #132238 !important;
+            border: 1px solid #41689A !important;
+            color: #F8FAFC !important;
+            text-align: center !important;
+            font-size: 18px !important;
+            letter-spacing: 6px !important;
+        }
+        div[data-testid="stForm"] button[kind="primaryFormSubmit"],
+        div[data-testid="stFormSubmitButton"] button {
+            background: #132238 !important;
+            border: 1.5px solid #4B74A6 !important;
+            color: #F8FAFC !important;
+            font-weight: 700 !important;
+            border-radius: 8px !important;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35) !important;
+            transition: all 0.2s ease !important;
+        }
+        div[data-testid="stForm"] button[kind="primaryFormSubmit"]:hover,
+        div[data-testid="stFormSubmitButton"] button:hover {
+            background: #1B2F4B !important;
+            border-color: #7DD3FC !important;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True
+    )
+
+    st.markdown("<div style='height: 36px;'></div>", unsafe_allow_html=True)
+    _, kilit_dis_col, _ = st.columns((1.15, 1.7, 1.15))
+    with kilit_dis_col:
         st.markdown(
             """
-            <div style="background: linear-gradient(145deg, #0F172A 0%, #1E293B 100%); padding: 22px 20px 16px 20px; border-radius: 14px; border: 1.5px solid #00E5FF; box-shadow: 0 12px 28px rgba(0,0,0,0.45); text-align: center; margin-bottom: 12px;">
-                <div style="font-size: 36px;">🔐</div>
-                <div style="font-size: 19px; font-weight: 800; color: #FFFFFF; margin-top: 4px;">Ekran Kilitlendi</div>
-                <div style="font-size: 12px; color: #CBD5E1; margin-top: 4px;">Devam etmek için 4 haneli PIN kodunuzu girin</div>
+            <div class="kurumsal-kilit-kutu" style="text-align: center; padding: 6px 16px 20px 16px;">
+                <div style="font-size: 40px; margin-bottom: 6px;">🔐</div>
+                <div style="font-size: 24px; font-weight: 800; color: #F8FAFC; letter-spacing: 1.2px;">EKRAN KİLİTLENDİ</div>
+                <div style="font-size: 12.5px; color: #7DD3FC; margin-top: 6px;">Devam etmek için 4 haneli PIN kodunuzu girin</div>
             </div>
             """,
             unsafe_allow_html=True
         )
-        with st.form("crm_kilit_pin_form", border=True):
-            girilen_pin = st.text_input("🔢 4 Haneli PIN Kodu:", type="password", max_chars=4, placeholder="••••")
-            pin_gonder = st.form_submit_button("🔓 Kilidi Aç", type="primary", use_container_width=True)
-            if pin_gonder:
-                if girilen_pin == str(KILIT_PIN):
-                    st.session_state["ekran_kilitli"] = False
-                    if "kilit" in st.query_params:
-                        del st.query_params["kilit"]
-                    components.html("<script>try{window.parent.sessionStorage.removeItem('crm_ekran_kilitli');}catch(e){}</script>", height=0)
-                    st.rerun()
-                else:
-                    st.error("❌ Hatalı PIN kodu!")
-    st.stop()
 
+        _, kilit_ic_col, _ = st.columns((0.5, 1.8, 0.5))
+        with kilit_ic_col:
+            with st.form("crm_kilit_pin_form", border=True):
+                girilen_pin = st.text_input("🔢 4 Haneli PIN Kodu:", type="password", max_chars=4, placeholder="••••")
+                pin_gonder = st.form_submit_button("Kilidi Aç", type="primary", use_container_width=True)
+                if pin_gonder:
+                    if girilen_pin == str(KILIT_PIN):
+                        st.session_state["ekran_kilitli"] = False
+                        if "kilit" in st.query_params:
+                            del st.query_params["kilit"]
+                        components.html("<script>try{window.parent.sessionStorage.removeItem('crm_ekran_kilitli');}catch(e){}</script>", height=0)
+                        st.rerun()
+                    else:
+                        st.error("❌ Hatalı PIN kodu!")
+    st.stop()
 
 
 
