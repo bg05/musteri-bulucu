@@ -435,17 +435,26 @@ if not st.session_state["giris_yapildi"]:
     st.markdown(
         """
         <style>
+        [data-testid="stAppViewContainer"],
+        [data-testid="stHeader"],
+        .stApp {
+            background-color: #1E222A !important;
+        }
         div[data-testid="stVerticalBlockBorderWrapper"]:has(.kurumsal-dis-kutu),
         div[data-testid="stContainer"]:has(.kurumsal-dis-kutu),
         div[data-testid="stVerticalBlock"]:has(.kurumsal-dis-kutu) {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+        }
+        div[data-testid="stVerticalBlock"]:has(> div > div > .kurumsal-dis-kutu) {
             background: #0A1320 !important;
-            background-color: #0A1320 !important;
             border: 1.5px solid #2B4568 !important;
             border-radius: 16px !important;
-            padding: 30px 34px 34px 34px !important;
-            box-shadow: 0 18px 45px rgba(0, 0, 0, 0.55) !important;
+            padding: 28px 32px 32px 32px !important;
+            box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45) !important;
         }
-
         div[data-testid="stForm"] {
             background-color: #0B1624 !important;
             border: 1.5px solid #3A5D8A !important;
@@ -483,6 +492,7 @@ if not st.session_state["giris_yapildi"]:
         """,
         unsafe_allow_html=True
     )
+  
 
 
     st.markdown("<div style='height: 22px;'></div>", unsafe_allow_html=True)
