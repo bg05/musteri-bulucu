@@ -24,7 +24,7 @@ NTFY_KANAL = st.secrets.get("NTFY_KANAL", "").strip()
 VARSAYILAN_GIRIS_SIFRESI = st.secrets.get("GIRIS_SIFRESI", "123456")
 VARSAYILAN_KILIT_PIN = st.secrets.get("KILIT_PIN", "2580")
 GUVENLIK_SORUSU = "Dedenizin ismi nedir?"
-GUVENLIK_CEVABI = st.secrets.get("GUVENLIK_CEVABI", "BURAYA_DEDENIZIN_ISMINI_YAZIN")
+GUVENLIK_CEVABI = st.secrets.get("GUVENLIK_CEVABI", "kadir")
 
 
 
