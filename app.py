@@ -2393,29 +2393,97 @@ if st.session_state["aktif_ekran"] == "home":
 )
 
 
-
-
-    # Canlı Akan Dijital Saat Bileşeni
+    # Canlı Akan Dijital Saat Bileşeni (Kurumsal Gece Mavisi Tasarım)
     components.html(
         """
-        <div style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); color: #38bdf8; padding: 22px; border-radius: 14px; text-align: center; font-family: 'Segoe UI', sans-serif; box-shadow: 0 6px 18px rgba(0,0,0,0.25);">
-            <div id="canli-saat" style="font-size: 46px; font-weight: 800; letter-spacing: 3px;">--:--:--</div>
-            <div id="canli-tarih" style="font-size: 16px; color: #cbd5e1; margin-top: 6px;">Yükleniyor...</div>
+        <div style="
+            position: relative;
+            background: linear-gradient(145deg, #0A1320 0%, #111F33 55%, #162842 100%);
+            border: 1px solid rgba(125, 211, 252, 0.24);
+            border-radius: 14px;
+            padding: 20px 28px 18px 28px;
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+            overflow: hidden;
+        ">
+            <div style="
+                position: absolute;
+                top: 0; left: 18%; right: 18%; height: 2px;
+                background: linear-gradient(90deg, transparent 0%, rgba(125, 211, 252, 0.65) 50%, transparent 100%);
+            "></div>
+
+            <div style="display: flex; align-items: baseline; justify-content: center; gap: 4px; margin-bottom: 12px;">
+                <span id="canli-saat-dk" style="
+                    font-size: 50px;
+                    font-weight: 800;
+                    color: #F8FAFC;
+                    letter-spacing: 3px;
+                    line-height: 1;
+                    font-variant-numeric: tabular-nums;
+                    text-shadow: 0 2px 14px rgba(125, 211, 252, 0.18);
+                ">--:--</span>
+                <span id="canli-saniye" style="
+                    font-size: 23px;
+                    font-weight: 700;
+                    color: #7DD3FC;
+                    background: rgba(125, 211, 252, 0.10);
+                    border: 1px solid rgba(125, 211, 252, 0.22);
+                    padding: 3px 9px;
+                    border-radius: 7px;
+                    margin-left: 6px;
+                    letter-spacing: 1.5px;
+                    font-variant-numeric: tabular-nums;
+                ">--</span>
+            </div>
+
+            <div style="
+                border-top: 1px solid rgba(148, 163, 184, 0.14);
+                padding-top: 11px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 12px;
+                flex-wrap: wrap;
+            ">
+                <span id="canli-tarih" style="
+                    font-size: 14.5px;
+                    font-weight: 600;
+                    color: #CBD5E1;
+                    letter-spacing: 0.4px;
+                ">Yükleniyor...</span>
+                <span style="
+                    font-size: 11px;
+                    font-weight: 700;
+                    color: #7DD3FC;
+                    background: rgba(15, 23, 42, 0.75);
+                    border: 1px solid rgba(125, 211, 252, 0.2);
+                    padding: 2px 10px;
+                    border-radius: 999px;
+                    letter-spacing: 0.8px;
+                ">İSTANBUL • TR</span>
+            </div>
         </div>
         <script>
         function saatiGuncelle() {
             const simdi = new Date();
             const saatStr = simdi.toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul', hour12: false });
+            const parcalar = saatStr.split(':');
             const tarihStr = simdi.toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-            document.getElementById('canli-saat').innerText = saatStr;
-            document.getElementById('canli-tarih').innerText = tarihStr;
+            if (parcalar.length === 3) {
+                document.getElementById('canli-saat-dk').innerText = parcalar[0] + ':' + parcalar[1];
+                document.getElementById('canli-saniye').innerText = parcalar[2];
+            } else {
+                document.getElementById('canli-saat-dk').innerText = saatStr;
+            }
+            document.getElementById('canli-tarih').innerText = '📅 ' + tarihStr;
         }
         saatiGuncelle();
         setInterval(saatiGuncelle, 1000);
         </script>
         """,
-        height=135
+        height=145
     )
+
 
 
     sol_takvim_col, sag_alarm_col = st.columns((1.1, 1.3))
