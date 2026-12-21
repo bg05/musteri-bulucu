@@ -3449,46 +3449,92 @@ else:
         ])
 
         with tab_mukerrer:
-            st.info("Bu klasörde aynı firma adı ve ilçe bilgisine sahip tekrar eden kayıtları tarar; **notu ve yetkilisi dolu olan asıl kaydı koruyarak** fazlalık kopyaları temizler.")
-            if st.button("🔍 Bu Klasördeki Çift Kayıtları Tara", type="primary", key="btn_tab_mukerrer_tara"):
-                gorulen_anahtarlar = {}
-                silinecek_kopya_objeler = []
+            st.info("Aynı firma adına (veya aynı telefon numarasına) sahip kayıtları gruplayıp **yan yana tüm detaylarıyla** karşılaştırır; eksik veya fazla olan kopyayı siz seçerek güvenle silebilirsiniz.")
 
+            m_c1, m_c2 = st.columns((2.5, 1.5))
+            eslesme_kriteri = m_c1.radio(
+                "🔎 Eşleştirme Kriteri:",
+                ["🏢 Aynı / Benzer Firma Adı + İlçe", "📞 Aynı Telefon Numarası", "🏢 + 📞 İkisi Birden (En Kapsamlı)"],
+                index=2,
+                horizontal=True,
+                key="mukerrer_kriter_radio"
+            )
+            with m_c2:
+                st.write("")
+                tara_tiklandi = st.button("🔍 Çift & Benzer Kayıtları Tara", type="primary", use_container_width=True, key="btn_tab_mukerrer_tara")
+
+            if tara_tiklandi:
+                gruplar = {}
                 for kayit_item in filtrelenmis:
-                    pid_temiz = str(kayit_item.get("place_id") or "").strip()
-                    ad_ilce_anahtar = f"{ascii_normalize(kayit_item.get('firma_adi', ''))}_{ascii_normalize(kayit_item.get('ilce', ''))}"
-                    benzersiz_iz = ad_ilce_anahtar if len(ascii_normalize(kayit_item.get("firma_adi", ""))) >= 4 else pid_temiz
+                    anahtarlar = []
+                    temiz_ad_m = re.sub(r"\(.*?\)|\[.*?\]|ltd|şti|sti|san|tic|a\.ş|as", " ", ascii_normalize(kayit_item.get("firma_adi", "")))
+                    cekirdek_ad_m = re.sub(r"\s+", " ", temiz_ad_m).strip()
+                    ilce_m = ascii_normalize(kayit_item.get("ilce", ""))
+                    tel_rakam = re.sub(r"\D", "", str(kayit_item.get("telefon") or ""))[-10:]
 
-                    if benzersiz_iz in gorulen_anahtarlar:
-                        onceki = gorulen_anahtarlar[benzersiz_iz]
-                        if len(str(kayit_item.get("notlar") or "")) > len(str(onceki.get("notlar") or "")):
-                            silinecek_kopya_objeler.append(onceki)
-                            gorulen_anahtarlar[benzersiz_iz] = kayit_item
-                        else:
-                            silinecek_kopya_objeler.append(kayit_item)
-                    else:
-                        gorulen_anahtarlar[benzersiz_iz] = kayit_item
+                    if "Adı" in eslesme_kriteri or "İkisi" in eslesme_kriteri:
+                        if len(cekirdek_ad_m) >= 4:
+                            anahtarlar.append(f"AD:{cekirdek_ad_m[:24]}_{ilce_m}")
+                    if "Telefon" in eslesme_kriteri or "İkisi" in eslesme_kriteri:
+                        if len(tel_rakam) == 10 and not tel_rakam.startswith("444"):
+                            anahtarlar.append(f"TEL:{tel_rakam}")
 
-                st.session_state["tab_mukerrer_listesi"] = silinecek_kopya_objeler
+                    for ak_m in anahtarlar:
+                        gruplar.setdefault(ak_m, []).append(kayit_item)
 
-            bulunan_kopyalar = st.session_state.get("tab_mukerrer_listesi")
-            if bulunan_kopyalar is not None:
-                if not bulunan_kopyalar:
-                    st.success("✅ Bu klasörde hiç çift kayıt bulunmuyor!")
+                # Tekilleştirilmiş 2 veya daha fazla kaydı olan grupları oluştur
+                bulunan_gruplar = []
+                gorulen_grup_imzasi = set()
+                for g_key, g_liste in gruplar.items():
+                    if len(g_liste) >= 2:
+                        id_imza = tuple(sorted([x["id"] for x in g_liste]))
+                        if id_imza not in gorulen_grup_imzasi:
+                            gorulen_grup_imzasi.add(id_imza)
+                            bulunan_gruplar.append((g_key, g_liste))
+
+                st.session_state["mukerrer_karsilastirma_gruplari"] = bulunan_gruplar
+
+            karsilastirma_gruplari = st.session_state.get("mukerrer_karsilastirma_gruplari")
+            if karsilastirma_gruplari is not None:
+                if not karsilastirma_gruplari:
+                    st.success("✅ Seçilen kritere göre bu klasörde çift veya benzer kayıt bulunamadı!")
                 else:
-                    st.warning(f"⚠️ Toplam **{len(bulunan_kopyalar)}** adet mükerrer (çift) kayıt tespit edildi (Asıl kayıtlar korunacaktır):")
-                    with st.expander(f"📋 Silinecek Fazlalık Kopyaları İncele ({len(bulunan_kopyalar)} Adet)", expanded=False):
-                        for mk in bulunan_kopyalar[:100]:
-                            st.caption(f"• {mk.get('firma_adi')} — {mk.get('il')}/{mk.get('ilce')} | Tel: {mk.get('telefon')}")
+                    st.warning(f"⚠️ Toplam **{len(karsilastirma_gruplari)}** grupta çift / benzer kayıt tespit edildi. Aşağıdan detayları karşılaştırıp fazlalık olanı silebilirsiniz:")
+                    for g_idx, (g_baslik_kod, g_kayitlar) in enumerate(karsilastirma_gruplari, 1):
+                        neden_etiket = "📞 Aynı Telefon" if g_baslik_kod.startswith("TEL:") else "🏢 Benzer Firma Adı"
+                        with st.expander(f"🔎 Grup #{g_idx} — {g_kayitlar[0].get('firma_adi')} ({len(g_kayitlar)} Kayıt • {neden_etiket})", expanded=(g_idx <= 5)):
+                            sutunlar = st.columns(min(len(g_kayitlar), 3))
+                            for k_i, k_obj in enumerate(g_kayitlar):
+                                with sutunlar[k_i % len(sutunlar)]:
+                                    y_list_m, temiz_not_m = nottan_yetkilileri_ayir(k_obj.get("notlar"))
+                                    yetkili_ozet_m = ", ".join([f"{y.get('ad', '')} ({y.get('tel') or '-'})" for y in y_list_m]) if y_list_m else "Yok"
+                                    dolu_puan = (
+                                        (1 if k_obj.get("telefon") not in ("", "Yok", None) else 0) +
+                                        (1 if k_obj.get("web_sitesi") else 0) +
+                                        (2 if y_list_m else 0) +
+                                        (3 if temiz_not_m.strip() else 0)
+                                    )
+                                    rozet_renk = "#16A34A" if dolu_puan >= 3 else "#475569"
+                                    with st.container(border=True):
+                                        st.markdown(f"**#{k_i + 1} • {k_obj.get('firma_adi')}**")
+                                        st.caption(f"📍 {k_obj.get('il')}/{k_obj.get('ilce')} | 🏷️ {k_obj.get('alt_klasor') or 'Genel'}")
+                                        st.markdown(f"• **Tel:** `{k_obj.get('telefon') or 'Yok'}`")
+                                        st.markdown(f"• **Web:** `{k_obj.get('web_sitesi') or 'Yok'}`")
+                                        st.markdown(f"• **Adres:** {k_obj.get('adres') or '-'}")
+                                        st.markdown(f"• **Yetkili:** {yetkili_ozet_m}")
+                                        if temiz_not_m.strip():
+                                            st.info(f"📝 **Özel Not:** {temiz_not_m.strip()}")
+                                        else:
+                                            st.caption("📝 Özel Not: Yok")
 
-                    if st.button(f"🗑️ {len(bulunan_kopyalar)} Çift Kaydı Güvenle Temizle", type="primary", use_container_width=True, key="btn_tab_mukerrer_sil"):
-                        for mk_obj in bulunan_kopyalar:
-                            supabase.table("firmalar").delete().eq("id", mk_obj["id"]).execute()
-                        st.session_state.pop("tab_mukerrer_listesi", None)
-                        st.cache_data.clear()
-                        st.success(f"✅ {len(bulunan_kopyalar)} adet çift kayıt temizlendi, asıl kayıtlarınız korundu!")
-                        time.sleep(0.8)
-                        st.rerun()
+                                        if st.button(f"🗑️ #{k_i + 1}. Kaydı Sil", key=f"del_muk_{g_idx}_{k_obj['id']}", use_container_width=True):
+                                            supabase.table("firmalar").delete().eq("id", k_obj["id"]).execute()
+                                            st.session_state.pop("mukerrer_karsilastirma_gruplari", None)
+                                            st.cache_data.clear()
+                                            st.toast(f"✅ #{k_i + 1}. kayıt silindi!")
+                                            time.sleep(0.4)
+                                            st.rerun()
+
 
 
 
