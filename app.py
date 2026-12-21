@@ -2303,7 +2303,41 @@ with st.sidebar.expander("🗄️ Veri Yedekleme & Geri Yükleme", expanded=Fals
 
     st.divider()
     st.markdown("**🔄 Veritabanı Modu & Bulut ↔ Yerel Eşitleme**")
-    st.caption(f"Aktif Mod: **{'💻 YEREL (Offline)' if AKTIF_DB_MODU == 'YEREL' else '☁️ BULUT (Supabase)'}**")
+
+    if AKTIF_DB_MODU == "YEREL":
+        st.markdown(
+            """
+            <div style="
+                background: rgba(250, 204, 21, 0.14);
+                border: 1px solid rgba(250, 204, 21, 0.4);
+                color: #FEF08A;
+                font-size: 12.5px;
+                font-weight: 600;
+                padding: 5px 10px;
+                border-radius: 6px;
+                margin-bottom: 8px;
+            ">Aktif Mod: 💻 YEREL (Offline)</div>
+            """,
+            unsafe_allow_html=True
+        )
+    else:
+        st.markdown(
+            """
+            <div style="
+                background: rgba(34, 197, 94, 0.14);
+                border: 1px solid rgba(34, 197, 94, 0.35);
+                color: #86EFAC;
+                font-size: 12.5px;
+                font-weight: 600;
+                padding: 5px 10px;
+                border-radius: 6px;
+                margin-bottom: 8px;
+            ">Aktif Mod: ☁️ BULUT (Supabase)</div>
+            """,
+            unsafe_allow_html=True
+        )
+
+
 
     st.markdown(
         """
