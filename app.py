@@ -3509,14 +3509,18 @@ else:
                 gruplar = {}
                 for kayit_item in taranacak_muk_havuz:
                     anahtarlar = []
-                    temiz_ad_m = re.sub(r"\(.*?\)|\[.*?\]|ltd|şti|sti|san|tic|a\.ş|as", " ", ascii_normalize(kayit_item.get("firma_adi", "")))
-                    cekirdek_ad_m = re.sub(r"\s+", " ", temiz_ad_m).strip()
+                    ham_ad_m = str(kayit_item.get("firma_adi") or "")
+                    # ":" veya "-" sonrası gelen açıklama uzantılarını ayırıp asıl çekirdek ismi bul
+                    ana_govde_ad = re.split(r"[:|\-–—\(\[]", ham_ad_m)[0]
+                    temiz_ad_m = re.sub(r"\b(ltd|şti|sti|san|tic|a\.ş|as|ve|turizm|gıda|makina|makine|otomasyon|mühendislik)\b", " ", ascii_normalize(ana_govde_ad))
+                    kelimeler_m = [w for w in temiz_ad_m.split() if len(w) >= 2]
+                    cekirdek_kisa = " ".join(kelimeler_m[:2]).strip()
                     ilce_m = ascii_normalize(kayit_item.get("ilce", ""))
                     tel_rakam = re.sub(r"\D", "", str(kayit_item.get("telefon") or ""))[-10:]
 
                     if "Adı" in eslesme_kriteri or "İkisi" in eslesme_kriteri:
-                        if len(cekirdek_ad_m) >= 4:
-                            anahtarlar.append(f"AD:{cekirdek_ad_m[:24]}_{ilce_m}")
+                        if len(cekirdek_kisa) >= 4:
+                            anahtarlar.append(f"AD:{cekirdek_kisa}_{ilce_m}")
                     if "Telefon" in eslesme_kriteri or "İkisi" in eslesme_kriteri:
                         if len(tel_rakam) == 10 and not tel_rakam.startswith("444"):
                             anahtarlar.append(f"TEL:{tel_rakam}")
@@ -3549,10 +3553,11 @@ else:
                                 with sutunlar[k_i % len(sutunlar)]:
                                     y_list_m, temiz_not_m = nottan_yetkilileri_ayir(k_obj.get("notlar"))
                                     yetkili_ozet_m = ", ".join([f"{y.get('ad', '')} ({y.get('tel') or '-'})" for y in y_list_m]) if y_list_m else "Yok"
-                                    kl_etiket = "Kayıtlı Firmalar" if k_obj.get("durum") == "Kaydedildi" else ("Görüşülen Firmalar" if k_obj.get("durum") == "Görüşüldü" else k_obj.get("durum"))
+                                    ust_kl_ad = "📁 Kayıtlı Firmalar" if k_obj.get("durum") == "Kaydedildi" else ("🤝 Görüşülen Firmalar" if k_obj.get("durum") == "Görüşüldü" else f"🗂️ {k_obj.get('durum')}")
+                                    tam_klasor_yolu = f"{ust_kl_ad} > {k_obj.get('il')}/{k_obj.get('ilce')} > 🏷️ {k_obj.get('alt_klasor') or 'Genel'}"
                                     with st.container(border=True):
-                                        st.markdown(f"**#{k_i + 1} • {k_obj.get('firma_adi')}**")
-                                        st.caption(f"📂 {kl_etiket} | 📍 {k_obj.get('il')}/{k_obj.get('ilce')} | 🏷️ {k_obj.get('alt_klasor') or 'Genel'}")
+                                        st.markdown(f"**#{k_i + 1} • {k_obj.get('firma_adi')}** <span style='font-size:12px; color:#94A3B8;'>({k_obj.get('il')}/{k_obj.get('ilce')} | 🏷️ {k_obj.get('alt_klasor') or 'Genel'})</span>", unsafe_allow_html=True)
+                                        st.caption(f"Bulunduğu Klasör: **{tam_klasor_yolu}**")
                                         st.markdown(f"• **Tel:** `{k_obj.get('telefon') or 'Yok'}`")
                                         st.markdown(f"• **Web:** `{k_obj.get('web_sitesi') or 'Yok'}`")
                                         st.markdown(f"• **Adres:** {k_obj.get('adres') or '-'}")
@@ -3575,7 +3580,6 @@ else:
                                             st.toast(f"✅ #{k_i + 1}. kayıt silindi!")
                                             time.sleep(0.3)
                                             st.rerun()
-
 
 
 
