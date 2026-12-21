@@ -2406,47 +2406,6 @@ with st.sidebar.expander("🗄️ Veri Yedekleme & Geri Yükleme", expanded=Fals
                     st.error(f"Eşitleme hatası: {e_sy2}")
 
 
-    st.divider()
-    st.markdown("**🧹 Veritabanı Mükerrer (Çift) Kayıt Temizliği**")
-    if st.button("🔍 Çift Kayıtları Tara", use_container_width=True, key="btn_mukerrer_tara"):
-        tum_kontrol = veritabanindan_tumunu_cek(AKTIF_DB_MODU)
-        gorulen_anahtarlar = {}
-        silinecek_kopyalar = []
-
-        for kayit_item in tum_kontrol:
-            if kayit_item.get("durum") in ("SabitKonum", "AlarmAjanda", "SunumArsiv", "TeklifArsiv"):
-                continue
-            pid_temiz = str(kayit_item.get("place_id") or "").strip()
-            ad_ilce_anahtar = f"{ascii_normalize(kayit_item.get('firma_adi', ''))}_{ascii_normalize(kayit_item.get('ilce', ''))}"
-            benzersiz_iz = pid_temiz if pid_temiz else ad_ilce_anahtar
-
-            if benzersiz_iz in gorulen_anahtarlar:
-                onceki = gorulen_anahtarlar[benzersiz_iz]
-                if len(str(kayit_item.get("notlar") or "")) > len(str(onceki.get("notlar") or "")):
-                    silinecek_kopyalar.append(onceki["id"])
-                    gorulen_anahtarlar[benzersiz_iz] = kayit_item
-                else:
-                    silinecek_kopyalar.append(kayit_item["id"])
-            else:
-                gorulen_anahtarlar[benzersiz_iz] = kayit_item
-
-        st.session_state["bulunan_mukerrer_idler"] = silinecek_kopyalar
-        if silinecek_kopyalar:
-            st.warning(f"⚠️ Toplam **{len(silinecek_kopyalar)}** adet birebir aynı mükerrer (çift) kayıt tespit edildi!")
-        else:
-            st.success("✅ Veritabanınızda hiç çift kayıt bulunmuyor.")
-
-    if st.session_state.get("bulunan_mukerrer_idler"):
-        muk_idler = st.session_state["bulunan_mukerrer_idler"]
-        if st.button(f"🗑️ {len(muk_idler)} Çift Kaydı Güvenle Temizle", type="primary", use_container_width=True, key="btn_mukerrer_sil"):
-            for m_id in muk_idler:
-                supabase.table("firmalar").delete().eq("id", m_id).execute()
-            st.session_state.pop("bulunan_mukerrer_idler", None)
-            st.cache_data.clear()
-            st.success(f"✅ {len(muk_idler)} adet çift kayıt temizlendi, asıl kayıtlarınız korundu!")
-            time.sleep(0.8)
-            st.rerun()
-
 
 # 10. PARÇA
 
@@ -3478,13 +3437,62 @@ else:
     if not filtrelenmis:
         st.info("Bu klasörde firma bulunamadı.")
     else:
-        tab_liste, tab_ai_ele, tab_tasi, tab_sil, tab_rota = st.tabs([
+
+
+        tab_liste, tab_ai_ele, tab_tasi, tab_sil, tab_rota, tab_mukerrer = st.tabs([
             f"📋 Firma Listesi ({len(filtrelenmis)})",
             "🤖 Toplu AI Süzgeci",
             "📂 Klasöre Taşı",
             "🗑️ Toplu Silme",
-            "🗺️ Akıllı Rota Haritası"
+            "🗺️ Akıllı Rota Haritası",
+            "🧹 Çift Kayıt Temizliği"
         ])
+
+        with tab_mukerrer:
+            st.info("Bu klasörde aynı firma adı ve ilçe bilgisine sahip tekrar eden kayıtları tarar; **notu ve yetkilisi dolu olan asıl kaydı koruyarak** fazlalık kopyaları temizler.")
+            if st.button("🔍 Bu Klasördeki Çift Kayıtları Tara", type="primary", key="btn_tab_mukerrer_tara"):
+                gorulen_anahtarlar = {}
+                silinecek_kopya_objeler = []
+
+                for kayit_item in filtrelenmis:
+                    pid_temiz = str(kayit_item.get("place_id") or "").strip()
+                    ad_ilce_anahtar = f"{ascii_normalize(kayit_item.get('firma_adi', ''))}_{ascii_normalize(kayit_item.get('ilce', ''))}"
+                    benzersiz_iz = ad_ilce_anahtar if len(ascii_normalize(kayit_item.get("firma_adi", ""))) >= 4 else pid_temiz
+
+                    if benzersiz_iz in gorulen_anahtarlar:
+                        onceki = gorulen_anahtarlar[benzersiz_iz]
+                        if len(str(kayit_item.get("notlar") or "")) > len(str(onceki.get("notlar") or "")):
+                            silinecek_kopya_objeler.append(onceki)
+                            gorulen_anahtarlar[benzersiz_iz] = kayit_item
+                        else:
+                            silinecek_kopya_objeler.append(kayit_item)
+                    else:
+                        gorulen_anahtarlar[benzersiz_iz] = kayit_item
+
+                st.session_state["tab_mukerrer_listesi"] = silinecek_kopya_objeler
+
+            bulunan_kopyalar = st.session_state.get("tab_mukerrer_listesi")
+            if bulunan_kopyalar is not None:
+                if not bulunan_kopyalar:
+                    st.success("✅ Bu klasörde hiç çift kayıt bulunmuyor!")
+                else:
+                    st.warning(f"⚠️ Toplam **{len(bulunan_kopyalar)}** adet mükerrer (çift) kayıt tespit edildi (Asıl kayıtlar korunacaktır):")
+                    with st.expander(f"📋 Silinecek Fazlalık Kopyaları İncele ({len(bulunan_kopyalar)} Adet)", expanded=False):
+                        for mk in bulunan_kopyalar[:100]:
+                            st.caption(f"• {mk.get('firma_adi')} — {mk.get('il')}/{mk.get('ilce')} | Tel: {mk.get('telefon')}")
+
+                    if st.button(f"🗑️ {len(bulunan_kopyalar)} Çift Kaydı Güvenle Temizle", type="primary", use_container_width=True, key="btn_tab_mukerrer_sil"):
+                        for mk_obj in bulunan_kopyalar:
+                            supabase.table("firmalar").delete().eq("id", mk_obj["id"]).execute()
+                        st.session_state.pop("tab_mukerrer_listesi", None)
+                        st.cache_data.clear()
+                        st.success(f"✅ {len(bulunan_kopyalar)} adet çift kayıt temizlendi, asıl kayıtlarınız korundu!")
+                        time.sleep(0.8)
+                        st.rerun()
+
+
+
+
 # 15. PARÇA
         with tab_ai_ele:
             hedef_eleme_klasoru = st.selectbox("Uygun Olmayan Firmalar Hangi Ana Klasöre Taşınsın?", ozel_ana_klasorler, key="ai_ele_hedef_kl")
