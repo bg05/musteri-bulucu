@@ -514,20 +514,19 @@ if not st.session_state["giris_yapildi"]:
                     else:
                         st.error("❌ Hatalı şifre!")
 
-            with st.expander("🛠️ Şifre / PIN Oluştur veya Değiştir", expanded=False):
+
+
+            with st.expander("🛠️ Giriş Şifresi Oluştur / Sıfırla", expanded=False):
                 st.caption(f"❓ **Güvenlik Sorusu:** {GUVENLIK_SORUSU}")
                 with st.form("crm_sifre_yenile_form", border=False):
                     soru_cevap_inp = st.text_input("Güvenlik Cevabınız:", type="password", placeholder="Cevabınızı yazın...")
                     yeni_sifre_inp = st.text_input("Yeni Giriş Şifreniz:", type="password", placeholder="En az 4 karakter")
-                    yeni_pin_inp = st.text_input("Yeni 4 Haneli Kilit PIN'iniz:", type="password", max_chars=4, placeholder="4 haneli rakam")
-                    kaydet_guv_btn = st.form_submit_button("💾 Yeni Şifre & PIN Kaydet", use_container_width=True)
+                    kaydet_guv_btn = st.form_submit_button("💾 Yeni Giriş Şifresini Kaydet", use_container_width=True)
                     if kaydet_guv_btn:
                         if soru_cevap_inp.strip().lower() != str(GUVENLIK_CEVABI).strip().lower():
                             st.error("❌ Güvenlik sorusu cevabı hatalı!")
                         elif len(yeni_sifre_inp.strip()) < 4:
                             st.warning("⚠️ Giriş şifresi en az 4 karakter olmalıdır.")
-                        elif not (yeni_pin_inp.strip().isdigit() and len(yeni_pin_inp.strip()) == 4):
-                            st.warning("⚠️ Kilit PIN kodu tam olarak 4 rakamdan oluşmalıdır.")
                         else:
                             sb_g_kayit = create_client(SUPABASE_URL, SUPABASE_KEY)
                             veri_guv = {
@@ -545,12 +544,17 @@ if not st.session_state["giris_yapildi"]:
                                 "enlem": None,
                                 "boylam": None,
                                 "durum": "SabitKonum",
-                                "notlar": f"{yeni_sifre_inp.strip()}|{yeni_pin_inp.strip()}"
+                                "notlar": f"{yeni_sifre_inp.strip()}|{KILIT_PIN}"
                             }
                             sb_g_kayit.table("firmalar").upsert([veri_guv], on_conflict="place_id").execute()
-                            st.success("✅ Yeni şifreniz ve 4 haneli PIN kodunuz buluta kaydedildi! Yukarıdan giriş yapabilirsiniz.")
+                            st.success("✅ Yeni giriş şifreniz buluta kaydedildi! Yukarıdan giriş yapabilirsiniz.")
     st.stop()
-       
+
+
+
+
+
+            
 
 if st.session_state.get("ekran_kilitli"):
     st.markdown(
@@ -619,18 +623,39 @@ if st.session_state.get("ekran_kilitli"):
 
         _, kilit_ic_col, _ = st.columns((0.5, 1.8, 0.5))
         with kilit_ic_col:
+            
+            
+            if "pin_kilit_hata_sayaci" not in st.session_state:
+                st.session_state["pin_kilit_hata_sayaci"] = 0
+
             with st.form("crm_kilit_pin_form", border=True):
                 girilen_pin = st.text_input("🔢 4 Haneli PIN Kodu:", type="password", max_chars=4, placeholder="••••")
                 pin_gonder = st.form_submit_button("Kilidi Aç", type="primary", use_container_width=True)
                 if pin_gonder:
                     if girilen_pin == str(KILIT_PIN):
+                        st.session_state["pin_kilit_hata_sayaci"] = 0
                         st.session_state["ekran_kilitli"] = False
                         if "kilit" in st.query_params:
                             del st.query_params["kilit"]
                         components.html("<script>try{window.parent.sessionStorage.removeItem('crm_ekran_kilitli');}catch(e){}</script>", height=0)
                         st.rerun()
                     else:
-                        st.error("❌ Hatalı PIN kodu!")
+                        st.session_state["pin_kilit_hata_sayaci"] += 1
+                        kalan_hak = 5 - st.session_state["pin_kilit_hata_sayaci"]
+                        if kalan_hak <= 0:
+                            st.session_state["pin_kilit_hata_sayaci"] = 0
+                            st.session_state["giris_yapildi"] = False
+                            st.session_state["ekran_kilitli"] = False
+                            for _sil_qp in ("oturum", "kilit", "aktif_ekran", "secili_il", "secili_ilce", "secili_alt_klasor"):
+                                if _sil_qp in st.query_params:
+                                    del st.query_params[_sil_qp]
+                            components.html("<script>try{window.parent.sessionStorage.removeItem('crm_oturum_aktif'); window.parent.sessionStorage.removeItem('crm_ekran_kilitli');}catch(e){}</script>", height=0)
+                            st.rerun()
+                        else:
+                            st.error(f"❌ Hatalı PIN kodu! Kalan deneme hakkınız: {kalan_hak}")
+            
+            
+
     st.stop()
 
 
@@ -1841,6 +1866,64 @@ with st.sidebar.expander("💼 Kendi Firma / Hizmet Bilgim", expanded=(not bool(
         st.rerun()
 
 st.sidebar.divider()
+with st.sidebar.expander("🔐 Kilit PIN Kodu Değiştir", expanded=False):
+    st.caption(f"❓ **Güvenlik Sorusu:** {GUVENLIK_SORUSU}")
+    if "ic_pin_hata_sayaci" not in st.session_state:
+        st.session_state["ic_pin_hata_sayaci"] = 0
+
+    with st.form("sidebar_pin_degistir_form", border=False):
+        ic_giris_sifre_inp = st.text_input("🔑 Mevcut Giriş Şifreniz:", type="password", placeholder="Giriş şifreniz...")
+        ic_guv_cevap_inp = st.text_input("🛡️ Güvenlik Sorusu Cevabı:", type="password", placeholder="Cevabınız...")
+        ic_yeni_pin_inp = st.text_input("🔢 Yeni 4 Haneli PIN:", type="password", max_chars=4, placeholder="4 haneli rakam")
+        ic_pin_kaydet_btn = st.form_submit_button("💾 Yeni PIN Kodunu Kaydet", use_container_width=True)
+
+        if ic_pin_kaydet_btn:
+            sifre_dogru = (ic_giris_sifre_inp == str(GIRIS_SIFRESI))
+            cevap_dogru = (ic_guv_cevap_inp.strip().lower() == str(GUVENLIK_CEVABI).strip().lower())
+
+            if not sifre_dogru or not cevap_dogru:
+                st.session_state["ic_pin_hata_sayaci"] += 1
+                kalan_ic_hak = 5 - st.session_state["ic_pin_hata_sayaci"]
+                if kalan_ic_hak <= 0:
+                    st.session_state["ic_pin_hata_sayaci"] = 0
+                    st.session_state["giris_yapildi"] = False
+                    st.session_state["ekran_kilitli"] = False
+                    for _sil_qp in ("oturum", "kilit", "aktif_ekran", "secili_il", "secili_ilce", "secili_alt_klasor"):
+                        if _sil_qp in st.query_params:
+                            del st.query_params[_sil_qp]
+                    components.html(
+                        "<script>try{window.parent.sessionStorage.removeItem('crm_oturum_aktif'); window.parent.sessionStorage.removeItem('crm_ekran_kilitli');}catch(e){}</script>",
+                        height=0
+                    )
+                    st.rerun()
+                else:
+                    st.error(f"❌ Giriş şifresi veya güvenlik cevabı hatalı! Kalan hak: {kalan_ic_hak}")
+            elif not (ic_yeni_pin_inp.strip().isdigit() and len(ic_yeni_pin_inp.strip()) == 4):
+                st.warning("⚠️ Yeni PIN kodu tam olarak 4 rakamdan oluşmalıdır.")
+            else:
+                st.session_state["ic_pin_hata_sayaci"] = 0
+                veri_pin_guncel = {
+                    "place_id": "sabit_guvenlik_ayarlari",
+                    "firma_adi": "SABİT - GÜVENLİK AYARLARI",
+                    "kategori_basligi": "Sabit",
+                    "bolge": "Sabit",
+                    "il": "Sabit",
+                    "ilce": "Sabit",
+                    "alt_klasor": "Sabit",
+                    "telefon": "Yok",
+                    "email": "Yok",
+                    "adres": "Sabit",
+                    "web_sitesi": "",
+                    "enlem": None,
+                    "boylam": None,
+                    "durum": "SabitKonum",
+                    "notlar": f"{GIRIS_SIFRESI}|{ic_yeni_pin_inp.strip()}"
+                }
+                supabase.table("firmalar").upsert([veri_pin_guncel], on_conflict="place_id").execute()
+                st.success("✅ Yeni 4 haneli kilit PIN kodunuz buluta kaydedildi!")
+                time.sleep(0.8)
+                st.rerun()
+
 ot_c1, ot_c2 = st.sidebar.columns(2)
 if ot_c1.button("🔒 Ekranı Kilitle", use_container_width=True, key="btn_sidebar_kilitle"):
     st.session_state["ekran_kilitli"] = True
