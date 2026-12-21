@@ -435,21 +435,17 @@ if not st.session_state["giris_yapildi"]:
     st.markdown(
         """
         <style>
-        [data-testid="stAppViewContainer"],
-        [data-testid="stHeader"],
-        .stApp {
-            background-color: #0D1B2A !important;
-        }
-
         div[data-testid="stVerticalBlockBorderWrapper"]:has(.kurumsal-dis-kutu),
         div[data-testid="stContainer"]:has(.kurumsal-dis-kutu),
-        div[data-testid="stVerticalBlock"]:has(> div > div > .kurumsal-dis-kutu) {
-            background: linear-gradient(160deg, #0D1B2A 0%, #15253B 55%, #1B2F4B 100%) !important;
-            border: 1.5px solid #385982 !important;
+        div[data-testid="stVerticalBlock"]:has(.kurumsal-dis-kutu) {
+            background: #0A1320 !important;
+            background-color: #0A1320 !important;
+            border: 1.5px solid #2B4568 !important;
             border-radius: 16px !important;
             padding: 30px 34px 34px 34px !important;
             box-shadow: 0 18px 45px rgba(0, 0, 0, 0.55) !important;
         }
+
         div[data-testid="stForm"] {
             background-color: #0B1624 !important;
             border: 1.5px solid #3A5D8A !important;
