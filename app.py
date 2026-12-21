@@ -1949,6 +1949,8 @@ with st.sidebar.expander("🗄️ Veri Yedekleme & Geri Yükleme", expanded=Fals
     st.caption("Tüm firmalar, yetkililer, notlar, alarmlar, sunum ve imzalı teklif arşivlerinizi bilgisayarınıza yedekleyin.")
     import io as _io_yedek
 
+
+
     def _tam_yedek_hazirla():
         res_yd = supabase.table("firmalar").select("*").order("id", desc=False).execute()
         kayitlar_yd = res_yd.data or []
@@ -1959,20 +1961,17 @@ with st.sidebar.expander("🗄️ Veri Yedekleme & Geri Yükleme", expanded=Fals
             "veriler": kayitlar_yd
         }, ensure_ascii=False, indent=2)
 
-        excel_buf = _io_yedek.BytesIO()
         df_yd = pd.DataFrame(kayitlar_yd) if kayitlar_yd else pd.DataFrame()
-        with pd.ExcelWriter(excel_buf, engine="openpyxl") as writer:
-            df_yd.to_excel(writer, index=False, sheet_name="Tum_Veriler")
-        excel_buf.seek(0)
-        return tarih_etiket, json_metin.encode("utf-8"), excel_buf.getvalue()
+        csv_bytes = df_yd.to_csv(index=False, sep=";").encode("utf-8-sig")
+        return tarih_etiket, json_metin.encode("utf-8"), csv_bytes
 
     if st.button("🔄 Yedek Dosyalarını Hazırla", use_container_width=True, key="btn_yedek_hazirla"):
         with st.spinner("Tüm veritabanı paketleniyor..."):
-            t_etk, j_bytes, x_bytes = _tam_yedek_hazirla()
-            st.session_state["hazir_yedek_paket"] = (t_etk, j_bytes, x_bytes)
+            t_etk, j_bytes, c_bytes = _tam_yedek_hazirla()
+            st.session_state["hazir_yedek_paket"] = (t_etk, j_bytes, c_bytes)
 
     if st.session_state.get("hazir_yedek_paket"):
-        y_tarih, y_json, y_xlsx = st.session_state["hazir_yedek_paket"]
+        y_tarih, y_json, y_csv = st.session_state["hazir_yedek_paket"]
         st.download_button(
             label="📥 Tam Yedek İndir (.json)",
             data=y_json,
@@ -1983,13 +1982,17 @@ with st.sidebar.expander("🗄️ Veri Yedekleme & Geri Yükleme", expanded=Fals
             key="dl_yedek_json"
         )
         st.download_button(
-            label="📊 Excel Tablosu İndir (.xlsx)",
-            data=y_xlsx,
-            file_name=f"Bulus_CRM_Excel_{y_tarih}.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            label="📊 Excel Tablosu İndir (.csv)",
+            data=y_csv,
+            file_name=f"Bulus_CRM_Excel_{y_tarih}.csv",
+            mime="text/csv",
             use_container_width=True,
-            key="dl_yedek_xlsx"
+            key="dl_yedek_csv"
         )
+
+
+
+
 
     st.divider()
     yuklenen_yedek_dosya = st.file_uploader("📤 Yedekten Geri Yükle (.json):", type=["json"], key="upl_yedek_json")
