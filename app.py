@@ -431,11 +431,13 @@ if not st.session_state["giris_yapildi"]:
     else:
         giris_logo_html = '<div style="font-size: 44px; margin-bottom: 10px;">🏢</div>'
 
+   
     st.markdown(
         """
         <style>
         div[data-testid="stVerticalBlockBorderWrapper"]:has(.kurumsal-dis-kutu),
-        div[data-testid="stContainer"]:has(.kurumsal-dis-kutu) {
+        div[data-testid="stContainer"]:has(.kurumsal-dis-kutu),
+        div[data-testid="stVerticalBlock"]:has(> div > div > .kurumsal-dis-kutu) {
             background: linear-gradient(160deg, #0D1B2A 0%, #15253B 55%, #1B2F4B 100%) !important;
             border: 1.5px solid #385982 !important;
             border-radius: 16px !important;
@@ -454,13 +456,20 @@ if not st.session_state["giris_yapildi"]:
             border: 1px solid #41689A !important;
             color: #F8FAFC !important;
         }
-        div[data-testid="stForm"] button[kind="primaryFormSubmit"] {
-            background: linear-gradient(90deg, #1D4ED8 0%, #2563EB 100%) !important;
-            border: 1px solid #60A5FA !important;
-            color: #FFFFFF !important;
+        div[data-testid="stForm"] button[kind="primaryFormSubmit"],
+        div[data-testid="stFormSubmitButton"] button {
+            background: #132238 !important;
+            border: 1.5px solid #4B74A6 !important;
+            color: #F8FAFC !important;
             font-weight: 700 !important;
             border-radius: 8px !important;
-            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35) !important;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35) !important;
+            transition: all 0.2s ease !important;
+        }
+        div[data-testid="stForm"] button[kind="primaryFormSubmit"]:hover,
+        div[data-testid="stFormSubmitButton"] button:hover {
+            background: #1B2F4B !important;
+            border-color: #7DD3FC !important;
         }
         div[data-testid="stExpander"] {
             background-color: #0B1624 !important;
