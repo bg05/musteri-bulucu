@@ -2982,13 +2982,11 @@ if st.session_state["aktif_ekran"] == "home":
                     "notlar": yeni_tam_icerik
                 }
                 supabase.table("firmalar").upsert([veri_nd], on_conflict="place_id").execute()
+                st.cache_data.clear()
                 st.session_state["nd_panel_acik"] = True
                 st.session_state["nd_aktif_place_id"] = sk_place_id
                 st.session_state[duzenleme_key] = False
                 st.rerun()
-
-
-
 
 
 
