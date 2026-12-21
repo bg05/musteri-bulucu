@@ -4021,7 +4021,7 @@ else:
                     ana_key = f"ana_rota_chk_{firma['id']}"
                     if ana_key not in st.session_state:
                         st.session_state[ana_key] = (firma["id"] in st.session_state["rota_havuzu_idleri"])
-                    if st.checkbox("🗺️ Rotaya Seç", key=ana_key):
+                    if st.checkbox("🗺️ Rota", key=ana_key):
                         st.session_state["rota_havuzu_idleri"].add(firma["id"])
                     else:
                         st.session_state["rota_havuzu_idleri"].discard(firma["id"])
@@ -4029,7 +4029,7 @@ else:
                     s_chk_k = f"ana_sunum_chk_{firma['id']}"
                     st.session_state[s_chk_k] = (firma["id"] in kalici_sunum_set)
                     st.checkbox(
-                        "🎯 Sunuma Seç",
+                        "🎯 Sunum",
                         key=s_chk_k,
                         on_change=_havuz_tick_degisti,
                         args=(firma["id"], "sabit_havuz_sunum", s_chk_k)
@@ -4038,22 +4038,17 @@ else:
                     t_chk_k = f"ana_teklif_chk_{firma['id']}"
                     st.session_state[t_chk_k] = (firma["id"] in kalici_teklif_set)
                     st.checkbox(
-                        "💰 Teklife Seç",
+                        "💰 Teklif",
                         key=t_chk_k,
                         on_change=_havuz_tick_degisti,
                         args=(firma["id"], "sabit_havuz_teklif", t_chk_k)
                     )
 
-
-
-
-
-                    gor_etiket = "✅ Görüşüldü" if gorusuldu_mu else "Görüşüldü İşaretle"
+                    gor_etiket = "✅ Görüşüldü" if gorusuldu_mu else "Görüşüldü"
                     yeni_gor_durum = st.checkbox(gor_etiket, value=gorusuldu_mu, key=f"gor_chk_{firma['id']}")
                     if yeni_gor_durum != gorusuldu_mu:
                         supabase.table("firmalar").update({"durum": "Görüşüldü" if yeni_gor_durum else "Kaydedildi"}).eq("id", firma["id"]).execute()
                         st.rerun()
-
 
 
 
