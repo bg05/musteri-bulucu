@@ -3528,12 +3528,19 @@ else:
                                             st.caption("📝 Özel Not: Yok")
 
                                         if st.button(f"🗑️ #{k_i + 1}. Kaydı Sil", key=f"del_muk_{g_idx}_{k_obj['id']}", use_container_width=True):
-                                            supabase.table("firmalar").delete().eq("id", k_obj["id"]).execute()
-                                            st.session_state.pop("mukerrer_karsilastirma_gruplari", None)
+                                            silinen_id = k_obj["id"]
+                                            supabase.table("firmalar").delete().eq("id", silinen_id).execute()
+                                            guncel_gruplar = []
+                                            for grp_kod, grp_list in st.session_state.get("mukerrer_karsilastirma_gruplari", []):
+                                                kalan_uyeler = [u for u in grp_list if u["id"] != silinen_id]
+                                                if len(kalan_uyeler) >= 2:
+                                                    guncel_gruplar.append((grp_kod, kalan_uyeler))
+                                            st.session_state["mukerrer_karsilastirma_gruplari"] = guncel_gruplar
                                             st.cache_data.clear()
                                             st.toast(f"✅ #{k_i + 1}. kayıt silindi!")
-                                            time.sleep(0.4)
+                                            time.sleep(0.3)
                                             st.rerun()
+
 
 
 
