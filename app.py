@@ -11,14 +11,211 @@ from datetime import datetime, timedelta
 import streamlit.components.v1 as components
 import textwrap
 
-SUPABASE_URL = st.secrets["SUPABASE_URL"]
-SUPABASE_KEY = st.secrets["SUPABASE_KEY"]
-GEMINI_API_KEY = st.secrets["GEMINI_API_KEY"]
-SERPER_KEYS_RAW = st.secrets["SERPER_API_KEY"]
-SERPER_KEYS = [k.strip() for k in SERPER_KEYS_RAW.split(",") if k.strip()]
-OPENROUTER_API_KEY = st.secrets.get("OPENROUTER_API_KEY", "").strip()
-GROQ_API_KEY = st.secrets.get("GROQ_API_KEY", "").strip()
-NTFY_KANAL = st.secrets.get("NTFY_KANAL", "").strip()
+
+
+try:
+    SUPABASE_URL = st.secrets.get("SUPABASE_URL", "")
+    SUPABASE_KEY = st.secrets.get("SUPABASE_KEY", "")
+    GEMINI_API_KEY = st.secrets.get("GEMINI_API_KEY", "")
+    SERPER_KEYS_RAW = st.secrets.get("SERPER_API_KEY", "")
+    SERPER_KEYS = [k.strip() for k in SERPER_KEYS_RAW.split(",") if k.strip()]
+    OPENROUTER_API_KEY = st.secrets.get("OPENROUTER_API_KEY", "").strip()
+    GROQ_API_KEY = st.secrets.get("GROQ_API_KEY", "").strip()
+    NTFY_KANAL = st.secrets.get("NTFY_KANAL", "").strip()
+except Exception:
+    SUPABASE_URL, SUPABASE_KEY, GEMINI_API_KEY = "", "", ""
+    SERPER_KEYS, OPENROUTER_API_KEY, GROQ_API_KEY, NTFY_KANAL = [], "", "", ""
+
+class _YerelSQLiteClient:
+    def __init__(self, db_yolu="bulus_crm_yerel.db"):
+        import sqlite3
+        self.db_yolu = db_yolu
+        conn = sqlite3.connect(self.db_yolu)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS firmalar (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                place_id TEXT UNIQUE,
+                firma_adi TEXT,
+                kategori_basligi TEXT,
+                bolge TEXT,
+                il TEXT,
+                ilce TEXT,
+                alt_klasor TEXT,
+                telefon TEXT,
+                email TEXT,
+                adres TEXT,
+                web_sitesi TEXT,
+                enlem REAL,
+                boylam REAL,
+                durum TEXT,
+                notlar TEXT,
+                olusturulma_tarihi TEXT DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        conn.commit()
+        conn.close()
+
+    def table(self, tablo_adi):
+        return _YerelSQLiteSorgu(self.db_yolu)
+
+class _YerelSQLiteSorgu:
+    def __init__(self, db_yolu):
+        self.db_yolu = db_yolu
+        self._islem = "select"
+        self._filtreler = []
+        self._siralama = None
+        self._limit_val = None
+        self._veri = None
+
+    def select(self, *args, **kwargs):
+        self._islem = "select"
+        return self
+
+    def eq(self, col, val):
+        self._filtreler.append(("=", col, val))
+        return self
+
+    def ilike(self, col, val):
+        self._filtreler.append(("LIKE", col, val))
+        return self
+
+    def in_(self, col, vals):
+        self._filtreler.append(("IN", col, list(vals)))
+        return self
+
+    @property
+    def not_(self):
+        return _YerelNotSarmalayici(self)
+
+    def order(self, col, desc=False):
+        self._siralama = (col, desc)
+        return self
+
+    def limit(self, n):
+        self._limit_val = n
+        return self
+
+    def insert(self, kayitlar):
+        self._islem = "insert"
+        self._veri = kayitlar if isinstance(kayitlar, list) else [kayitlar]
+        return self
+
+    def upsert(self, kayitlar, on_conflict="place_id", ignore_duplicates=False):
+        self._islem = "upsert"
+        self._veri = kayitlar if isinstance(kayitlar, list) else [kayitlar]
+        self._ignore = ignore_duplicates
+        return self
+
+    def update(self, guncel_dict):
+        self._islem = "update"
+        self._veri = guncel_dict
+        return self
+
+    def delete(self):
+        self._islem = "delete"
+        return self
+
+    def execute(self):
+        import sqlite3
+        conn = sqlite3.connect(self.db_yolu)
+        conn.row_factory = sqlite3.Row
+        cur = conn.cursor()
+
+        class _Sonuc:
+            def __init__(self, d):
+                self.data = d
+
+        if self._islem == "select":
+            sql = "SELECT * FROM firmalar"
+            params = []
+            if self._filtreler:
+                kosullar = []
+                for op, col, val in self._filtreler:
+                    if op in ("=", "LIKE"):
+                        kosullar.append(f"{col} {op} ?")
+                        params.append(val)
+                    elif op == "IN":
+                        if not val:
+                            kosullar.append("1=0")
+                        else:
+                            kosullar.append(f"{col} IN ({','.join(['?']*len(val))})")
+                            params.extend(val)
+                    elif op == "NOT IN":
+                        if val:
+                            kosullar.append(f"({col} IS NULL OR {col} NOT IN ({','.join(['?']*len(val))}))")
+                            params.extend(val)
+                sql += " WHERE " + " AND ".join(kosullar)
+            if self._siralama:
+                col, is_desc = self._siralama
+                sql += f" ORDER BY {col} {'DESC' if is_desc else 'ASC'}"
+            if self._limit_val:
+                sql += f" LIMIT {int(self._limit_val)}"
+            rows = [dict(r) for r in cur.execute(sql, params).fetchall()]
+            conn.close()
+            return _Sonuc(rows)
+
+        elif self._islem in ("insert", "upsert"):
+            eklenenler = []
+            for item in self._veri:
+                cols = [k for k in item.keys() if k != "id"]
+                vals = [item[k] for k in cols]
+                if self._islem == "insert" or getattr(self, "_ignore", False):
+                    sql = f"INSERT OR IGNORE INTO firmalar ({','.join(cols)}) VALUES ({','.join(['?']*len(cols))})"
+                else:
+                    guncelle_set = ", ".join([f"{c}=excluded.{c}" for c in cols if c != "place_id"])
+                    sql = f"INSERT INTO firmalar ({','.join(cols)}) VALUES ({','.join(['?']*len(cols))}) ON CONFLICT(place_id) DO UPDATE SET {guncelle_set}"
+                cur.execute(sql, vals)
+                eklenenler.append(item)
+            conn.commit()
+            conn.close()
+            return _Sonuc(eklenenler)
+
+        elif self._islem == "update":
+            set_parca = ", ".join([f"{k}=?" for k in self._veri.keys()])
+            params = list(self._veri.values())
+            sql = f"UPDATE firmalar SET {set_parca}"
+            if self._filtreler:
+                kosullar = []
+                for op, col, val in self._filtreler:
+                    kosullar.append(f"{col} {op} ?")
+                    params.append(val)
+                sql += " WHERE " + " AND ".join(kosullar)
+            cur.execute(sql, params)
+            conn.commit()
+            conn.close()
+            return _Sonuc([self._veri])
+
+        elif self._islem == "delete":
+            sql = "DELETE FROM firmalar"
+            params = []
+            if self._filtreler:
+                kosullar = []
+                for op, col, val in self._filtreler:
+                    kosullar.append(f"{col} {op} ?")
+                    params.append(val)
+                sql += " WHERE " + " AND ".join(kosullar)
+            cur.execute(sql, params)
+            conn.commit()
+            conn.close()
+            return _Sonuc([])
+
+class _YerelNotSarmalayici:
+    def __init__(self, sorgu):
+        self.sorgu = sorgu
+    def in_(self, col, vals):
+        self.sorgu._filtreler.append(("NOT IN", col, list(vals)))
+        return self.sorgu
+
+def akilli_veritabani_baglan():
+    yerel_zorla = st.session_state.get("aktif_db_modu") == "YEREL" or (os.environ.get("BULUS_CRM_YEREL") == "1")
+    if yerel_zorla:
+        return _YerelSQLiteClient("bulus_crm_yerel.db"), "YEREL"
+    if SUPABASE_URL and SUPABASE_KEY:
+        sb_canli = create_client(SUPABASE_URL, SUPABASE_KEY)
+        return sb_canli, "BULUT"
+    return _YerelSQLiteClient("bulus_crm_yerel.db"), "YEREL"
+
+
 
 
 VARSAYILAN_GIRIS_SIFRESI = st.secrets.get("GIRIS_SIFRESI", "123456")
@@ -382,9 +579,10 @@ import hashlib as _hl_oturum
 import base64 as _b64_giris
 import os as _os_giris
 
+
 def _buluttan_guvenlik_oku():
     try:
-        sb_g = create_client(SUPABASE_URL, SUPABASE_KEY)
+        sb_g, _ = akilli_veritabani_baglan()
         res_g = sb_g.table("firmalar").select("notlar").eq("place_id", "sabit_guvenlik_ayarlari").execute()
         if res_g.data and res_g.data[0].get("notlar"):
             parcalar = str(res_g.data[0]["notlar"]).split("|")
@@ -393,6 +591,8 @@ def _buluttan_guvenlik_oku():
     except Exception:
         pass
     return str(VARSAYILAN_GIRIS_SIFRESI), str(VARSAYILAN_KILIT_PIN)
+
+
 
 GIRIS_SIFRESI, KILIT_PIN = _buluttan_guvenlik_oku()
 
@@ -705,18 +905,20 @@ components.html(
 )
 
 
-
 @st.cache_resource
-def init_clients():
-    sb: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
-    ai_client = genai.Client(api_key=GEMINI_API_KEY, vertexai=True)
-    return sb, ai_client
+def init_ai_client():
+    if GEMINI_API_KEY:
+        return genai.Client(api_key=GEMINI_API_KEY, vertexai=True)
+    return None
 
 try:
-    supabase, gemini_client = init_clients()
-except Exception:
-    st.error("API anahtarlarını kontrol edin! Bağlantı kurulamadı.")
+    supabase, AKTIF_DB_MODU = akilli_veritabani_baglan()
+    gemini_client = init_ai_client()
+except Exception as _baglanti_hata:
+    st.error(f"⚠️ Bulut (Supabase) bağlantısı kurulamadı! Karışıklık olmaması için sistem otomatik yerel moda geçmedi. İnternetinizi kontrol edin veya sol menüden Yerel Modu açın.\n\nDetay: {_baglanti_hata}")
     st.stop()
+
+
 # 2. PARÇA
 
 
@@ -1765,6 +1967,13 @@ st.markdown(
 
 
 st.sidebar.title("🧭 CRM Menü")
+
+if AKTIF_DB_MODU == "YEREL":
+    st.sidebar.warning("💻 **YEREL MOD AKTİF** (Çevrimdışı SQLite)")
+else:
+    st.sidebar.caption("☁️ **Aktif Veritabanı:** Bulut (Supabase)")
+
+
 if st.sidebar.button("🏠 Ana Sayfa (Saat & Ajanda)", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "home" else "secondary"):
     st.session_state["aktif_ekran"] = "home"
     st.rerun()
@@ -2017,6 +2226,70 @@ with st.sidebar.expander("🗄️ Veri Yedekleme & Geri Yükleme", expanded=Fals
                     st.rerun()
             except Exception as e_yd:
                 st.error(f"Yedek yükleme hatası: {e_yd}")
+    
+
+    st.divider()
+    st.markdown("**🔄 Veritabanı Modu & Bulut ↔ Yerel Eşitleme**")
+    st.caption(f"Aktif Mod: **{'💻 YEREL (Offline)' if AKTIF_DB_MODU == 'YEREL' else '☁️ BULUT (Supabase)'}**")
+
+    guv_mod_cevap = st.text_input(
+        f"🛡️ Güvenlik Sorusu ({GUVENLIK_SORUSU}):",
+        type="password",
+        placeholder="İşlem için cevabı yazın...",
+        key="db_mod_guv_cevap_inp"
+    )
+
+    if AKTIF_DB_MODU == "BULUT":
+        if st.button("💻 Yerel (Çevrimdışı) Moda Geç", use_container_width=True, key="btn_gec_yerel"):
+            if guv_mod_cevap.strip().lower() != str(GUVENLIK_CEVABI).strip().lower():
+                st.error("❌ Güvenlik sorusu cevabı hatalı!")
+            else:
+                st.session_state["aktif_db_modu"] = "YEREL"
+                st.cache_data.clear()
+                st.rerun()
+    else:
+        if st.button("☁️ Bulut (Supabase) Moduna Dön", type="primary", use_container_width=True, key="btn_gec_bulut"):
+            if guv_mod_cevap.strip().lower() != str(GUVENLIK_CEVABI).strip().lower():
+                st.error("❌ Güvenlik sorusu cevabı hatalı!")
+            else:
+                st.session_state["aktif_db_modu"] = "BULUT"
+                st.cache_data.clear()
+                st.rerun()
+
+    if SUPABASE_URL and SUPABASE_KEY:
+        sync_c1, sync_c2 = st.columns(2)
+        if sync_c1.button("☁️ ➡️ 💻 Buluttan Yerele Eşitle", use_container_width=True, key="btn_sync_bulut_to_yerel"):
+            if guv_mod_cevap.strip().lower() != str(GUVENLIK_CEVABI).strip().lower():
+                st.error("❌ Güvenlik sorusu cevabı hatalı!")
+            else:
+                try:
+                    sb_kaynak = create_client(SUPABASE_URL, SUPABASE_KEY)
+                    yerel_hedef = _YerelSQLiteClient("bulus_crm_yerel.db")
+                    tum_b_veri = sb_kaynak.table("firmalar").select("*").limit(10000).execute().data or []
+                    temiz_b = [{k: v for k, v in r.items() if k != "id"} for r in tum_b_veri if r.get("place_id")]
+                    if temiz_b:
+                        yerel_hedef.table("firmalar").upsert(temiz_b, on_conflict="place_id").execute()
+                    st.cache_data.clear()
+                    st.success(f"✅ {len(temiz_b)} kayıt (şifre & PIN dahil) yerel diske eşitlendi!")
+                except Exception as e_sy1:
+                    st.error(f"Eşitleme hatası: {e_sy1}")
+
+        if sync_c2.button("💻 ➡️ ☁️ Yerelden Buluta Eşitle", use_container_width=True, key="btn_sync_yerel_to_bulut"):
+            if guv_mod_cevap.strip().lower() != str(GUVENLIK_CEVABI).strip().lower():
+                st.error("❌ Güvenlik sorusu cevabı hatalı!")
+            else:
+                try:
+                    yerel_kaynak = _YerelSQLiteClient("bulus_crm_yerel.db")
+                    sb_hedef = create_client(SUPABASE_URL, SUPABASE_KEY)
+                    tum_y_veri = yerel_kaynak.table("firmalar").select("*").limit(10000).execute().data or []
+                    temiz_y = [{k: v for k, v in r.items() if k != "id"} for r in tum_y_veri if r.get("place_id")]
+                    for i_sy in range(0, len(temiz_y), 100):
+                        sb_hedef.table("firmalar").upsert(temiz_y[i_sy:i_sy + 100], on_conflict="place_id").execute()
+                    st.cache_data.clear()
+                    st.success(f"✅ {len(temiz_y)} yerel kayıt buluta aktarıldı!")
+                except Exception as e_sy2:
+                    st.error(f"Eşitleme hatası: {e_sy2}")
+
 
 
 
