@@ -435,6 +435,12 @@ if not st.session_state["giris_yapildi"]:
     st.markdown(
         """
         <style>
+        [data-testid="stAppViewContainer"],
+        [data-testid="stHeader"],
+        .stApp {
+            background-color: #0D1B2A !important;
+        }
+
         div[data-testid="stVerticalBlockBorderWrapper"]:has(.kurumsal-dis-kutu),
         div[data-testid="stContainer"]:has(.kurumsal-dis-kutu),
         div[data-testid="stVerticalBlock"]:has(> div > div > .kurumsal-dis-kutu) {
