@@ -380,6 +380,7 @@ if "giris_yapildi" not in st.session_state:
 if "ekran_kilitli" not in st.session_state:
     st.session_state["ekran_kilitli"] = (st.query_params.get("kilit") == _kilit_token)
 
+
 if not st.session_state["giris_yapildi"]:
     components.html(
         f"""
@@ -398,43 +399,63 @@ if not st.session_state["giris_yapildi"]:
         """,
         height=0
     )
-    st.title("🔒 Firma CRM Girişi")
-    sifre = st.text_input("Uygulama Şifresini Girin:", type="password")
-    if st.button("Giriş Yap", type="primary"):
-        if sifre == GIRIS_SIFRESI:
-            st.session_state["giris_yapildi"] = True
-            st.session_state["ekran_kilitli"] = False
-            st.query_params["oturum"] = _oturum_token
-            components.html(f"<script>try{{window.parent.sessionStorage.setItem('crm_oturum_aktif', {_oturum_token!r});}}catch(e){{}}</script>", height=0)
-            st.rerun()
-        else:
-            st.error("Hatalı şifre!")
+    st.markdown("<div style='height: 36px;'></div>", unsafe_allow_html=True)
+    _, giris_kart_col, _ = st.columns((1.5, 1.2, 1.5))
+    with giris_kart_col:
+        st.markdown(
+            """
+            <div style="background: linear-gradient(145deg, #0F172A 0%, #1E293B 100%); padding: 24px 22px 18px 22px; border-radius: 14px; border: 1.5px solid rgba(0, 229, 255, 0.55); box-shadow: 0 12px 30px rgba(0,0,0,0.45); text-align: center; margin-bottom: 12px;">
+                <div style="font-size: 36px; margin-bottom: 4px;">🏢</div>
+                <div style="font-size: 21px; font-weight: 800; color: #FFFFFF; letter-spacing: 0.4px;">BULUŞ OTOMASYON</div>
+                <div style="font-size: 10px; font-weight: 700; color: #00E5FF; letter-spacing: 1.4px; margin-top: 3px;">KURUMSAL CRM & TEKLİF PLATFORMU</div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+        with st.form("crm_kurumsal_giris_form", border=True):
+            sifre = st.text_input("🔑 Uygulama Şifresi:", type="password", placeholder="Şifrenizi girin...")
+            giris_gonder = st.form_submit_button("🚀 Giriş Yap", type="primary", use_container_width=True)
+            if giris_gonder:
+                if sifre == GIRIS_SIFRESI:
+                    st.session_state["giris_yapildi"] = True
+                    st.session_state["ekran_kilitli"] = False
+                    st.query_params["oturum"] = _oturum_token
+                    components.html(f"<script>try{{window.parent.sessionStorage.setItem('crm_oturum_aktif', {_oturum_token!r});}}catch(e){{}}</script>", height=0)
+                    st.rerun()
+                else:
+                    st.error("❌ Hatalı şifre!")
     st.stop()
 
 if st.session_state.get("ekran_kilitli"):
-    st.markdown(
-        """
-        <div style="max-width: 420px; margin: 40px auto 16px auto; background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); padding: 24px; border-radius: 12px; border: 2px solid #00E5FF; text-align: center;">
-            <div style="font-size: 38px;">🔐</div>
-            <h2 style="color: #FFFFFF; margin: 6px 0;">Ekran Kilitlendi</h2>
-            <p style="color: #CBD5E1; font-size: 13.5px; margin: 0;">Güvenlik nedeniyle oturum kilitlendi. Devam etmek için 4 haneli PIN kodunuzu girin.</p>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-    _, kilit_orta, _ = st.columns((1.2, 1.4, 1.2))
+    st.markdown("<div style='height: 40px;'></div>", unsafe_allow_html=True)
+    _, kilit_orta, _ = st.columns((1.6, 1.0, 1.6))
     with kilit_orta:
-        girilen_pin = st.text_input("🔢 4 Haneli Kilit PIN Kodu:", type="password", max_chars=4, placeholder="••••", key="kilit_pin_giris_inp")
-        if st.button("🔓 Kilidi Aç", type="primary", use_container_width=True):
-            if girilen_pin == str(KILIT_PIN):
-                st.session_state["ekran_kilitli"] = False
-                if "kilit" in st.query_params:
-                    del st.query_params["kilit"]
-                components.html("<script>try{window.parent.sessionStorage.removeItem('crm_ekran_kilitli');}catch(e){}</script>", height=0)
-                st.rerun()
-            else:
-                st.error("❌ Hatalı PIN kodu!")
+        st.markdown(
+            """
+            <div style="background: linear-gradient(145deg, #0F172A 0%, #1E293B 100%); padding: 22px 20px 16px 20px; border-radius: 14px; border: 1.5px solid #00E5FF; box-shadow: 0 12px 28px rgba(0,0,0,0.45); text-align: center; margin-bottom: 12px;">
+                <div style="font-size: 36px;">🔐</div>
+                <div style="font-size: 19px; font-weight: 800; color: #FFFFFF; margin-top: 4px;">Ekran Kilitlendi</div>
+                <div style="font-size: 12px; color: #CBD5E1; margin-top: 4px;">Devam etmek için 4 haneli PIN kodunuzu girin</div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+        with st.form("crm_kilit_pin_form", border=True):
+            girilen_pin = st.text_input("🔢 4 Haneli PIN Kodu:", type="password", max_chars=4, placeholder="••••")
+            pin_gonder = st.form_submit_button("🔓 Kilidi Aç", type="primary", use_container_width=True)
+            if pin_gonder:
+                if girilen_pin == str(KILIT_PIN):
+                    st.session_state["ekran_kilitli"] = False
+                    if "kilit" in st.query_params:
+                        del st.query_params["kilit"]
+                    components.html("<script>try{window.parent.sessionStorage.removeItem('crm_ekran_kilitli');}catch(e){}</script>", height=0)
+                    st.rerun()
+                else:
+                    st.error("❌ Hatalı PIN kodu!")
     st.stop()
+
+
+
 
 # Tarayıcı sekmesi açık kaldığı sürece oturumu koru + 30 dakika hareketsizlikte PIN kilidine geç
 components.html(
