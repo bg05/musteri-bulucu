@@ -3451,19 +3451,18 @@ else:
         st.markdown(
             """
             <style>
-            div[data-testid="stTabs"] div[data-baseweb="tab-border"] {
-                background-color: #00E5FF !important;
-                height: 5px !important;
-                box-shadow: 0 0 12px rgba(0, 229, 255, 0.55) !important;
+            [role="tablist"] {
+                border-bottom: 5px solid #00E5FF !important;
+                padding-bottom: 4px !important;
+                box-shadow: 0 4px 14px rgba(0, 229, 255, 0.3) !important;
             }
-            div[data-testid="stTabs"] div[data-baseweb="tab-highlight"] {
-                background-color: #FFFFFF !important;
-                height: 5px !important;
-                box-shadow: 0 0 14px #00E5FF !important;
+            [role="tablist"] > div:last-child {
+                display: none !important;
             }
-            div[data-testid="stTabs"] button[data-baseweb="tab"][aria-selected="true"] p {
+            [role="tab"][aria-selected="true"] p {
                 color: #00E5FF !important;
                 font-weight: 800 !important;
+                text-shadow: 0 0 10px rgba(0, 229, 255, 0.45) !important;
             }
             </style>
             """,
