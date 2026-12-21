@@ -432,7 +432,7 @@ if not st.session_state["giris_yapildi"]:
         giris_logo_html = '<div style="font-size: 44px; margin-bottom: 10px;">🏢</div>'
 
  
-     st.markdown(
+    st.markdown(
         """
         <style>
         [data-testid="stAppViewContainer"],
