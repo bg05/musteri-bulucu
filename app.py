@@ -3452,17 +3452,16 @@ else:
             """
             <style>
             [role="tablist"] {
-                border-bottom: 5px solid #00E5FF !important;
+                border-bottom: 3.5px solid #0284C7 !important;
                 padding-bottom: 4px !important;
-                box-shadow: 0 4px 14px rgba(0, 229, 255, 0.3) !important;
             }
-            [role="tablist"] > div:last-child {
+            [data-baseweb="tab-border"],
+            [data-baseweb="tab-highlight"] {
                 display: none !important;
             }
             [role="tab"][aria-selected="true"] p {
-                color: #00E5FF !important;
-                font-weight: 800 !important;
-                text-shadow: 0 0 10px rgba(0, 229, 255, 0.45) !important;
+                color: #38BDF8 !important;
+                font-weight: 700 !important;
             }
             </style>
             """,
