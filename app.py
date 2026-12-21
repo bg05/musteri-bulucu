@@ -2027,7 +2027,24 @@ if AKTIF_DB_MODU == "YEREL":
         unsafe_allow_html=True
     )
 else:
-    st.sidebar.caption("☁️ **Aktif Veritabanı:** Bulut (Supabase)")
+    st.sidebar.markdown(
+        """
+        <div style="
+            background: rgba(34, 197, 94, 0.14);
+            border: 1px solid rgba(34, 197, 94, 0.35);
+            color: #86EFAC;
+            font-size: 12.5px;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 6px;
+            margin-bottom: 8px;
+            display: inline-block;
+            width: 100%;
+            box-sizing: border-box;
+        ">☁️ Aktif Veritabanı: Bulut (Supabase)</div>
+        """,
+        unsafe_allow_html=True
+    )
 
 
 if st.sidebar.button("🏠 Ana Sayfa (Saat & Ajanda)", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "home" else "secondary"):
