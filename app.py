@@ -2406,6 +2406,46 @@ with st.sidebar.expander("🗄️ Veri Yedekleme & Geri Yükleme", expanded=Fals
                     st.error(f"Eşitleme hatası: {e_sy2}")
 
 
+    st.divider()
+    st.markdown("**🧹 Veritabanı Mükerrer (Çift) Kayıt Temizliği**")
+    if st.button("🔍 Çift Kayıtları Tara", use_container_width=True, key="btn_mukerrer_tara"):
+        tum_kontrol = veritabanindan_tumunu_cek(AKTIF_DB_MODU)
+        gorulen_anahtarlar = {}
+        silinecek_kopyalar = []
+
+        for kayit_item in tum_kontrol:
+            if kayit_item.get("durum") in ("SabitKonum", "AlarmAjanda", "SunumArsiv", "TeklifArsiv"):
+                continue
+            pid_temiz = str(kayit_item.get("place_id") or "").strip()
+            ad_ilce_anahtar = f"{ascii_normalize(kayit_item.get('firma_adi', ''))}_{ascii_normalize(kayit_item.get('ilce', ''))}"
+            benzersiz_iz = pid_temiz if pid_temiz else ad_ilce_anahtar
+
+            if benzersiz_iz in gorulen_anahtarlar:
+                onceki = gorulen_anahtarlar[benzersiz_iz]
+                if len(str(kayit_item.get("notlar") or "")) > len(str(onceki.get("notlar") or "")):
+                    silinecek_kopyalar.append(onceki["id"])
+                    gorulen_anahtarlar[benzersiz_iz] = kayit_item
+                else:
+                    silinecek_kopyalar.append(kayit_item["id"])
+            else:
+                gorulen_anahtarlar[benzersiz_iz] = kayit_item
+
+        st.session_state["bulunan_mukerrer_idler"] = silinecek_kopyalar
+        if silinecek_kopyalar:
+            st.warning(f"⚠️ Toplam **{len(silinecek_kopyalar)}** adet birebir aynı mükerrer (çift) kayıt tespit edildi!")
+        else:
+            st.success("✅ Veritabanınızda hiç çift kayıt bulunmuyor.")
+
+    if st.session_state.get("bulunan_mukerrer_idler"):
+        muk_idler = st.session_state["bulunan_mukerrer_idler"]
+        if st.button(f"🗑️ {len(muk_idler)} Çift Kaydı Güvenle Temizle", type="primary", use_container_width=True, key="btn_mukerrer_sil"):
+            for m_id in muk_idler:
+                supabase.table("firmalar").delete().eq("id", m_id).execute()
+            st.session_state.pop("bulunan_mukerrer_idler", None)
+            st.cache_data.clear()
+            st.success(f"✅ {len(muk_idler)} adet çift kayıt temizlendi, asıl kayıtlarınız korundu!")
+            time.sleep(0.8)
+            st.rerun()
 
 
 # 10. PARÇA
