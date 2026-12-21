@@ -2216,7 +2216,8 @@ if ot_c1.button("🔒 Ekranı Kilitle", use_container_width=True, key="btn_sideb
 if ot_c2.button("🚪 Çıkış Yap", use_container_width=True, key="btn_sidebar_cikis"):
     st.session_state["giris_yapildi"] = False
     st.session_state["ekran_kilitli"] = False
-    st.session_state.update({"aktif_ekran": "home", "secili_il": "Tümü", "secili_ilce": "Tümü", "secili_alt_klasor": "Tümü"})
+    st.session_state.update({"aktif_ekran": "home", "secili_il": "Tümü", "secili_ilce": "Tümü", "secili_alt_klasor": "Tümü", "nd_panel_acik": False})
+
 
     for _sil_qp in ("oturum", "kilit", "aktif_ekran", "secili_il", "secili_ilce", "secili_alt_klasor"):
         if _sil_qp in st.query_params:
