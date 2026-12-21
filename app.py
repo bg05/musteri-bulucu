@@ -3448,50 +3448,46 @@ else:
             "🧹 Çift Kayıt Temizliği"
         ])
 
+        st.markdown(
+            """
+            <style>
+            div[data-baseweb="tab-list"] {
+                border-bottom: 3px solid #1E3A8A !important;
+                padding-bottom: 2px !important;
+            }
+            div[data-baseweb="tab-highlight"] {
+                background-color: #2563EB !important;
+                height: 3.5px !important;
+            }
+            </style>
+            """,
+            unsafe_allow_html=True
+        )
+
         with tab_mukerrer:
-            st.info("Aynı firma adına (veya aynı telefon numarasına) sahip kayıtları gruplayıp **yan yana tüm detaylarıyla** karşılaştırır; eksik veya fazla olan kopyayı siz seçerek güvenle silebilirsiniz.")
-
-            st.markdown(
-                """
-                <style>
-                div[data-testid="stButton"] button[kind="secondary"]:has(p:contains("Ekran Temizle")),
-                .sari-temizle-btn button {
-                    background-color: #F59E0B !important;
-                    color: #0F172A !important;
-                    border: 1.5px solid #D97706 !important;
-                    font-weight: 800 !important;
-                }
-                .sari-temizle-btn button:hover {
-                    background-color: #FBBF24 !important;
-                    border-color: #B45309 !important;
-                }
-                </style>
-                """,
-                unsafe_allow_html=True
-            )
-
-            m_c1, m_c2, m_c3 = st.columns((2.7, 1.35, 0.85))
-            with m_c1:
-                mukerrer_kapsam = st.radio(
-                    "🎯 Tarama Kapsamı:",
-                    ["📂 Bu Klasörde Ara", "🌐 Tüm Klasörlerde Ara"],
-                    horizontal=True,
-                    key="mukerrer_kapsam_radio"
-                )
-                eslesme_kriteri = st.radio(
-                    "🔎 Eşleştirme Kriteri:",
-                    ["🏢 Aynı / Benzer Firma Adı + İlçe", "📞 Aynı Telefon Numarası", "🏢 + 📞 İkisi Birden (En Kapsamlı)"],
-                    index=2,
-                    horizontal=True,
-                    key="mukerrer_kriter_radio"
-                )
-            with m_c2:
-                st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
-                tara_tiklandi = st.button("🔍 Çift & Benzer Kayıtları Tara", type="primary", use_container_width=True, key="btn_tab_mukerrer_tara")
-            with m_c3:
-                st.markdown("<div style='height: 28px;'></div><div class='sari-temizle-btn'>", unsafe_allow_html=True)
-                ekran_temizle_tiklandi = st.button("Ekran Temizle", use_container_width=True, key="btn_tab_mukerrer_temizle")
-                st.markdown("</div>", unsafe_allow_html=True)
+            with st.expander("🧹 Çift & Benzer Firma Karşılaştırma ve Temizleme Aracı", expanded=True):
+                st.caption("Aynı/benzer isme veya aynı telefon numarasına sahip kayıtları gruplar; **tüm sonuçlar kapalı gelir**, dilediğiniz grubu açıp yan yana inceleyerek fazlalık olanı silebilirsiniz.")
+                m_c1, m_c2, m_c3 = st.columns((2.8, 1.35, 0.85))
+                with m_c1:
+                    mukerrer_kapsam = st.radio(
+                        "🎯 Tarama Kapsamı:",
+                        ["📂 Bu Klasörde Ara", "🌐 Tüm Klasörlerde Ara"],
+                        horizontal=True,
+                        key="mukerrer_kapsam_radio"
+                    )
+                    eslesme_kriteri = st.radio(
+                        "🔎 Eşleştirme Kriteri:",
+                        ["🏢 Benzer Firma Adı", "🏢 + 📞 Kapsamlı (İsim + Telefon)"],
+                        index=1,
+                        horizontal=True,
+                        key="mukerrer_kriter_radio"
+                    )
+                with m_c2:
+                    st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
+                    tara_tiklandi = st.button("🔍 Çift & Benzer Kayıtları Tara", type="primary", use_container_width=True, key="btn_tab_mukerrer_tara")
+                with m_c3:
+                    st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
+                    ekran_temizle_tiklandi = st.button("🧹 Ekran Temizle", use_container_width=True, key="btn_tab_mukerrer_temizle")
 
             if ekran_temizle_tiklandi:
                 st.session_state.pop("mukerrer_karsilastirma_gruplari", None)
@@ -3510,7 +3506,6 @@ else:
                 for kayit_item in taranacak_muk_havuz:
                     anahtarlar = []
                     ham_ad_m = str(kayit_item.get("firma_adi") or "")
-                    # ":" veya "-" sonrası gelen açıklama uzantılarını ayırıp asıl çekirdek ismi bul
                     ana_govde_ad = re.split(r"[:|\-–—\(\[]", ham_ad_m)[0]
                     temiz_ad_m = re.sub(r"\b(ltd|şti|sti|san|tic|a\.ş|as|ve|turizm|gıda|makina|makine|otomasyon|mühendislik)\b", " ", ascii_normalize(ana_govde_ad))
                     kelimeler_m = [w for w in temiz_ad_m.split() if len(w) >= 2]
@@ -3518,10 +3513,9 @@ else:
                     ilce_m = ascii_normalize(kayit_item.get("ilce", ""))
                     tel_rakam = re.sub(r"\D", "", str(kayit_item.get("telefon") or ""))[-10:]
 
-                    if "Adı" in eslesme_kriteri or "İkisi" in eslesme_kriteri:
-                        if len(cekirdek_kisa) >= 4:
-                            anahtarlar.append(f"AD:{cekirdek_kisa}_{ilce_m}")
-                    if "Telefon" in eslesme_kriteri or "İkisi" in eslesme_kriteri:
+                    if len(cekirdek_kisa) >= 4:
+                        anahtarlar.append(f"AD:{cekirdek_kisa}_{ilce_m}")
+                    if "Kapsamlı" in eslesme_kriteri:
                         if len(tel_rakam) == 10 and not tel_rakam.startswith("444"):
                             anahtarlar.append(f"TEL:{tel_rakam}")
 
@@ -3544,10 +3538,10 @@ else:
                 if not karsilastirma_gruplari:
                     st.success("✅ Seçilen kritere göre çift veya benzer kayıt bulunamadı!")
                 else:
-                    st.warning(f"⚠️ Toplam **{len(karsilastirma_gruplari)}** grupta çift / benzer kayıt tespit edildi. Aşağıdan detayları karşılaştırıp fazlalık olanı silebilirsiniz:")
+                    st.warning(f"⚠️ Toplam **{len(karsilastirma_gruplari)}** grupta çift / benzer kayıt tespit edildi. İncelemek istediğiniz gruba tıklayın:")
                     for g_idx, (g_baslik_kod, g_kayitlar) in enumerate(karsilastirma_gruplari, 1):
                         neden_etiket = "📞 Aynı Telefon" if g_baslik_kod.startswith("TEL:") else "🏢 Benzer Firma Adı"
-                        with st.expander(f"🔎 Grup #{g_idx} — {g_kayitlar[0].get('firma_adi')} ({len(g_kayitlar)} Kayıt • {neden_etiket})", expanded=(g_idx <= 5)):
+                        with st.expander(f"🔎 Grup #{g_idx} — {g_kayitlar[0].get('firma_adi')} ({len(g_kayitlar)} Kayıt • {neden_etiket})", expanded=False):
                             sutunlar = st.columns(min(len(g_kayitlar), 3))
                             for k_i, k_obj in enumerate(g_kayitlar):
                                 with sutunlar[k_i % len(sutunlar)]:
@@ -3580,7 +3574,6 @@ else:
                                             st.toast(f"✅ #{k_i + 1}. kayıt silindi!")
                                             time.sleep(0.3)
                                             st.rerun()
-
 
 
 
