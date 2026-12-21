@@ -2247,36 +2247,41 @@ with st.sidebar.expander("🗄️ Veri Yedekleme & Geri Yükleme", expanded=Fals
     st.markdown("**🔄 Veritabanı Modu & Bulut ↔ Yerel Eşitleme**")
     st.caption(f"Aktif Mod: **{'💻 YEREL (Offline)' if AKTIF_DB_MODU == 'YEREL' else '☁️ BULUT (Supabase)'}**")
 
-    guv_mod_cevap = st.text_input(
-        f"🛡️ Güvenlik Sorusu ({GUVENLIK_SORUSU}):",
-        type="password",
-        placeholder="İşlem için cevabı yazın...",
-        key="db_mod_guv_cevap_inp"
+    st.markdown(
+        """
+        <style>
+        div[data-testid="stSidebar"] button[title="Show password text"],
+        div[data-testid="stSidebar"] button[aria-label="Show password text"] {
+            display: none !important;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True
     )
 
-    if AKTIF_DB_MODU == "BULUT":
-        if st.button("💻 Yerel (Çevrimdışı) Moda Geç", use_container_width=True, key="btn_gec_yerel"):
-            if guv_mod_cevap.strip().lower() != str(GUVENLIK_CEVABI).strip().lower():
-                st.error("❌ Güvenlik sorusu cevabı hatalı!")
-            else:
-                st.session_state["aktif_db_modu"] = "YEREL"
-                st.cache_data.clear()
-                st.rerun()
-    else:
-        if st.button("☁️ Bulut (Supabase) Moduna Dön", type="primary", use_container_width=True, key="btn_gec_bulut"):
-            if guv_mod_cevap.strip().lower() != str(GUVENLIK_CEVABI).strip().lower():
-                st.error("❌ Güvenlik sorusu cevabı hatalı!")
-            else:
-                st.session_state["aktif_db_modu"] = "BULUT"
-                st.cache_data.clear()
-                st.rerun()
+    with st.form("db_mod_ve_sync_form", clear_on_submit=True, border=False):
+        guv_mod_cevap = st.text_input(
+            f"🛡️ Güvenlik Sorusu ({GUVENLIK_SORUSU}):",
+            type="password",
+            placeholder="İşlem için cevabı yazın..."
+        )
+        mod_btn_metin = "💻 Yerel (Çevrimdışı) Moda Geç" if AKTIF_DB_MODU == "BULUT" else "☁️ Bulut (Supabase) Moduna Dön"
+        btn_mod_degis = st.form_submit_button(mod_btn_metin, use_container_width=True)
 
-    if SUPABASE_URL and SUPABASE_KEY:
-        sync_c1, sync_c2 = st.columns(2)
-        if sync_c1.button("☁️ ➡️ 💻 Buluttan Yerele Eşitle", use_container_width=True, key="btn_sync_bulut_to_yerel"):
+        btn_b2y, btn_y2b = False, False
+        if SUPABASE_URL and SUPABASE_KEY:
+            sync_c1, sync_c2 = st.columns(2)
+            btn_b2y = sync_c1.form_submit_button("☁️ ➡️ 💻 Buluttan Yerele", use_container_width=True)
+            btn_y2b = sync_c2.form_submit_button("💻 ➡️ ☁️ Yerelden Buluta", use_container_width=True)
+
+        if btn_mod_degis or btn_b2y or btn_y2b:
             if guv_mod_cevap.strip().lower() != str(GUVENLIK_CEVABI).strip().lower():
                 st.error("❌ Güvenlik sorusu cevabı hatalı!")
-            else:
+            elif btn_mod_degis:
+                st.session_state["aktif_db_modu"] = "YEREL" if AKTIF_DB_MODU == "BULUT" else "BULUT"
+                st.cache_data.clear()
+                st.rerun()
+            elif btn_b2y:
                 try:
                     sb_kaynak = create_client(SUPABASE_URL, SUPABASE_KEY)
                     yerel_hedef = _YerelSQLiteClient("bulus_crm_yerel.db")
@@ -2289,20 +2294,13 @@ with st.sidebar.expander("🗄️ Veri Yedekleme & Geri Yükleme", expanded=Fals
                             break
                         ofset_b += 1000
                     temiz_b = [{k: v for k, v in r.items() if k != "id"} for r in tum_b_veri if r.get("place_id")]
-
-                    
-                    
                     if temiz_b:
                         yerel_hedef.table("firmalar").upsert(temiz_b, on_conflict="place_id").execute()
                     st.cache_data.clear()
                     st.success(f"✅ {len(temiz_b)} kayıt (şifre & PIN dahil) yerel diske eşitlendi!")
                 except Exception as e_sy1:
                     st.error(f"Eşitleme hatası: {e_sy1}")
-
-        if sync_c2.button("💻 ➡️ ☁️ Yerelden Buluta Eşitle", use_container_width=True, key="btn_sync_yerel_to_bulut"):
-            if guv_mod_cevap.strip().lower() != str(GUVENLIK_CEVABI).strip().lower():
-                st.error("❌ Güvenlik sorusu cevabı hatalı!")
-            else:
+            elif btn_y2b:
                 try:
                     yerel_kaynak = _YerelSQLiteClient("bulus_crm_yerel.db")
                     sb_hedef = create_client(SUPABASE_URL, SUPABASE_KEY)
@@ -2314,7 +2312,6 @@ with st.sidebar.expander("🗄️ Veri Yedekleme & Geri Yükleme", expanded=Fals
                     st.success(f"✅ {len(temiz_y)} yerel kayıt buluta aktarıldı!")
                 except Exception as e_sy2:
                     st.error(f"Eşitleme hatası: {e_sy2}")
-
 
 
 
