@@ -1944,6 +1944,78 @@ if ot_c2.button("🚪 Çıkış Yap", use_container_width=True, key="btn_sidebar
     st.rerun()
 
 
+st.sidebar.divider()
+with st.sidebar.expander("🗄️ Veri Yedekleme & Geri Yükleme", expanded=False):
+    st.caption("Tüm firmalar, yetkililer, notlar, alarmlar, sunum ve imzalı teklif arşivlerinizi bilgisayarınıza yedekleyin.")
+    import io as _io_yedek
+
+    def _tam_yedek_hazirla():
+        res_yd = supabase.table("firmalar").select("*").order("id", desc=False).execute()
+        kayitlar_yd = res_yd.data or []
+        tarih_etiket = (datetime.utcnow() + timedelta(hours=3)).strftime("%Y%m%d_%H%M")
+        json_metin = _json.dumps({
+            "yedek_tarihi": (datetime.utcnow() + timedelta(hours=3)).strftime("%d.%m.%Y %H:%M"),
+            "toplam_kayit": len(kayitlar_yd),
+            "veriler": kayitlar_yd
+        }, ensure_ascii=False, indent=2)
+
+        excel_buf = _io_yedek.BytesIO()
+        df_yd = pd.DataFrame(kayitlar_yd) if kayitlar_yd else pd.DataFrame()
+        with pd.ExcelWriter(excel_buf, engine="openpyxl") as writer:
+            df_yd.to_excel(writer, index=False, sheet_name="Tum_Veriler")
+        excel_buf.seek(0)
+        return tarih_etiket, json_metin.encode("utf-8"), excel_buf.getvalue()
+
+    if st.button("🔄 Yedek Dosyalarını Hazırla", use_container_width=True, key="btn_yedek_hazirla"):
+        with st.spinner("Tüm veritabanı paketleniyor..."):
+            t_etk, j_bytes, x_bytes = _tam_yedek_hazirla()
+            st.session_state["hazir_yedek_paket"] = (t_etk, j_bytes, x_bytes)
+
+    if st.session_state.get("hazir_yedek_paket"):
+        y_tarih, y_json, y_xlsx = st.session_state["hazir_yedek_paket"]
+        st.download_button(
+            label="📥 Tam Yedek İndir (.json)",
+            data=y_json,
+            file_name=f"Bulus_CRM_Tam_Yedek_{y_tarih}.json",
+            mime="application/json",
+            type="primary",
+            use_container_width=True,
+            key="dl_yedek_json"
+        )
+        st.download_button(
+            label="📊 Excel Tablosu İndir (.xlsx)",
+            data=y_xlsx,
+            file_name=f"Bulus_CRM_Excel_{y_tarih}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            use_container_width=True,
+            key="dl_yedek_xlsx"
+        )
+
+    st.divider()
+    yuklenen_yedek_dosya = st.file_uploader("📤 Yedekten Geri Yükle (.json):", type=["json"], key="upl_yedek_json")
+    if yuklenen_yedek_dosya is not None:
+        if st.button("⚠️ Seçili Yedeği Veritabanına Aktar", use_container_width=True, key="btn_yedek_geri_yukle"):
+            try:
+                icerik_obj = _json.loads(yuklenen_yedek_dosya.read().decode("utf-8"))
+                aktarilacak_liste = icerik_obj.get("veriler") if isinstance(icerik_obj, dict) else icerik_obj
+                if not aktarilacak_liste:
+                    st.warning("Yedek dosyası boş görünüyor.")
+                else:
+                    temiz_satirlar = []
+                    for s_item in aktarilacak_liste:
+                        kopya = {k: v for k, v in s_item.items() if k != "id"}
+                        if kopya.get("place_id"):
+                            temiz_satirlar.append(kopya)
+                    for i_b in range(0, len(temiz_satirlar), 100):
+                        supabase.table("firmalar").upsert(temiz_satirlar[i_b:i_b + 100], on_conflict="place_id").execute()
+                    st.cache_data.clear()
+                    st.success(f"✅ {len(temiz_satirlar)} kayıt başarıyla geri yüklendi!")
+                    time.sleep(0.8)
+                    st.rerun()
+            except Exception as e_yd:
+                st.error(f"Yedek yükleme hatası: {e_yd}")
+
+
 
 
 # 10. PARÇA
