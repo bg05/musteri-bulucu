@@ -3451,21 +3451,63 @@ else:
         with tab_mukerrer:
             st.info("Aynı firma adına (veya aynı telefon numarasına) sahip kayıtları gruplayıp **yan yana tüm detaylarıyla** karşılaştırır; eksik veya fazla olan kopyayı siz seçerek güvenle silebilirsiniz.")
 
-            m_c1, m_c2 = st.columns((2.5, 1.5))
-            eslesme_kriteri = m_c1.radio(
-                "🔎 Eşleştirme Kriteri:",
-                ["🏢 Aynı / Benzer Firma Adı + İlçe", "📞 Aynı Telefon Numarası", "🏢 + 📞 İkisi Birden (En Kapsamlı)"],
-                index=2,
-                horizontal=True,
-                key="mukerrer_kriter_radio"
+            st.markdown(
+                """
+                <style>
+                div[data-testid="stButton"] button[kind="secondary"]:has(p:contains("Ekran Temizle")),
+                .sari-temizle-btn button {
+                    background-color: #F59E0B !important;
+                    color: #0F172A !important;
+                    border: 1.5px solid #D97706 !important;
+                    font-weight: 800 !important;
+                }
+                .sari-temizle-btn button:hover {
+                    background-color: #FBBF24 !important;
+                    border-color: #B45309 !important;
+                }
+                </style>
+                """,
+                unsafe_allow_html=True
             )
+
+            m_c1, m_c2, m_c3 = st.columns((2.7, 1.35, 0.85))
+            with m_c1:
+                mukerrer_kapsam = st.radio(
+                    "🎯 Tarama Kapsamı:",
+                    ["📂 Bu Klasörde Ara", "🌐 Tüm Klasörlerde Ara"],
+                    horizontal=True,
+                    key="mukerrer_kapsam_radio"
+                )
+                eslesme_kriteri = st.radio(
+                    "🔎 Eşleştirme Kriteri:",
+                    ["🏢 Aynı / Benzer Firma Adı + İlçe", "📞 Aynı Telefon Numarası", "🏢 + 📞 İkisi Birden (En Kapsamlı)"],
+                    index=2,
+                    horizontal=True,
+                    key="mukerrer_kriter_radio"
+                )
             with m_c2:
-                st.write("")
+                st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
                 tara_tiklandi = st.button("🔍 Çift & Benzer Kayıtları Tara", type="primary", use_container_width=True, key="btn_tab_mukerrer_tara")
+            with m_c3:
+                st.markdown("<div style='height: 28px;'></div><div class='sari-temizle-btn'>", unsafe_allow_html=True)
+                ekran_temizle_tiklandi = st.button("Ekran Temizle", use_container_width=True, key="btn_tab_mukerrer_temizle")
+                st.markdown("</div>", unsafe_allow_html=True)
+
+            if ekran_temizle_tiklandi:
+                st.session_state.pop("mukerrer_karsilastirma_gruplari", None)
+                st.rerun()
 
             if tara_tiklandi:
+                if mukerrer_kapsam == "🌐 Tüm Klasörlerde Ara":
+                    taranacak_muk_havuz = [
+                        k for k in tum_kayitlar
+                        if k.get("durum") not in ("SabitKonum", "AlarmAjanda", "SunumArsiv", "TeklifArsiv")
+                    ]
+                else:
+                    taranacak_muk_havuz = filtrelenmis
+
                 gruplar = {}
-                for kayit_item in filtrelenmis:
+                for kayit_item in taranacak_muk_havuz:
                     anahtarlar = []
                     temiz_ad_m = re.sub(r"\(.*?\)|\[.*?\]|ltd|şti|sti|san|tic|a\.ş|as", " ", ascii_normalize(kayit_item.get("firma_adi", "")))
                     cekirdek_ad_m = re.sub(r"\s+", " ", temiz_ad_m).strip()
@@ -3482,7 +3524,6 @@ else:
                     for ak_m in anahtarlar:
                         gruplar.setdefault(ak_m, []).append(kayit_item)
 
-                # Tekilleştirilmiş 2 veya daha fazla kaydı olan grupları oluştur
                 bulunan_gruplar = []
                 gorulen_grup_imzasi = set()
                 for g_key, g_liste in gruplar.items():
@@ -3497,7 +3538,7 @@ else:
             karsilastirma_gruplari = st.session_state.get("mukerrer_karsilastirma_gruplari")
             if karsilastirma_gruplari is not None:
                 if not karsilastirma_gruplari:
-                    st.success("✅ Seçilen kritere göre bu klasörde çift veya benzer kayıt bulunamadı!")
+                    st.success("✅ Seçilen kritere göre çift veya benzer kayıt bulunamadı!")
                 else:
                     st.warning(f"⚠️ Toplam **{len(karsilastirma_gruplari)}** grupta çift / benzer kayıt tespit edildi. Aşağıdan detayları karşılaştırıp fazlalık olanı silebilirsiniz:")
                     for g_idx, (g_baslik_kod, g_kayitlar) in enumerate(karsilastirma_gruplari, 1):
@@ -3508,16 +3549,10 @@ else:
                                 with sutunlar[k_i % len(sutunlar)]:
                                     y_list_m, temiz_not_m = nottan_yetkilileri_ayir(k_obj.get("notlar"))
                                     yetkili_ozet_m = ", ".join([f"{y.get('ad', '')} ({y.get('tel') or '-'})" for y in y_list_m]) if y_list_m else "Yok"
-                                    dolu_puan = (
-                                        (1 if k_obj.get("telefon") not in ("", "Yok", None) else 0) +
-                                        (1 if k_obj.get("web_sitesi") else 0) +
-                                        (2 if y_list_m else 0) +
-                                        (3 if temiz_not_m.strip() else 0)
-                                    )
-                                    rozet_renk = "#16A34A" if dolu_puan >= 3 else "#475569"
+                                    kl_etiket = "Kayıtlı Firmalar" if k_obj.get("durum") == "Kaydedildi" else ("Görüşülen Firmalar" if k_obj.get("durum") == "Görüşüldü" else k_obj.get("durum"))
                                     with st.container(border=True):
                                         st.markdown(f"**#{k_i + 1} • {k_obj.get('firma_adi')}**")
-                                        st.caption(f"📍 {k_obj.get('il')}/{k_obj.get('ilce')} | 🏷️ {k_obj.get('alt_klasor') or 'Genel'}")
+                                        st.caption(f"📂 {kl_etiket} | 📍 {k_obj.get('il')}/{k_obj.get('ilce')} | 🏷️ {k_obj.get('alt_klasor') or 'Genel'}")
                                         st.markdown(f"• **Tel:** `{k_obj.get('telefon') or 'Yok'}`")
                                         st.markdown(f"• **Web:** `{k_obj.get('web_sitesi') or 'Yok'}`")
                                         st.markdown(f"• **Adres:** {k_obj.get('adres') or '-'}")
