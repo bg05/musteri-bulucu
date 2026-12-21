@@ -207,7 +207,11 @@ class _YerelNotSarmalayici:
         return self.sorgu
 
 def akilli_veritabani_baglan():
+    import os
     yerel_zorla = st.session_state.get("aktif_db_modu") == "YEREL" or (os.environ.get("BULUS_CRM_YEREL") == "1")
+
+
+
     if yerel_zorla:
         return _YerelSQLiteClient("bulus_crm_yerel.db"), "YEREL"
     if SUPABASE_URL and SUPABASE_KEY:
