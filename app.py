@@ -3568,26 +3568,52 @@ elif st.session_state["aktif_ekran"] == "firma_ekle":
 
     bag_adres = st.text_input("🗺️ Açık Adres (Rota haritası konumu otomatik bulunur):", placeholder="Örn: Aydınlı Mah. Birlik OSB 2. Sok. No:14 Tuzla / İstanbul", key="bag_fe_adr")
 
-    with st.expander("👤 Yetkili Kişi & İlk Görüşme Notu Ekle (İsteğe Bağlı)", expanded=True):
-        byk1, byk2, byk3, byk4 = st.columns((1.5, 1.3, 1.2, 1.4))
+
+    if "bag_fe_yetkililer" not in st.session_state:
+        st.session_state["bag_fe_yetkililer"] = []
+
+    with st.expander(f"👤 Yetkili Kişiler ({len(st.session_state['bag_fe_yetkililer'])} Kişi) & İlk Not", expanded=True):
+        if st.session_state["bag_fe_yetkililer"]:
+            for idx_by, by_obj in enumerate(st.session_state["bag_fe_yetkililer"]):
+                bc1, bc2 = st.columns((5.0, 0.8))
+                bc1.markdown(f"✅ **{by_obj.get('ad', '')}** — {by_obj.get('unvan') or '-'} | 📞 {by_obj.get('tel') or '-'} | ✉️ {by_obj.get('email') or '-'}")
+                if bc2.button("🗑️ Sil", key=f"del_bag_y_{idx_by}", use_container_width=True):
+                    st.session_state["bag_fe_yetkililer"].pop(idx_by)
+                    st.rerun()
+            st.divider()
+
+        byk1, byk2, byk3, byk4, byk5 = st.columns((1.4, 1.2, 1.1, 1.3, 1.1))
         bag_y_ad = byk1.text_input("Yetkili Adı Soyadı:", placeholder="Örn: Mehmet Kaya", key="bag_fe_yad")
         bag_y_unvan = byk2.text_input("Ünvanı:", placeholder="Örn: Bakım Müdürü", key="bag_fe_yunv")
-        bag_y_tel = byk3.text_input("Yetkili Cep Tel:", placeholder="0532...", key="bag_fe_ytel")
-        bag_y_mail = byk4.text_input("Yetkili E-Posta:", placeholder="mehmet@...", key="bag_fe_ymail")
-        bag_ilk_not = st.text_area("📝 İlk Görüşme / Firma Notu:", height=95, placeholder="Firma hakkında ilk notunuzu buraya yazabilirsiniz...", key="bag_fe_not")
+        bag_y_tel = byk3.text_input("Cep Tel:", placeholder="0532...", key="bag_fe_ytel")
+        bag_y_mail = byk4.text_input("E-Posta:", placeholder="mehmet@...", key="bag_fe_ymail")
+        with byk5:
+            st.write("")
+            if st.button("➕ Ekle", key="btn_bag_y_ekle", use_container_width=True):
+                if bag_y_ad.strip():
+                    st.session_state["bag_fe_yetkililer"].append({
+                        "ad": bag_y_ad.strip(),
+                        "unvan": bag_y_unvan.strip(),
+                        "tel": bag_y_tel.strip(),
+                        "email": bag_y_mail.strip()
+                    })
+                    for k_clr in ("bag_fe_yad", "bag_fe_yunv", "bag_fe_ytel", "bag_fe_ymail"):
+                        st.session_state.pop(k_clr, None)
+                    st.rerun()
+
+        bag_ilk_not = st.text_area("📝 İlk Görüşme / Firma Notu:", height=90, key="bag_fe_not")
 
     if st.button("💾 Firmayı Seçili Klasöre Kaydet", type="primary", use_container_width=True, key="btn_bag_fe_kaydet"):
         if not bag_firma_adi.strip():
-            st.warning("⚠️ Lütfen Firma Unvanı / Adı alanını doldurun.")
+            st.warning("⚠️ Lütfen Firma Unvanı alanını doldurun.")
         else:
             hedef_ak_bag_son = bag_yeni_ak.strip() if bag_yeni_ak.strip() else bag_ak_sec
             lat_bag, lon_bag = None, None
-            harita_sorgu_bag = f"{bag_firma_adi.strip()} {bag_adres.strip()} {bag_ilce} {bag_il}".strip()
-            bul_bag = tekil_harita_sorgusu(harita_sorgu_bag)
+            bul_bag = tekil_harita_sorgusu(f"{bag_firma_adi.strip()} {bag_adres.strip()} {bag_ilce} {bag_il}".strip())
             if bul_bag and bul_bag[0].get("latitude"):
                 lat_bag, lon_bag = bul_bag[0].get("latitude"), bul_bag[0].get("longitude")
 
-            yetkili_paket_bag = []
+            yetkili_paket_bag = list(st.session_state.get("bag_fe_yetkililer", []))
             if bag_y_ad.strip():
                 yetkili_paket_bag.append({
                     "ad": bag_y_ad.strip(),
@@ -3595,7 +3621,6 @@ elif st.session_state["aktif_ekran"] == "firma_ekle":
                     "tel": bag_y_tel.strip(),
                     "email": bag_y_mail.strip()
                 })
-            birlesik_not_bag = yetkililerle_not_birlestir(yetkili_paket_bag, bag_ilk_not.strip())
 
             yeni_bag_veri = {
                 "place_id": f"manuel_{ascii_normalize(bag_firma_adi)}_{ascii_normalize(bag_ilce)}_{int(time.time())}",
@@ -3612,14 +3637,100 @@ elif st.session_state["aktif_ekran"] == "firma_ekle":
                 "enlem": lat_bag,
                 "boylam": lon_bag,
                 "durum": bag_ust_kl,
-                "notlar": birlesik_not_bag
+                "notlar": yetkililerle_not_birlestir(yetkili_paket_bag, bag_ilk_not.strip())
             }
             supabase.table("firmalar").upsert([yeni_bag_veri], on_conflict="place_id").execute()
+            st.session_state["bag_fe_yetkililer"] = []
             st.cache_data.clear()
-            st.success(f"✅ '{bag_firma_adi.strip()}' firması **{ust_kl_secenekler_bag.get(bag_ust_kl, bag_ust_kl)} > {bag_il}/{bag_ilce} > {hedef_ak_bag_son}** klasörüne kaydedildi!")
-            time.sleep(0.8)
+            st.success(f"✅ '{bag_firma_adi.strip()}' kaydedildi!")
+            time.sleep(0.7)
             st.rerun()
 
+
+    st.divider()
+    with st.expander("✏️ Kayıtlı Bir Firmayı Seç & Bilgilerini / Yetkililerini Düzenle", expanded=False):
+        duzenlenecek_havuz = [
+            k for k in tum_kayitlar
+            if k.get("durum") not in ("SabitKonum", "AlarmAjanda", "SunumArsiv", "TeklifArsiv") and k.get("firma_adi")
+        ]
+        if not duzenlenecek_havuz:
+            st.info("Düzenlenecek kayıtlı firma bulunamadı.")
+        else:
+            duz_secenekler = [
+                f"{f.get('firma_adi')} ({f.get('il', '')}/{f.get('ilce', '')} • {ust_kl_secenekler_bag.get(f.get('durum'), f.get('durum'))})"
+                for f in duzenlenecek_havuz
+            ]
+            sec_duz_lbl = st.selectbox("🔍 Düzenlenecek Firmayı Seçin:", duz_secenekler, key="bag_duz_firma_sec")
+            duz_f_obj = duzenlenecek_havuz[duz_secenekler.index(sec_duz_lbl)]
+            df_id = duz_f_obj["id"]
+            duz_yetkililer, duz_temiz_not = nottan_yetkilileri_ayir(duz_f_obj.get("notlar"))
+
+            d_ust_idx = ust_kl_kodlari_bag.index(duz_f_obj.get("durum")) if duz_f_obj.get("durum") in ust_kl_kodlari_bag else 0
+            dc1, dc2, dc3, dc4 = st.columns((1.5, 1.3, 1.3, 1.4))
+            d_ust = dc1.selectbox("📂 Üst Klasör:", ust_kl_kodlari_bag, index=d_ust_idx, format_func=lambda x: ust_kl_secenekler_bag.get(x, x), key=f"bag_d_ust_{df_id}")
+            d_il = dc2.text_input("🏙️ İl:", value=duz_f_obj.get("il", ""), key=f"bag_d_il_{df_id}")
+            d_ilce = dc3.text_input("📍 İlçe:", value=duz_f_obj.get("ilce", ""), key=f"bag_d_ilce_{df_id}")
+            d_ak = dc4.text_input("🏷️ Alt Klasör:", value=duz_f_obj.get("alt_klasor") or "Genel", key=f"bag_d_ak_{df_id}")
+
+            da1, da2 = st.columns((2.2, 1.8))
+            d_ad = da1.text_input("🏢 Firma Adı:", value=duz_f_obj.get("firma_adi", ""), key=f"bag_d_ad_{df_id}")
+            d_web = da2.text_input("🌐 Web Sitesi:", value=duz_f_obj.get("web_sitesi", ""), key=f"bag_d_web_{df_id}")
+
+            di1, di2 = st.columns((1.2, 2.8))
+            d_tel = di1.text_input("📞 Telefon:", value=duz_f_obj.get("telefon", ""), key=f"bag_d_tel_{df_id}")
+            d_mail = di2.text_input("✉️ E-Posta:", value=duz_f_obj.get("email", ""), key=f"bag_d_mail_{df_id}")
+            d_adr = st.text_input("🗺️ Açık Adres:", value=duz_f_obj.get("adres", ""), key=f"bag_d_adr_{df_id}")
+            d_not = st.text_area("📝 Görüşme Notu:", value=duz_temiz_not, height=85, key=f"bag_d_not_{df_id}")
+
+            st.markdown("**👤 Kayıtlı Yetkili Kişiler:**")
+            for y_i, y_o in enumerate(duz_yetkililer):
+                yc_a, yc_b = st.columns((4.8, 0.8))
+                yc_a.markdown(f"• **{y_o.get('ad', '')}** ({y_o.get('unvan') or '-'}) | 📞 {y_o.get('tel') or '-'} | ✉️ {y_o.get('email') or '-'}")
+                if yc_b.button("🗑️ Sil", key=f"bag_d_y_sil_{df_id}_{y_i}", use_container_width=True):
+                    yeni_yl = [x for ix, x in enumerate(duz_yetkililer) if ix != y_i]
+                    supabase.table("firmalar").update({"notlar": yetkililerle_not_birlestir(yeni_yl, d_not)}).eq("id", df_id).execute()
+                    st.cache_data.clear()
+                    st.rerun()
+
+            ny1, ny2, ny3, ny4, ny5 = st.columns((1.4, 1.2, 1.1, 1.3, 1.1))
+            ny_ad = ny1.text_input("Yeni Yetkili Adı:", key=f"bag_d_ny_ad_{df_id}")
+            ny_unv = ny2.text_input("Ünvanı:", key=f"bag_d_ny_unv_{df_id}")
+            ny_tel = ny3.text_input("Cep Tel:", key=f"bag_d_ny_tel_{df_id}")
+            ny_mail = ny4.text_input("E-Posta:", key=f"bag_d_ny_mail_{df_id}")
+            with ny5:
+                st.write("")
+                if st.button("➕ Yetkili Ekle", key=f"bag_d_ny_btn_{df_id}", use_container_width=True):
+                    if ny_ad.strip():
+                        guncel_yl = list(duz_yetkililer) + [{"ad": ny_ad.strip(), "unvan": ny_unv.strip(), "tel": ny_tel.strip(), "email": ny_mail.strip()}]
+                        supabase.table("firmalar").update({"notlar": yetkililerle_not_birlestir(guncel_yl, d_not)}).eq("id", df_id).execute()
+                        st.cache_data.clear()
+                        st.rerun()
+
+            if st.button("💾 Değişiklikleri Kaydet & Güncelle", type="primary", use_container_width=True, key=f"bag_d_kaydet_{df_id}"):
+                u_lat_d, u_lon_d = duz_f_obj.get("enlem"), duz_f_obj.get("boylam")
+                if d_adr.strip() != (duz_f_obj.get("adres") or "").strip():
+                    bul_d = tekil_harita_sorgusu(f"{d_ad.strip()} {d_adr.strip()}") or tekil_harita_sorgusu(d_adr.strip())
+                    if bul_d and bul_d[0].get("latitude"):
+                        u_lat_d, u_lon_d = bul_d[0].get("latitude"), bul_d[0].get("longitude")
+                supabase.table("firmalar").update({
+                    "firma_adi": d_ad.strip(),
+                    "durum": d_ust,
+                    "il": d_il.strip(),
+                    "ilce": d_ilce.strip(),
+                    "bolge": d_ilce.strip(),
+                    "alt_klasor": d_ak.strip() or "Genel",
+                    "telefon": d_tel.strip() or "Yok",
+                    "email": d_mail.strip() or "Yok",
+                    "web_sitesi": d_web.strip(),
+                    "adres": d_adr.strip(),
+                    "enlem": u_lat_d,
+                    "boylam": u_lon_d,
+                    "notlar": yetkililerle_not_birlestir(duz_yetkililer, d_not)
+                }).eq("id", df_id).execute()
+                st.cache_data.clear()
+                st.success(f"✅ '{d_ad.strip()}' bilgileri başarıyla güncellendi!")
+                time.sleep(0.6)
+                st.rerun()
 
 
 
@@ -3762,13 +3873,40 @@ else:
 
             fe_adres = st.text_input("🗺️ Açık Adres (Rota haritası konumu otomatik bulunur):", placeholder="Örn: Aydınlı Mah. Birlik OSB 2. Sok. No:14 Tuzla / İstanbul", key=f"fe_adr_{aktif_durum}")
 
-            with st.expander("👤 Yetkili Kişi & İlk Görüşme Notu Ekle (İsteğe Bağlı)", expanded=False):
-                yk1, yk2, yk3, yk4 = st.columns((1.5, 1.3, 1.2, 1.4))
+
+            if "tab_fe_yetkililer" not in st.session_state:
+                st.session_state["tab_fe_yetkililer"] = []
+
+            with st.expander(f"👤 Yetkili Kişiler ({len(st.session_state['tab_fe_yetkililer'])} Kişi) & İlk Not", expanded=True):
+                if st.session_state["tab_fe_yetkililer"]:
+                    for idx_ty, ty_obj in enumerate(st.session_state["tab_fe_yetkililer"]):
+                        tc_a, tc_b = st.columns((5.0, 0.8))
+                        tc_a.markdown(f"✅ **{ty_obj.get('ad', '')}** — {ty_obj.get('unvan') or '-'} | 📞 {ty_obj.get('tel') or '-'} | ✉️ {ty_obj.get('email') or '-'}")
+                        if tc_b.button("🗑️ Sil", key=f"del_tab_y_{aktif_durum}_{idx_ty}", use_container_width=True):
+                            st.session_state["tab_fe_yetkililer"].pop(idx_ty)
+                            st.rerun()
+                    st.divider()
+
+                yk1, yk2, yk3, yk4, yk5 = st.columns((1.4, 1.2, 1.1, 1.3, 1.1))
                 fe_y_ad = yk1.text_input("Yetkili Adı Soyadı:", placeholder="Örn: Mehmet Kaya", key=f"fe_yad_{aktif_durum}")
                 fe_y_unvan = yk2.text_input("Ünvanı:", placeholder="Örn: Bakım Müdürü", key=f"fe_yunv_{aktif_durum}")
-                fe_y_tel = yk3.text_input("Yetkili Cep Tel:", placeholder="0532...", key=f"fe_ytel_{aktif_durum}")
-                fe_y_mail = yk4.text_input("Yetkili E-Posta:", placeholder="mehmet@...", key=f"fe_ymail_{aktif_durum}")
-                fe_ilk_not = st.text_area("📝 İlk Görüşme / Firma Notu:", height=80, placeholder="Firma hakkında ilk notunuzu buraya yazabilirsiniz...", key=f"fe_not_{aktif_durum}")
+                fe_y_tel = yk3.text_input("Cep Tel:", placeholder="0532...", key=f"fe_ytel_{aktif_durum}")
+                fe_y_mail = yk4.text_input("E-Posta:", placeholder="mehmet@...", key=f"fe_ymail_{aktif_durum}")
+                with yk5:
+                    st.write("")
+                    if st.button("➕ Ekle", key=f"btn_tab_y_ekle_{aktif_durum}", use_container_width=True):
+                        if fe_y_ad.strip():
+                            st.session_state["tab_fe_yetkililer"].append({
+                                "ad": fe_y_ad.strip(),
+                                "unvan": fe_y_unvan.strip(),
+                                "tel": fe_y_tel.strip(),
+                                "email": fe_y_mail.strip()
+                            })
+                            for k_tclr in (f"fe_yad_{aktif_durum}", f"fe_yunv_{aktif_durum}", f"fe_ytel_{aktif_durum}", f"fe_ymail_{aktif_durum}"):
+                                st.session_state.pop(k_tclr, None)
+                            st.rerun()
+
+                fe_ilk_not = st.text_area("📝 İlk Görüşme / Firma Notu:", height=80, key=f"fe_not_{aktif_durum}")
 
             if st.button("💾 Firmayı Seçili Klasöre Kaydet", type="primary", use_container_width=True, key=f"btn_fe_kaydet_{aktif_durum}"):
                 if not fe_firma_adi.strip():
@@ -3776,12 +3914,11 @@ else:
                 else:
                     hedef_ak_son = fe_yeni_ak.strip() if fe_yeni_ak.strip() else fe_ak_sec
                     lat_fe, lon_fe = None, None
-                    harita_sorgu_fe = f"{fe_firma_adi.strip()} {fe_adres.strip()} {fe_ilce} {fe_il}".strip()
-                    bul_fe = tekil_harita_sorgusu(harita_sorgu_fe)
+                    bul_fe = tekil_harita_sorgusu(f"{fe_firma_adi.strip()} {fe_adres.strip()} {fe_ilce} {fe_il}".strip())
                     if bul_fe and bul_fe[0].get("latitude"):
                         lat_fe, lon_fe = bul_fe[0].get("latitude"), bul_fe[0].get("longitude")
 
-                    yetkili_paket_fe = []
+                    yetkili_paket_fe = list(st.session_state.get("tab_fe_yetkililer", []))
                     if fe_y_ad.strip():
                         yetkili_paket_fe.append({
                             "ad": fe_y_ad.strip(),
@@ -3789,7 +3926,6 @@ else:
                             "tel": fe_y_tel.strip(),
                             "email": fe_y_mail.strip()
                         })
-                    birlesik_not_fe = yetkililerle_not_birlestir(yetkili_paket_fe, fe_ilk_not.strip())
 
                     yeni_manuel_veri = {
                         "place_id": f"manuel_{ascii_normalize(fe_firma_adi)}_{ascii_normalize(fe_ilce)}_{int(time.time())}",
@@ -3806,13 +3942,15 @@ else:
                         "enlem": lat_fe,
                         "boylam": lon_fe,
                         "durum": fe_ust_kl,
-                        "notlar": birlesik_not_fe
+                        "notlar": yetkililerle_not_birlestir(yetkili_paket_fe, fe_ilk_not.strip())
                     }
                     supabase.table("firmalar").upsert([yeni_manuel_veri], on_conflict="place_id").execute()
+                    st.session_state["tab_fe_yetkililer"] = []
                     st.cache_data.clear()
-                    st.success(f"✅ '{fe_firma_adi.strip()}' firması **{ust_kl_secenekler.get(fe_ust_kl, fe_ust_kl)} > {fe_il}/{fe_ilce} > {hedef_ak_son}** klasörüne kaydedildi!")
+                    st.success(f"✅ '{fe_firma_adi.strip()}' firması ({len(yetkili_paket_fe)} yetkili ile) kaydedildi!")
                     time.sleep(0.8)
                     st.rerun()
+
 
 
 
