@@ -2119,32 +2119,56 @@ for ozel_kl in ozel_ana_klasorler:
     ozel_kl_liste = [k for k in tum_kayitlar if k.get("durum") == ozel_kl]
     yan_menu_agaci(ozel_kl_liste, ozel_kl, "🗂️", ozel_kl)
 
-st.sidebar.divider()
+st.sidebar.divider
+
+if st.session_state.get("klasor_islem_bildirim"):
+    st.sidebar.success(st.session_state.pop("klasor_islem_bildirim"))
+
 with st.sidebar.expander("⚙️ Ana Klasör Ekle / Düzenle / Sil", expanded=False):
-    yeni_kl_adi = st.text_input("Yeni Ana Klasör Adı:", placeholder="Örn: Önemsiz, Teklif, VIP")
+    yeni_kl_adi = st.text_input("Yeni Ana Klasör Adı:", placeholder="Örn: Teklif, VIP, Bekleyen")
     if st.button("➕ Ana Klasör Oluştur", use_container_width=True):
-        if yeni_kl_adi.strip() and yeni_kl_adi.strip() not in ("Kaydedildi", "Görüşüldü", "SabitKonum"):
-            ozel_ana_klasorler.append(yeni_kl_adi.strip())
+        y_ad = yeni_kl_adi.strip()
+        if not y_ad:
+            st.warning("⚠️ Lütfen bir klasör adı yazın.")
+        elif y_ad in ("Kaydedildi", "Görüşüldü", "SabitKonum", "AlarmAjanda", "SunumArsiv", "TeklifArsiv") or y_ad in ozel_ana_klasorler:
+            st.warning(f"⚠️ '{y_ad}' klasörü zaten mevcut.")
+        else:
+            ozel_ana_klasorler.append(y_ad)
             ana_klasorleri_kaydet(ozel_ana_klasorler)
-            st.success(f"'{yeni_kl_adi.strip()}' eklendi!")
-            time.sleep(0.5)
+            st.cache_data.clear()
+            st.session_state["klasor_islem_bildirim"] = f"✅ '{y_ad}' klasörü başarıyla oluşturuldu!"
             st.rerun()
 
-    if ozel_ana_klasorler:
-        sec_duz_kl = st.selectbox("Düzenlenecek / Silinecek Klasör:", ozel_ana_klasorler)
+    duzenlenebilir_klasorler = [k for k in ozel_ana_klasorler if k != "Önemsiz"]
+    if duzenlenebilir_klasorler:
+        sec_duz_kl = st.selectbox("Düzenlenecek / Silinecek Klasör:", duzenlenebilir_klasorler)
         degisen_kl_adi = st.text_input("Yeni Adı:", value=sec_duz_kl, key="kl_rename_inp")
         k_b1, k_b2 = st.columns(2)
         if k_b1.button("✏️ Adını Değiştir", use_container_width=True):
-            if degisen_kl_adi.strip() and degisen_kl_adi.strip() != sec_duz_kl:
-                supabase.table("firmalar").update({"durum": degisen_kl_adi.strip()}).eq("durum", sec_duz_kl).execute()
-                ana_klasorleri_kaydet([degisen_kl_adi.strip() if x == sec_duz_kl else x for x in ozel_ana_klasorler])
+            yeni_d_ad = degisen_kl_adi.strip()
+            if yeni_d_ad and yeni_d_ad != sec_duz_kl:
+                supabase.table("firmalar").update({"durum": yeni_d_ad}).eq("durum", sec_duz_kl).execute()
+                ana_klasorleri_kaydet([yeni_d_ad if x == sec_duz_kl else x for x in ozel_ana_klasorler])
+                if st.session_state.get("aktif_ekran") == sec_duz_kl:
+                    st.session_state["aktif_ekran"] = yeni_d_ad
+                st.cache_data.clear()
+                st.session_state["klasor_islem_bildirim"] = f"✏️ '{sec_duz_kl}' klasörünün adı '{yeni_d_ad}' olarak değiştirildi!"
                 st.rerun()
         if k_b2.button("🗑️ Klasörü Sil", use_container_width=True):
-            supabase.table("firmalar").update({"durum": "Kaydedildi"}).eq("durum", sec_duz_kl).execute()
+            icindeki_sayi = len([k for k in tum_kayitlar if k.get("durum") == sec_duz_kl])
+            if icindeki_sayi > 0:
+                supabase.table("firmalar").update({"durum": "Önemsiz"}).eq("durum", sec_duz_kl).execute()
+                bilgi_mesaji = f"🗑️ '{sec_duz_kl}' klasörü silindi; içindeki {icindeki_sayi} firma 'Önemsiz' klasörüne taşındı!"
+            else:
+                bilgi_mesaji = f"🗑️ '{sec_duz_kl}' klasörü (boş) silindi!"
+
             ana_klasorleri_kaydet([x for x in ozel_ana_klasorler if x != sec_duz_kl])
-            if st.session_state["aktif_ekran"] == sec_duz_kl:
-                st.session_state["aktif_ekran"] = "Kaydedildi"
+            if st.session_state.get("aktif_ekran") == sec_duz_kl:
+                st.session_state["aktif_ekran"] = "Önemsiz"
+            st.cache_data.clear()
+            st.session_state["klasor_islem_bildirim"] = bilgi_mesaji
             st.rerun()
+
 
 st.sidebar.divider()
 kendi_hizmet_kaydi = next((k for k in tum_kayitlar if k.get("place_id") == "sabit_kendi_hizmetim"), None)
