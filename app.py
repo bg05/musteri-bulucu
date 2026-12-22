@@ -206,19 +206,105 @@ class _YerelNotSarmalayici:
         self.sorgu._filtreler.append(("NOT IN", col, list(vals)))
         return self.sorgu
 
+class _IkizBulutSorgu:
+    def __init__(self, sb_sorgu, yerel_sorgu):
+        self._sb = sb_sorgu
+        self._yr = yerel_sorgu
+        self._yazma_mi = False
+
+    def select(self, *args, **kwargs):
+        self._sb = self._sb.select(*args, **kwargs)
+        return self
+
+    def eq(self, col, val):
+        self._sb = self._sb.eq(col, val)
+        self._yr = self._yr.eq(col, val)
+        return self
+
+    def ilike(self, col, val):
+        self._sb = self._sb.ilike(col, val)
+        self._yr = self._yr.ilike(col, val)
+        return self
+
+    def in_(self, col, vals):
+        self._sb = self._sb.in_(col, vals)
+        self._yr = self._yr.in_(col, vals)
+        return self
+
+    @property
+    def not_(self):
+        return _IkizNotSarmalayici(self)
+
+    def order(self, col, desc=False):
+        self._sb = self._sb.order(col, desc=desc)
+        return self
+
+    def limit(self, n):
+        self._sb = self._sb.limit(n)
+        return self
+
+    def range(self, bas, bit):
+        self._sb = self._sb.range(bas, bit)
+        return self
+
+    def insert(self, kayitlar):
+        self._yazma_mi = True
+        self._sb = self._sb.insert(kayitlar)
+        self._yr = self._yr.insert(kayitlar)
+        return self
+
+    def upsert(self, kayitlar, on_conflict="place_id", ignore_duplicates=False):
+        self._yazma_mi = True
+        self._sb = self._sb.upsert(kayitlar, on_conflict=on_conflict, ignore_duplicates=ignore_duplicates)
+        self._yr = self._yr.upsert(kayitlar, on_conflict=on_conflict, ignore_duplicates=ignore_duplicates)
+        return self
+
+    def update(self, guncel_dict):
+        self._yazma_mi = True
+        self._sb = self._sb.update(guncel_dict)
+        self._yr = self._yr.update(guncel_dict)
+        return self
+
+    def delete(self):
+        self._yazma_mi = True
+        self._sb = self._sb.delete()
+        self._yr = self._yr.delete()
+        return self
+
+    def execute(self):
+        sonuc = self._sb.execute()
+        if self._yazma_mi:
+            try:
+                self._yr.execute()
+            except Exception:
+                pass
+        return sonuc
+
+class _IkizNotSarmalayici:
+    def __init__(self, ikiz_sorgu):
+        self._iq = ikiz_sorgu
+    def in_(self, col, vals):
+        self._iq._sb = self._iq._sb.not_.in_(col, vals)
+        self._iq._yr = self._iq._yr.not_.in_(col, vals)
+        return self._iq
+
+class _IkizBulutClient:
+    def __init__(self, sb_client, db_yolu="bulus_crm_yerel.db"):
+        self._sb = sb_client
+        self._yr = _YerelSQLiteClient(db_yolu)
+
+    def table(self, tablo_adi):
+        return _IkizBulutSorgu(self._sb.table(tablo_adi), self._yr.table(tablo_adi))
+
 def akilli_veritabani_baglan():
     import os
     yerel_zorla = st.session_state.get("aktif_db_modu") == "YEREL" or (os.environ.get("BULUS_CRM_YEREL") == "1")
-
-
-
     if yerel_zorla:
         return _YerelSQLiteClient("bulus_crm_yerel.db"), "YEREL"
     if SUPABASE_URL and SUPABASE_KEY:
         sb_canli = create_client(SUPABASE_URL, SUPABASE_KEY)
-        return sb_canli, "BULUT"
+        return _IkizBulutClient(sb_canli, "bulus_crm_yerel.db"), "BULUT"
     return _YerelSQLiteClient("bulus_crm_yerel.db"), "YEREL"
-
 
 
 
@@ -2285,33 +2371,105 @@ with st.sidebar.expander("🗄️ Veri Yedekleme & Geri Yükleme", expanded=Fals
         )
 
 
-
-
-
     st.divider()
-    yuklenen_yedek_dosya = st.file_uploader("📤 Yedekten Geri Yükle (.json):", type=["json"], key="upl_yedek_json")
-    if yuklenen_yedek_dosya is not None:
-        if st.button("⚠️ Seçili Yedeği Veritabanına Aktar", use_container_width=True, key="btn_yedek_geri_yukle"):
-            try:
-                icerik_obj = _json.loads(yuklenen_yedek_dosya.read().decode("utf-8"))
-                aktarilacak_liste = icerik_obj.get("veriler") if isinstance(icerik_obj, dict) else icerik_obj
-                if not aktarilacak_liste:
-                    st.warning("Yedek dosyası boş görünüyor.")
-                else:
-                    temiz_satirlar = []
-                    for s_item in aktarilacak_liste:
-                        kopya = {k: v for k, v in s_item.items() if k != "id"}
-                        if kopya.get("place_id"):
-                            temiz_satirlar.append(kopya)
-                    for i_b in range(0, len(temiz_satirlar), 100):
-                        supabase.table("firmalar").upsert(temiz_satirlar[i_b:i_b + 100], on_conflict="place_id").execute()
-                    st.cache_data.clear()
-                    st.success(f"✅ {len(temiz_satirlar)} kayıt başarıyla geri yüklendi!")
-                    time.sleep(0.8)
+
+
+    st.markdown("**📤 Güvenlik Korumalı Yedek Geri Yükleme**")
+    if "yedek_yukleme_kilidi_acik" not in st.session_state:
+        st.session_state["yedek_yukleme_kilidi_acik"] = False
+
+    if not st.session_state["yedek_yukleme_kilidi_acik"]:
+        with st.form("yedek_kilit_ac_form", clear_on_submit=True, border=False):
+            guv_kilit_cevap = st.text_input(
+                f"🛡️ Güvenlik Sorusu ({GUVENLIK_SORUSU}):",
+                type="password",
+                placeholder="Geri yükleme seçeneklerini açmak için cevabı yazın..."
+            )
+            if st.form_submit_button("🔓 Yedek Geri Yükleme Kilidini Aç", use_container_width=True):
+                if guv_kilit_cevap.strip().lower() == str(GUVENLIK_CEVABI).strip().lower():
+                    st.session_state["yedek_yukleme_kilidi_acik"] = True
                     st.rerun()
-            except Exception as e_yd:
-                st.error(f"Yedek yükleme hatası: {e_yd}")
-    
+                else:
+                    st.error("❌ Güvenlik sorusu cevabı hatalı!")
+    else:
+        yk_ust1, yk_ust2 = st.columns((3, 1.2))
+        yk_ust1.success("🔓 Yükleme Kilidi Açık")
+        if yk_ust2.button("🔒 Kilitle", key="btn_yedek_kilitle_kapat", use_container_width=True):
+            st.session_state["yedek_yukleme_kilidi_acik"] = False
+            st.rerun()
+
+        yedek_kaynak_secim = st.radio(
+            "Geri Yükleme Kaynağı Seçin:",
+            [
+                "1️⃣ Canlı Yerel Veritabanından Yükle (.db)",
+                "2️⃣ Eski Tarihli .json Yedek Dosyasından Yükle"
+            ],
+            key="yedek_geri_yukleme_kaynak_radio"
+        )
+
+        if yedek_kaynak_secim.startswith("1️⃣"):
+            st.caption("Bilgisayarınızdaki yerel SQLite (`bulus_crm_yerel.db`) veritabanında kayıtlı olan verileri aktif ortama geri yükler.")
+            if st.button("💻 Yerel Veritabanını Aktif Ortama Yükle", type="primary", use_container_width=True, key="btn_yr_direkt_yukle"):
+                try:
+                    yerel_okuyucu = _YerelSQLiteClient("bulus_crm_yerel.db")
+                    yr_kayitlar = yerel_okuyucu.table("firmalar").select("*").limit(10000).execute().data or []
+                    temiz_yr = [{k: v for k, v in r.items() if k != "id"} for r in yr_kayitlar if r.get("place_id")]
+                    if not temiz_yr:
+                        st.warning("⚠️ Yerel veritabanı dosyası şu an boş görünüyor.")
+                    else:
+                        for i_yr in range(0, len(temiz_yr), 100):
+                            supabase.table("firmalar").upsert(temiz_yr[i_yr:i_yr + 100], on_conflict="place_id").execute()
+                        st.session_state["yedek_yukleme_kilidi_acik"] = False
+                        st.cache_data.clear()
+                        st.success(f"✅ Yerel veritabanındaki {len(temiz_yr)} kayıt başarıyla geri yüklendi!")
+                        time.sleep(0.8)
+                        st.rerun()
+                except Exception as e_yr_y:
+                    st.error(f"Yerel yükleme hatası: {e_yr_y}")
+        else:
+            yuklenen_yedek_dosya = st.file_uploader("📁 .json Yedek Dosyasını Seçin:", type=["json"], key="upl_yedek_json")
+            if yuklenen_yedek_dosya is not None:
+                try:
+                    ham_json_str = yuklenen_yedek_dosya.getvalue().decode("utf-8")
+                    icerik_obj = _json.loads(ham_json_str)
+                    yedek_tarih_bilgi = icerik_obj.get("yedek_tarihi", "Bilinmeyen Tarih") if isinstance(icerik_obj, dict) else "Bilinmeyen Tarih"
+                    aktarilacak_liste = icerik_obj.get("veriler") if isinstance(icerik_obj, dict) else icerik_obj
+
+                    bugun_tr_str = (datetime.utcnow() + timedelta(hours=3)).strftime("%d.%m.%Y")
+                    eski_mi = (yedek_tarih_bilgi != "Bilinmeyen Tarih" and not str(yedek_tarih_bilgi).startswith(bugun_tr_str))
+
+                    eski_onay_chk = True
+                    if eski_mi:
+                        st.warning(
+                            f"⚠️ **TARİH UYARISI:** Seçtiğiniz bu yedek dosyası **`{yedek_tarih_bilgi}`** tarihli **ESKİ BİR YEDEKTİR!**"
+                        )
+                        eski_onay_chk = st.checkbox(f"⚠️ {yedek_tarih_bilgi} tarihli eski yedek olduğunu onaylıyorum.", key="chk_eski_yedek_onay")
+                    else:
+                        st.info(f"📅 Yedek Tarihi: **{yedek_tarih_bilgi}** | Toplam Kayıt: **{len(aktarilacak_liste or [])}**")
+
+                    if st.button("⚠️ Seçili .json Yedeğini Veritabanına Aktar", type="primary", use_container_width=True, key="btn_js_direkt_yukle"):
+                        if not eski_onay_chk:
+                            st.warning("⚠️ Lütfen önce eski tarihli yedek onay kutusunu işaretleyin.")
+                        elif not aktarilacak_liste:
+                            st.warning("⚠️ Yedek dosyası boş görünüyor.")
+                        else:
+                            temiz_satirlar = []
+                            for s_item in aktarilacak_liste:
+                                kopya = {k: v for k, v in s_item.items() if k != "id"}
+                                if kopya.get("place_id"):
+                                    temiz_satirlar.append(kopya)
+                            for i_b in range(0, len(temiz_satirlar), 100):
+                                supabase.table("firmalar").upsert(temiz_satirlar[i_b:i_b + 100], on_conflict="place_id").execute()
+                            st.session_state["yedek_yukleme_kilidi_acik"] = False
+                            st.cache_data.clear()
+                            st.success(f"✅ {yedek_tarih_bilgi} tarihli yedekten {len(temiz_satirlar)} kayıt başarıyla yüklendi!")
+                            time.sleep(0.8)
+                            st.rerun()
+                except Exception as e_yd:
+                    st.error(f"Yedek dosyası okuma hatası: {e_yd}")
+
+
+
 
     st.divider()
     st.markdown("**🔄 Veritabanı Modu & Bulut ↔ Yerel Eşitleme**")
