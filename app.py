@@ -2030,21 +2030,46 @@ else:
     st.sidebar.markdown(
         """
         <div style="
-            background: rgba(34, 197, 94, 0.14);
-            border: 1px solid rgba(34, 197, 94, 0.35);
-            color: #86EFAC;
-            font-size: 12.5px;
-            font-weight: 600;
-            padding: 4px 10px;
-            border-radius: 6px;
-            margin-bottom: 8px;
-            display: inline-block;
-            width: 100%;
-            box-sizing: border-box;
-        ">☁️ Aktif Veritabanı: Bulut (Supabase)</div>
+            color: #F8FAFC;
+            font-size: 13px;
+            font-weight: 500;
+            padding: 2px 2px 10px 2px;
+        ">☁️ Aktif Veritabanı: Bulut (Supabase) 🟢</div>
         """,
         unsafe_allow_html=True
     )
+    st.markdown(
+        """
+        <style>
+        .bulut-sag-ust-rozet {
+            position: fixed;
+            top: 12px;
+            right: 18px;
+            z-index: 999999;
+            background: rgba(15, 23, 42, 0.82);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid rgba(34, 197, 94, 0.45);
+            color: #F8FAFC;
+            font-family: 'Segoe UI', sans-serif;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 5px 12px;
+            border-radius: 999px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            pointer-events: none;
+        }
+        </style>
+        <div class="bulut-sag-ust-rozet">
+            <span>🟢</span><span>Bulut (Supabase)</span>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
 
 
 if st.sidebar.button("🏠 Ana Sayfa (Saat & Ajanda)", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "home" else "secondary"):
