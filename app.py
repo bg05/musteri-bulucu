@@ -3606,15 +3606,124 @@ else:
         st.info("Bu klasörde firma bulunamadı.")
     else:
 
-
-        tab_liste, tab_ai_ele, tab_tasi, tab_sil, tab_rota, tab_mukerrer = st.tabs([
+        tab_liste, tab_firma_ekle, tab_ai_ele, tab_tasi, tab_sil, tab_rota, tab_mukerrer = st.tabs([
             f"📋 Firma Listesi ({len(filtrelenmis)})",
+            "➕ Firma Ekle",
             "🤖 Toplu AI Süzgeci",
             "📂 Klasöre Taşı",
             "🗑️ Toplu Silme",
             "🗺️ Akıllı Rota Haritası",
             "🧹 Çift Kayıt Temizliği"
         ])
+
+        with tab_firma_ekle:
+            st.info("İstediğiniz bir firmayı tüm iletişim, yetkili ve not bilgileriyle birlikte dilediğiniz **Üst Klasör** ve **Alt Klasör** altına manuel olarak kaydedebilirsiniz.")
+
+            ust_kl_secenekler = {
+                "Kaydedildi": "📁 Kayıtlı Firmalar",
+                "Görüşüldü": "🤝 Görüşülen Firmalar"
+            }
+            for okl_m in ozel_ana_klasorler:
+                ust_kl_secenekler[okl_m] = f"🗂️ {okl_m}"
+
+            ust_kl_kodlari = list(ust_kl_secenekler.keys())
+            varsayilan_ust_k_idx = ust_kl_kodlari.index(aktif_durum) if aktif_durum in ust_kl_kodlari else 0
+
+            tum_iller_sira = sorted(list(TR_SEHIRLER.keys()))
+            varsayilan_il_idx = tum_iller_sira.index(sec_il) if sec_il in tum_iller_sira else (tum_iller_sira.index("İstanbul") if "İstanbul" in tum_iller_sira else 0)
+
+            fe_c1, fe_c2, fe_c3, fe_c4 = st.columns((1.5, 1.3, 1.3, 1.5))
+            fe_ust_kl = fe_c1.selectbox(
+                "📂 Hedef Üst Klasör*:",
+                ust_kl_kodlari,
+                index=varsayilan_ust_k_idx,
+                format_func=lambda x: ust_kl_secenekler.get(x, x),
+                key=f"fe_ust_kl_{aktif_durum}"
+            )
+            fe_il = fe_c2.selectbox("🏙️ Şehir (İl)*:", tum_iller_sira, index=varsayilan_il_idx, key=f"fe_il_{aktif_durum}")
+            ilce_list_fe = TR_SEHIRLER.get(fe_il, ["Merkez"])
+            varsayilan_ic_idx = ilce_list_fe.index(sec_ilce) if sec_ilce in ilce_list_fe else 0
+            fe_ilce = fe_c3.selectbox("📍 İlçe*:", ilce_list_fe, index=varsayilan_ic_idx, key=f"fe_ilce_{aktif_durum}_{fe_il}")
+
+            mevcut_ak_secenekleri = sorted(list(set(
+                (k.get("alt_klasor") or "Genel").strip()
+                for k in tum_kayitlar
+                if k.get("durum") == fe_ust_kl and k.get("il") == fe_il and k.get("ilce") == fe_ilce
+            )))
+            if "Genel" not in mevcut_ak_secenekleri:
+                mevcut_ak_secenekleri.insert(0, "Genel")
+            if sec_ak != "Tümü" and sec_ak not in mevcut_ak_secenekleri:
+                mevcut_ak_secenekleri.append(sec_ak)
+            varsayilan_ak_idx = mevcut_ak_secenekleri.index(sec_ak) if sec_ak in mevcut_ak_secenekleri else 0
+
+            fe_ak_sec = fe_c4.selectbox("🏷️ Mevcut Alt Klasör:", mevcut_ak_secenekleri, index=varsayilan_ak_idx, key=f"fe_ak_sec_{aktif_durum}_{fe_il}_{fe_ilce}")
+
+            fe_b1, fe_b2 = st.columns((2.4, 1.6))
+            fe_firma_adi = fe_b1.text_input("🏢 Firma Unvanı / Adı*:", placeholder="Örn: Özkan Makina Otomasyon Ltd. Şti.", key=f"fe_ad_{aktif_durum}")
+            fe_yeni_ak = fe_b2.text_input("🆕 Veya Yeni Alt Klasör Adı Yazın:", placeholder="Boş bırakırsanız üstteki seçili alt klasöre gider", key=f"fe_yeni_ak_{aktif_durum}")
+
+            fe_i1, fe_i2, fe_i3 = st.columns((1.3, 1.4, 1.5))
+            fe_tel = fe_i1.text_input("📞 Firma Telefonu:", placeholder="Örn: 0216 393 00 00", key=f"fe_tel_{aktif_durum}")
+            fe_email = fe_i2.text_input("✉️ Firma E-Postası:", placeholder="Örn: info@firma.com", key=f"fe_mail_{aktif_durum}")
+            fe_web = fe_i3.text_input("🌐 Web Sitesi:", placeholder="Örn: https://firma.com", key=f"fe_web_{aktif_durum}")
+
+            fe_adres = st.text_input("🗺️ Açık Adres (Rota haritası konumu otomatik bulunur):", placeholder="Örn: Aydınlı Mah. Birlik OSB 2. Sok. No:14 Tuzla / İstanbul", key=f"fe_adr_{aktif_durum}")
+
+            with st.expander("👤 Yetkili Kişi & İlk Görüşme Notu Ekle (İsteğe Bağlı)", expanded=False):
+                yk1, yk2, yk3, yk4 = st.columns((1.5, 1.3, 1.2, 1.4))
+                fe_y_ad = yk1.text_input("Yetkili Adı Soyadı:", placeholder="Örn: Mehmet Kaya", key=f"fe_yad_{aktif_durum}")
+                fe_y_unvan = yk2.text_input("Ünvanı:", placeholder="Örn: Bakım Müdürü", key=f"fe_yunv_{aktif_durum}")
+                fe_y_tel = yk3.text_input("Yetkili Cep Tel:", placeholder="0532...", key=f"fe_ytel_{aktif_durum}")
+                fe_y_mail = yk4.text_input("Yetkili E-Posta:", placeholder="mehmet@...", key=f"fe_ymail_{aktif_durum}")
+                fe_ilk_not = st.text_area("📝 İlk Görüşme / Firma Notu:", height=80, placeholder="Firma hakkında ilk notunuzu buraya yazabilirsiniz...", key=f"fe_not_{aktif_durum}")
+
+            if st.button("💾 Firmayı Seçili Klasöre Kaydet", type="primary", use_container_width=True, key=f"btn_fe_kaydet_{aktif_durum}"):
+                if not fe_firma_adi.strip():
+                    st.warning("⚠️ Lütfen Firma Unvanı / Adı alanını doldurun.")
+                else:
+                    hedef_ak_son = fe_yeni_ak.strip() if fe_yeni_ak.strip() else fe_ak_sec
+                    lat_fe, lon_fe = None, None
+                    harita_sorgu_fe = f"{fe_firma_adi.strip()} {fe_adres.strip()} {fe_ilce} {fe_il}".strip()
+                    bul_fe = tekil_harita_sorgusu(harita_sorgu_fe)
+                    if bul_fe and bul_fe[0].get("latitude"):
+                        lat_fe, lon_fe = bul_fe[0].get("latitude"), bul_fe[0].get("longitude")
+
+                    yetkili_paket_fe = []
+                    if fe_y_ad.strip():
+                        yetkili_paket_fe.append({
+                            "ad": fe_y_ad.strip(),
+                            "unvan": fe_y_unvan.strip(),
+                            "tel": fe_y_tel.strip(),
+                            "email": fe_y_mail.strip()
+                        })
+                    birlesik_not_fe = yetkililerle_not_birlestir(yetkili_paket_fe, fe_ilk_not.strip())
+
+                    yeni_manuel_veri = {
+                        "place_id": f"manuel_{ascii_normalize(fe_firma_adi)}_{ascii_normalize(fe_ilce)}_{int(time.time())}",
+                        "firma_adi": fe_firma_adi.strip(),
+                        "kategori_basligi": fe_il,
+                        "bolge": fe_ilce,
+                        "il": fe_il,
+                        "ilce": fe_ilce,
+                        "alt_klasor": hedef_ak_son,
+                        "telefon": fe_tel.strip() or "Yok",
+                        "email": fe_email.strip() or "Yok",
+                        "adres": fe_adres.strip() or f"{fe_ilce}/{fe_il}",
+                        "web_sitesi": fe_web.strip(),
+                        "enlem": lat_fe,
+                        "boylam": lon_fe,
+                        "durum": fe_ust_kl,
+                        "notlar": birlesik_not_fe
+                    }
+                    supabase.table("firmalar").upsert([yeni_manuel_veri], on_conflict="place_id").execute()
+                    st.cache_data.clear()
+                    st.success(f"✅ '{fe_firma_adi.strip()}' firması **{ust_kl_secenekler.get(fe_ust_kl, fe_ust_kl)} > {fe_il}/{fe_ilce} > {hedef_ak_son}** klasörüne kaydedildi!")
+                    time.sleep(0.8)
+                    st.rerun()
+
+
+
+
 
         st.markdown(
             """
