@@ -2027,17 +2027,7 @@ if AKTIF_DB_MODU == "YEREL":
         unsafe_allow_html=True
     )
 else:
-    st.sidebar.markdown(
-        """
-        <div style="
-            color: #F8FAFC;
-            font-size: 13px;
-            font-weight: 500;
-            padding: 2px 2px 10px 2px;
-        ">☁️ Aktif Veritabanı: Bulut (Supabase) 🟢</div>
-        """,
-        unsafe_allow_html=True
-    )
+
     st.markdown(
         """
         <style>
