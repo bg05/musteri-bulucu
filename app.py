@@ -2116,19 +2116,18 @@ else:
     st.markdown('<style>.bulut-sag-ust-rozet{position:fixed;top:12px;right:18px;z-index:999999;background:rgba(15,23,42,0.85);border:1px solid rgba(34,197,94,0.45);color:#F8FAFC;font-family:"Segoe UI",sans-serif;font-size:12px;font-weight:600;padding:5px 12px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,0.3);pointer-events:none;}</style><div class="bulut-sag-ust-rozet">🟢 Bulut (Supabase)</div>', unsafe_allow_html=True)
 
 
-
 if st.sidebar.button("🏠 Ana Sayfa (Saat & Ajanda)", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "home" else "secondary"):
     st.session_state["aktif_ekran"] = "home"
     st.rerun()
-    
 
-
-
-
+if st.sidebar.button("➕ Firma Ekle", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "firma_ekle" else "secondary"):
+    st.session_state["aktif_ekran"] = "firma_ekle"
+    st.rerun()
 
 if st.sidebar.button("🔍 Akıllı Firma Arama", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "arama" else "secondary"):
     st.session_state["aktif_ekran"] = "arama"
     st.rerun()
+
 
 if st.sidebar.button("🎯 Müşteri Sunum & PDF", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "sunum" else "secondary"):
     st.session_state["aktif_ekran"] = "sunum"
@@ -2139,40 +2138,53 @@ if st.sidebar.button("💰 Bakım Onarım Teklifi", use_container_width=True, ty
     st.rerun()
 
 
-
-
+calistigimiz_liste = [k for k in tum_kayitlar if k.get("durum") == "CalistigimizFirmalar"]
 
 def yan_menu_agaci(liste, durum_kodu, baslik_ikon, baslik_adi):
     st.sidebar.divider()
-    if st.sidebar.button(f"{baslik_ikon} {baslik_adi} ({len(liste)})", use_container_width=True):
+    aktif_klasor_mu = (st.session_state["aktif_ekran"] == durum_kodu)
+    if st.sidebar.button(
+        f"{baslik_ikon} {baslik_adi} ({len(liste)})",
+        key=f"ana_menu_btn_{durum_kodu}",
+        type="primary" if aktif_klasor_mu else "secondary",
+        use_container_width=True
+    ):
         st.session_state.update({"aktif_ekran": durum_kodu, "secili_il": "Tümü", "secili_ilce": "Tümü", "secili_alt_klasor": "Tümü"})
         st.rerun()
     for il in sorted(list(set(k.get("il") or "Diğer" for k in liste))):
         il_f = [k for k in liste if (k.get("il") or "Diğer") == il]
         acik = (st.session_state["aktif_ekran"] == durum_kodu and st.session_state["secili_il"] == il)
         with st.sidebar.expander(f"🏙️ {il} ({len(il_f)})", expanded=acik):
-            if st.button(f"📂 Tüm {il} ({len(il_f)})", key=f"{durum_kodu}_il_{il}", use_container_width=True):
+            il_aktif = (acik and st.session_state["secili_ilce"] == "Tümü")
+            if st.button(f"📂 Tüm {il} ({len(il_f)})", key=f"{durum_kodu}_il_{il}", type="primary" if il_aktif else "secondary", use_container_width=True):
                 st.session_state.update({"aktif_ekran": durum_kodu, "secili_il": il, "secili_ilce": "Tümü", "secili_alt_klasor": "Tümü"})
                 st.rerun()
             for ilce in sorted(list(set(k.get("ilce") or "Merkez" for k in il_f))):
                 ilce_f = [k for k in il_f if (k.get("ilce") or "Merkez") == ilce]
-                if st.button(f"📍 {ilce} ({len(ilce_f)})", key=f"{durum_kodu}_ic_{il}_{ilce}", use_container_width=True):
+                ilce_aktif = (acik and st.session_state["secili_ilce"] == ilce and st.session_state["secili_alt_klasor"] == "Tümü")
+                if st.button(f"📍 {ilce} ({len(ilce_f)})", key=f"{durum_kodu}_ic_{il}_{ilce}", type="primary" if ilce_aktif else "secondary", use_container_width=True):
                     st.session_state.update({"aktif_ekran": durum_kodu, "secili_il": il, "secili_ilce": ilce, "secili_alt_klasor": "Tümü"})
                     st.rerun()
                 alt_klasorler = sorted(list(set((k.get("alt_klasor") or "Genel").strip() for k in ilce_f)))
                 if len(alt_klasorler) > 1 or (len(alt_klasorler) == 1 and alt_klasorler[0] != "Genel"):
                     for ak in alt_klasorler:
                         ak_cnt = len([k for k in ilce_f if (k.get("alt_klasor") or "Genel").strip() == ak])
-                        if st.button(f"   └ 🏷️ {ak} ({ak_cnt})", key=f"{durum_kodu}_ak_{il}_{ilce}_{ak}", use_container_width=True):
+                        ak_aktif = (acik and st.session_state["secili_ilce"] == ilce and st.session_state["secili_alt_klasor"] == ak)
+                        if st.button(f"   └ 🏷️ {ak} ({ak_cnt})", key=f"{durum_kodu}_ak_{il}_{ilce}_{ak}", type="primary" if ak_aktif else "secondary", use_container_width=True):
                             st.session_state.update({"aktif_ekran": durum_kodu, "secili_il": il, "secili_ilce": ilce, "secili_alt_klasor": ak})
                             st.rerun()
 
+yan_menu_agaci(calistigimiz_liste, "CalistigimizFirmalar", "⭐", "Çalıştığımız Firmalar")
 yan_menu_agaci(kayitli_liste, "Kaydedildi", "📁", "Kayıtlı Firmalar")
 yan_menu_agaci(gorusulen_liste, "Görüşüldü", "🤝", "Görüşülen Firmalar")
 
 for ozel_kl in ozel_ana_klasorler:
-    ozel_kl_liste = [k for k in tum_kayitlar if k.get("durum") == ozel_kl]
-    yan_menu_agaci(ozel_kl_liste, ozel_kl, "🗂️", ozel_kl)
+    if ozel_kl != "CalistigimizFirmalar":
+        ozel_kl_liste = [k for k in tum_kayitlar if k.get("durum") == ozel_kl]
+        yan_menu_agaci(ozel_kl_liste, ozel_kl, "🗂️", ozel_kl)
+
+
+
 
 st.sidebar.divider()
 
@@ -3499,44 +3511,119 @@ elif st.session_state["aktif_ekran"] == "arama":
                     else:
                         st.warning("Kaydedilecek seçili yeni firma bulunamadı.")
 
-    st.divider()
-    with st.expander("➕ Manuel Firma Ekle", expanded=False):
-        m_col1, m_col2, m_col3 = st.columns(3)
-        m_il = m_col1.selectbox("Şehir (İl)*:", sorted(list(TR_SEHIRLER.keys())), key="man_il")
-        m_ilce = m_col2.selectbox("İlçe*:", TR_SEHIRLER.get(m_il, ["Merkez"]), key="man_ilce")
-        m_ak = m_col3.text_input("Alt Klasör:", placeholder="Örn: Tuzla OSB", key="man_ak")
-        m_c1, m_c2 = st.columns(2)
-        m_ad = m_c1.text_input("Firma Adı*:", key="man_ad")
-        m_tel = m_c2.text_input("Telefon:", key="man_tel")
-        m_adres = st.text_input("Açık Adres:", key="man_adres")
-        if st.button("💾 Manuel Firmayı Kaydet", key="btn_man_kaydet"):
-            if m_ad.strip():
-                lat, lon = None, None
-                if m_adres.strip():
-                    hb = tekil_harita_sorgusu(f"{m_ad.strip()} {m_adres.strip()}")
-                    if hb and hb[0].get("latitude"):
-                        lat, lon = hb[0].get("latitude"), hb[0].get("longitude")
-                veri = {
-                    "place_id": f"manuel_{ascii_normalize(m_ad)}_{ascii_normalize(m_ilce)}",
-                    "firma_adi": m_ad.strip(),
-                    "kategori_basligi": m_il,
-                    "bolge": m_ilce,
-                    "il": m_il,
-                    "ilce": m_ilce,
-                    "alt_klasor": m_ak.strip() or "Genel",
-                    "telefon": m_tel.strip() or "Yok",
-                    "email": "Yok",
-                    "adres": m_adres.strip() or f"{m_ilce}/{m_il}",
-                    "web_sitesi": "",
-                    "enlem": lat,
-                    "boylam": lon,
-                    "durum": "Kaydedildi",
-                    "notlar": ""
-                }
-                supabase.table("firmalar").upsert([veri], on_conflict="place_id", ignore_duplicates=True).execute()
-                st.success("Eklendi!")
-                time.sleep(0.6)
-                st.rerun()
+elif st.session_state["aktif_ekran"] == "firma_ekle":
+    st.markdown(
+        """
+        <div style="display: flex; align-items: center; gap: 10px; background: rgba(30, 41, 59, 0.65); border-left: 4px solid #00E5FF; padding: 10px 16px; border-radius: 0 8px 8px 0; margin-bottom: 14px;">
+            <span style="font-size: 20px; font-weight: 700; color: #F8FAFC; font-family: 'Segoe UI', sans-serif;">
+                ➕ Yeni Firma Kaydı Oluştur
+            </span>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    ust_kl_secenekler_bag = {
+        "CalistigimizFirmalar": "⭐ Çalıştığımız Firmalar",
+        "Kaydedildi": "📁 Kayıtlı Firmalar",
+        "Görüşüldü": "🤝 Görüşülen Firmalar"
+    }
+    for okl_b in ozel_ana_klasorler:
+        if okl_b != "CalistigimizFirmalar":
+            ust_kl_secenekler_bag[okl_b] = f"🗂️ {okl_b}"
+
+    ust_kl_kodlari_bag = list(ust_kl_secenekler_bag.keys())
+    tum_iller_bag = sorted(list(TR_SEHIRLER.keys()))
+    varsayilan_il_bag_idx = tum_iller_bag.index("İstanbul") if "İstanbul" in tum_iller_bag else 0
+
+    b_c1, b_c2, b_c3, b_c4 = st.columns((1.6, 1.3, 1.3, 1.5))
+    bag_ust_kl = b_c1.selectbox(
+        "📂 Hedef Üst Klasör*:",
+        ust_kl_kodlari_bag,
+        index=0,
+        format_func=lambda x: ust_kl_secenekler_bag.get(x, x),
+        key="bag_fe_ust_kl"
+    )
+    bag_il = b_c2.selectbox("🏙️ Şehir (İl)*:", tum_iller_bag, index=varsayilan_il_bag_idx, key="bag_fe_il")
+    ilce_list_bag = TR_SEHIRLER.get(bag_il, ["Merkez"])
+    bag_ilce = b_c3.selectbox("📍 İlçe*:", ilce_list_bag, index=0, key=f"bag_fe_ilce_{bag_il}")
+
+    mevcut_ak_bag = sorted(list(set(
+        (k.get("alt_klasor") or "Genel").strip()
+        for k in tum_kayitlar
+        if k.get("durum") == bag_ust_kl and k.get("il") == bag_il and k.get("ilce") == bag_ilce
+    )))
+    if "Genel" not in mevcut_ak_bag:
+        mevcut_ak_bag.insert(0, "Genel")
+    bag_ak_sec = b_c4.selectbox("🏷️ Mevcut Alt Klasör:", mevcut_ak_bag, index=0, key=f"bag_fe_ak_{bag_ust_kl}_{bag_il}_{bag_ilce}")
+
+    b_ad1, b_ad2 = st.columns((2.4, 1.6))
+    bag_firma_adi = b_ad1.text_input("🏢 Firma Unvanı / Adı*:", placeholder="Örn: Özkan Makina Otomasyon Ltd. Şti.", key="bag_fe_ad")
+    bag_yeni_ak = b_ad2.text_input("🆕 Veya Yeni Alt Klasör Adı Yazın:", placeholder="Boş bırakırsanız seçili alt klasöre gider", key="bag_fe_yeni_ak")
+
+    b_i1, b_i2, b_i3 = st.columns((1.3, 1.4, 1.5))
+    bag_tel = b_i1.text_input("📞 Firma Telefonu:", placeholder="Örn: 0216 393 00 00", key="bag_fe_tel")
+    bag_email = b_i2.text_input("✉️ Firma E-Postası:", placeholder="Örn: info@firma.com", key="bag_fe_mail")
+    bag_web = b_i3.text_input("🌐 Web Sitesi:", placeholder="Örn: https://firma.com", key="bag_fe_web")
+
+    bag_adres = st.text_input("🗺️ Açık Adres (Rota haritası konumu otomatik bulunur):", placeholder="Örn: Aydınlı Mah. Birlik OSB 2. Sok. No:14 Tuzla / İstanbul", key="bag_fe_adr")
+
+    with st.expander("👤 Yetkili Kişi & İlk Görüşme Notu Ekle (İsteğe Bağlı)", expanded=True):
+        byk1, byk2, byk3, byk4 = st.columns((1.5, 1.3, 1.2, 1.4))
+        bag_y_ad = byk1.text_input("Yetkili Adı Soyadı:", placeholder="Örn: Mehmet Kaya", key="bag_fe_yad")
+        bag_y_unvan = byk2.text_input("Ünvanı:", placeholder="Örn: Bakım Müdürü", key="bag_fe_yunv")
+        bag_y_tel = byk3.text_input("Yetkili Cep Tel:", placeholder="0532...", key="bag_fe_ytel")
+        bag_y_mail = byk4.text_input("Yetkili E-Posta:", placeholder="mehmet@...", key="bag_fe_ymail")
+        bag_ilk_not = st.text_area("📝 İlk Görüşme / Firma Notu:", height=95, placeholder="Firma hakkında ilk notunuzu buraya yazabilirsiniz...", key="bag_fe_not")
+
+    if st.button("💾 Firmayı Seçili Klasöre Kaydet", type="primary", use_container_width=True, key="btn_bag_fe_kaydet"):
+        if not bag_firma_adi.strip():
+            st.warning("⚠️ Lütfen Firma Unvanı / Adı alanını doldurun.")
+        else:
+            hedef_ak_bag_son = bag_yeni_ak.strip() if bag_yeni_ak.strip() else bag_ak_sec
+            lat_bag, lon_bag = None, None
+            harita_sorgu_bag = f"{bag_firma_adi.strip()} {bag_adres.strip()} {bag_ilce} {bag_il}".strip()
+            bul_bag = tekil_harita_sorgusu(harita_sorgu_bag)
+            if bul_bag and bul_bag[0].get("latitude"):
+                lat_bag, lon_bag = bul_bag[0].get("latitude"), bul_bag[0].get("longitude")
+
+            yetkili_paket_bag = []
+            if bag_y_ad.strip():
+                yetkili_paket_bag.append({
+                    "ad": bag_y_ad.strip(),
+                    "unvan": bag_y_unvan.strip(),
+                    "tel": bag_y_tel.strip(),
+                    "email": bag_y_mail.strip()
+                })
+            birlesik_not_bag = yetkililerle_not_birlestir(yetkili_paket_bag, bag_ilk_not.strip())
+
+            yeni_bag_veri = {
+                "place_id": f"manuel_{ascii_normalize(bag_firma_adi)}_{ascii_normalize(bag_ilce)}_{int(time.time())}",
+                "firma_adi": bag_firma_adi.strip(),
+                "kategori_basligi": bag_il,
+                "bolge": bag_ilce,
+                "il": bag_il,
+                "ilce": bag_ilce,
+                "alt_klasor": hedef_ak_bag_son,
+                "telefon": bag_tel.strip() or "Yok",
+                "email": bag_email.strip() or "Yok",
+                "adres": bag_adres.strip() or f"{bag_ilce}/{bag_il}",
+                "web_sitesi": bag_web.strip(),
+                "enlem": lat_bag,
+                "boylam": lon_bag,
+                "durum": bag_ust_kl,
+                "notlar": birlesik_not_bag
+            }
+            supabase.table("firmalar").upsert([yeni_bag_veri], on_conflict="place_id").execute()
+            st.cache_data.clear()
+            st.success(f"✅ '{bag_firma_adi.strip()}' firması **{ust_kl_secenekler_bag.get(bag_ust_kl, bag_ust_kl)} > {bag_il}/{bag_ilce} > {hedef_ak_bag_son}** klasörüne kaydedildi!")
+            time.sleep(0.8)
+            st.rerun()
+
+
+
+
+
 # 14. PARÇA
 else:
     @st.dialog("⚠️ Silme Onayı")
@@ -3555,9 +3642,10 @@ else:
     sec_ilce = st.session_state["secili_ilce"]
     sec_ak = st.session_state.get("secili_alt_klasor", "Tümü")
 
-    baslik_ikon = "📁 Kayıtlı Firmalar" if aktif_durum == "Kaydedildi" else ("🤝 Görüşülen Firmalar" if aktif_durum == "Görüşüldü" else f"🗂️ {aktif_durum}")
+    baslik_ikon = "⭐ Çalıştığımız Firmalar" if aktif_durum == "CalistigimizFirmalar" else ("📁 Kayıtlı Firmalar" if aktif_durum == "Kaydedildi" else ("🤝 Görüşülen Firmalar" if aktif_durum == "Görüşüldü" else f"🗂️ {aktif_durum}"))
     konum_yolu = "Tüm Şehirler" if sec_il == "Tümü" else (f"{sec_il} > Tüm İlçeler" if sec_ilce == "Tümü" else (f"{sec_il} > {sec_ilce}" if sec_ak == "Tümü" else f"{sec_il} > {sec_ilce} > 🏷️ {sec_ak}"))
     havuz = [k for k in tum_kayitlar if k.get("durum") == aktif_durum]
+
 
     bolge_filtrelenmis = [
         k for k in havuz
@@ -3619,12 +3707,17 @@ else:
         with tab_firma_ekle:
             st.info("İstediğiniz bir firmayı tüm iletişim, yetkili ve not bilgileriyle birlikte dilediğiniz **Üst Klasör** ve **Alt Klasör** altına manuel olarak kaydedebilirsiniz.")
 
+
             ust_kl_secenekler = {
+                "CalistigimizFirmalar": "⭐ Çalıştığımız Firmalar",
                 "Kaydedildi": "📁 Kayıtlı Firmalar",
                 "Görüşüldü": "🤝 Görüşülen Firmalar"
             }
             for okl_m in ozel_ana_klasorler:
-                ust_kl_secenekler[okl_m] = f"🗂️ {okl_m}"
+                if okl_m != "CalistigimizFirmalar":
+                    ust_kl_secenekler[okl_m] = f"🗂️ {okl_m}"
+
+
 
             ust_kl_kodlari = list(ust_kl_secenekler.keys())
             varsayilan_ust_k_idx = ust_kl_kodlari.index(aktif_durum) if aktif_durum in ust_kl_kodlari else 0
@@ -3916,12 +4009,18 @@ else:
             t_col1, t_col2, t_col3 = st.columns((2.2, 2, 1.3))
 
             if tasi_tur == "📂 Üst Klasöre Taşı (Ana Klasör)":
+
                 ust_klasor_etiketleri = {
+                    "CalistigimizFirmalar": "⭐ Çalıştığımız Firmalar",
                     "Kaydedildi": "📁 Kayıtlı Firmalar",
                     "Görüşüldü": "🤝 Görüşülen Firmalar"
                 }
                 for okl in ozel_ana_klasorler:
-                    ust_klasor_etiketleri[okl] = f"🗂️ {okl}"
+                    if okl != "CalistigimizFirmalar":
+                        ust_klasor_etiketleri[okl] = f"🗂️ {okl}"
+
+
+
 
                 ust_kod_listesi = list(ust_klasor_etiketleri.keys())
                 varsayilan_ust_idx = 0
