@@ -4584,9 +4584,9 @@ else:
                 def _kutu_degisti(s_key, k_key):
                     st.session_state[s_key] = st.session_state[k_key]
 
-                sp_c1, sp_c2, sp_c3 = st.columns((1.1, 2.2, 1.1))
+                st.caption(f"📄 **Sayfa Seçin** (Toplam **{toplam_sayfa}** Sayfa • **{toplam_kayit_sayisi}** Firma):")
+                sp_c1, sp_c2, sp_c3 = st.columns((1.1, 2.2, 1.1), vertical_alignment="center")
                 with sp_c1:
-                    st.write("")
                     st.button(
                         "⬅️ Önceki Sayfa",
                         disabled=(st.session_state[sayfa_anahtari] <= 1),
@@ -4597,15 +4597,15 @@ else:
                     )
                 with sp_c2:
                     st.selectbox(
-                        f"📄 Sayfa Seçin (Toplam {toplam_sayfa} Sayfa • {toplam_kayit_sayisi} Firma):",
+                        "Sayfa Seçin",
                         options=list(range(1, toplam_sayfa + 1)),
                         format_func=lambda s: f"{s}. Sayfa ({(s-1)*sayfa_boyutu + 1} - {min(s*sayfa_boyutu, toplam_kayit_sayisi)}. Kayıtlar)",
                         key=kutu_key,
                         on_change=_kutu_degisti,
-                        args=(sayfa_anahtari, kutu_key)
+                        args=(sayfa_anahtari, kutu_key),
+                        label_visibility="collapsed"
                     )
                 with sp_c3:
-                    st.write("")
                     st.button(
                         "Sonraki Sayfa ➡️",
                         disabled=(st.session_state[sayfa_anahtari] >= toplam_sayfa),
