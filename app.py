@@ -2120,385 +2120,493 @@ else:
     st.markdown('<style>.bulut-sag-ust-rozet{position:fixed;top:12px;right:18px;z-index:999999;background:rgba(15,23,42,0.85);border:1px solid rgba(34,197,94,0.45);color:#F8FAFC;font-family:"Segoe UI",sans-serif;font-size:12px;font-weight:600;padding:5px 12px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,0.3);pointer-events:none;}</style><div class="bulut-sag-ust-rozet">🟢 Bulut (Supabase)</div>', unsafe_allow_html=True)
 
 
-if st.sidebar.button("🏠 Ana Sayfa (Saat & Ajanda)", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "home" else "secondary"):
-    st.session_state["aktif_ekran"] = "home"
-    st.rerun()
-
-if st.sidebar.button("➕ Firma Ekle", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "firma_ekle" else "secondary"):
-    st.session_state["aktif_ekran"] = "firma_ekle"
-    st.rerun()
-
-if st.sidebar.button("🔍 Akıllı Firma Arama", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "arama" else "secondary"):
-    st.session_state["aktif_ekran"] = "arama"
-    st.rerun()
-
-
-if st.sidebar.button("🎯 Müşteri Sunum & PDF", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "sunum" else "secondary"):
-    st.session_state["aktif_ekran"] = "sunum"
-    st.rerun()
-
-if st.sidebar.button("💰 Bakım Onarım Teklifi", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "teklif" else "secondary"):
-    st.session_state["aktif_ekran"] = "teklif"
-    st.rerun()
-
-
 calistigimiz_liste = [k for k in tum_kayitlar if k.get("durum") == "CalistigimizFirmalar"]
 
-def yan_menu_agaci(liste, durum_kodu, baslik_ikon, baslik_adi):
-    st.sidebar.divider()
+
+
+
+def yan_menu_agaci(liste, durum_kodu, baslik_ikon, baslik_adi, hedef_alan=st.sidebar, ayrac_koy=True):
+    if ayrac_koy:
+        hedef_alan.divider()
     aktif_klasor_mu = (st.session_state["aktif_ekran"] == durum_kodu)
-    if st.sidebar.button(
-        f"{baslik_ikon} {baslik_adi} ({len(liste)})",
-        key=f"ana_menu_btn_{durum_kodu}",
-        type="primary" if aktif_klasor_mu else "secondary",
-        use_container_width=True
-    ):
-        st.session_state.update({"aktif_ekran": durum_kodu, "secili_il": "Tümü", "secili_ilce": "Tümü", "secili_alt_klasor": "Tümü"})
-        st.rerun()
-    for il in sorted(list(set(k.get("il") or "Diğer" for k in liste))):
-        il_f = [k for k in liste if (k.get("il") or "Diğer") == il]
-        acik = (st.session_state["aktif_ekran"] == durum_kodu and st.session_state["secili_il"] == il)
-        with st.sidebar.expander(f"🏙️ {il} ({len(il_f)})", expanded=acik):
-            il_aktif = (acik and st.session_state["secili_ilce"] == "Tümü")
-            if st.button(f"📂 Tüm {il} ({len(il_f)})", key=f"{durum_kodu}_il_{il}", type="primary" if il_aktif else "secondary", use_container_width=True):
+    cekmece_key = f"cekmece_acik_{durum_kodu}"
+    if cekmece_key not in st.session_state:
+        st.session_state[cekmece_key] = False
+
+    iller_listesi = sorted(list(set(k.get("il") or "Diğer" for k in liste)))
+    if iller_listesi:
+        c_ok, c_govde = hedef_alan.columns((0.14, 0.86), gap="small")
+        ok_ikon = "▼" if st.session_state[cekmece_key] else "▶"
+        if c_ok.button(ok_ikon, key=f"ok_btn_{durum_kodu}", use_container_width=True):
+            st.session_state[cekmece_key] = not st.session_state[cekmece_key]
+            st.rerun()
+        if c_govde.button(
+            f"{baslik_adi} ({len(liste)})",
+            key=f"ana_menu_btn_{durum_kodu}",
+            type="primary" if aktif_klasor_mu else "secondary",
+            use_container_width=True
+        ):
+            st.session_state.update({"aktif_ekran": durum_kodu, "secili_il": "Tümü", "secili_ilce": "Tümü", "secili_alt_klasor": "Tümü"})
+            st.rerun()
+    else:
+        if hedef_alan.button(
+            f"{baslik_adi} ({len(liste)})",
+            key=f"ana_menu_btn_{durum_kodu}",
+            type="primary" if aktif_klasor_mu else "secondary",
+            use_container_width=True
+        ):
+            st.session_state.update({"aktif_ekran": durum_kodu, "secili_il": "Tümü", "secili_ilce": "Tümü", "secili_alt_klasor": "Tümü"})
+            st.rerun()
+
+    if st.session_state[cekmece_key] and iller_listesi:
+        for il in iller_listesi:
+            il_f = [k for k in liste if (k.get("il") or "Diğer") == il]
+            il_cekmece_key = f"il_cekmece_{durum_kodu}_{il}"
+            if il_cekmece_key not in st.session_state:
+                st.session_state[il_cekmece_key] = False
+
+            il_aktif = (aktif_klasor_mu and st.session_state["secili_il"] == il and st.session_state["secili_ilce"] == "Tümü")
+            ic_bos, ic_ok, ic_govde = hedef_alan.columns((0.06, 0.14, 0.80), gap="small")
+            il_ok_ikon = "▼" if st.session_state[il_cekmece_key] else "▶"
+            if ic_ok.button(il_ok_ikon, key=f"il_ok_{durum_kodu}_{il}", use_container_width=True):
+                st.session_state[il_cekmece_key] = not st.session_state[il_cekmece_key]
+                st.rerun()
+            if ic_govde.button(f"{il} ({len(il_f)})", key=f"{durum_kodu}_il_{il}", type="primary" if il_aktif else "secondary", use_container_width=True):
                 st.session_state.update({"aktif_ekran": durum_kodu, "secili_il": il, "secili_ilce": "Tümü", "secili_alt_klasor": "Tümü"})
                 st.rerun()
-            for ilce in sorted(list(set(k.get("ilce") or "Merkez" for k in il_f))):
-                ilce_f = [k for k in il_f if (k.get("ilce") or "Merkez") == ilce]
-                ilce_aktif = (acik and st.session_state["secili_ilce"] == ilce and st.session_state["secili_alt_klasor"] == "Tümü")
-                if st.button(f"📍 {ilce} ({len(ilce_f)})", key=f"{durum_kodu}_ic_{il}_{ilce}", type="primary" if ilce_aktif else "secondary", use_container_width=True):
-                    st.session_state.update({"aktif_ekran": durum_kodu, "secili_il": il, "secili_ilce": ilce, "secili_alt_klasor": "Tümü"})
-                    st.rerun()
-                alt_klasorler = sorted(list(set((k.get("alt_klasor") or "Genel").strip() for k in ilce_f)))
-                if len(alt_klasorler) > 1 or (len(alt_klasorler) == 1 and alt_klasorler[0] != "Genel"):
-                    for ak in alt_klasorler:
-                        ak_cnt = len([k for k in ilce_f if (k.get("alt_klasor") or "Genel").strip() == ak])
-                        ak_aktif = (acik and st.session_state["secili_ilce"] == ilce and st.session_state["secili_alt_klasor"] == ak)
-                        if st.button(f"   └ 🏷️ {ak} ({ak_cnt})", key=f"{durum_kodu}_ak_{il}_{ilce}_{ak}", type="primary" if ak_aktif else "secondary", use_container_width=True):
-                            st.session_state.update({"aktif_ekran": durum_kodu, "secili_il": il, "secili_ilce": ilce, "secili_alt_klasor": ak})
-                            st.rerun()
 
-yan_menu_agaci(calistigimiz_liste, "CalistigimizFirmalar", "⭐", "Çalıştığımız Firmalar")
-yan_menu_agaci(kayitli_liste, "Kaydedildi", "📁", "Kayıtlı Firmalar")
-yan_menu_agaci(gorusulen_liste, "Görüşüldü", "🤝", "Görüşülen Firmalar")
-
-for ozel_kl in ozel_ana_klasorler:
-    if ozel_kl != "CalistigimizFirmalar":
-        ozel_kl_liste = [k for k in tum_kayitlar if k.get("durum") == ozel_kl]
-        yan_menu_agaci(ozel_kl_liste, ozel_kl, "🗂️", ozel_kl)
+            if st.session_state[il_cekmece_key]:
+                for ilce in sorted(list(set(k.get("ilce") or "Merkez" for k in il_f))):
+                    ilce_f = [k for k in il_f if (k.get("ilce") or "Merkez") == ilce]
+                    ilce_aktif = (aktif_klasor_mu and st.session_state["secili_il"] == il and st.session_state["secili_ilce"] == ilce and st.session_state["secili_alt_klasor"] == "Tümü")
+                    b_ic, g_ic = hedef_alan.columns((0.14, 0.86), gap="small")
+                    if g_ic.button(f"{ilce} ({len(ilce_f)})", key=f"{durum_kodu}_ic_{il}_{ilce}", type="primary" if ilce_aktif else "secondary", use_container_width=True):
+                        st.session_state.update({"aktif_ekran": durum_kodu, "secili_il": il, "secili_ilce": ilce, "secili_alt_klasor": "Tümü"})
+                        st.rerun()
+                    alt_klasorler = sorted(list(set((k.get("alt_klasor") or "Genel").strip() for k in ilce_f)))
+                    if len(alt_klasorler) > 1 or (len(alt_klasorler) == 1 and alt_klasorler[0] != "Genel"):
+                        for ak in alt_klasorler:
+                            ak_cnt = len([k for k in ilce_f if (k.get("alt_klasor") or "Genel").strip() == ak])
+                            ak_aktif = (aktif_klasor_mu and st.session_state["secili_il"] == il and st.session_state["secili_ilce"] == ilce and st.session_state["secili_alt_klasor"] == ak)
+                            b_ak, g_ak = hedef_alan.columns((0.22, 0.78), gap="small")
+                            if g_ak.button(f"• {ak} ({ak_cnt})", key=f"{durum_kodu}_ak_{il}_{ilce}_{ak}", type="primary" if ak_aktif else "secondary", use_container_width=True):
+                                st.session_state.update({"aktif_ekran": durum_kodu, "secili_il": il, "secili_ilce": ilce, "secili_alt_klasor": ak})
+                                st.rerun()
 
 
 
+def kendi_bilgilerimi_kaydet(yeni_bilgi):
+    import json as _jk
+    veri_kb = {
+        "place_id": "sabit_kendi_sirket_bilgim",
+        "firma_adi": "SABİT - KENDİ ŞİRKET BİLGİM",
+        "kategori_basligi": "Sabit",
+        "bolge": "Sabit",
+        "il": "Sabit",
+        "ilce": "Sabit",
+        "alt_klasor": "Sabit",
+        "telefon": "Yok",
+        "email": "Yok",
+        "adres": "Sabit",
+        "web_sitesi": "",
+        "enlem": None,
+        "boylam": None,
+        "durum": "SabitKonum",
+        "notlar": _jk.dumps(yeni_bilgi, ensure_ascii=False)
+    }
+    supabase.table("firmalar").upsert([veri_kb], on_conflict="place_id").execute()
+    st.cache_data.clear()
 
-st.sidebar.divider()
+def kendi_bilgilerimi_getir():
+    import json as _jg
+    varsayilan_kb = {"unvan": "Buluş Otomasyon", "tel": "0(536) 887 27 25", "email": "bulent@bulusotomasyon.com", "web": "https://bulusotomasyon.com", "adres": "Aydıntepe Mah. Coşkun Sok. No:21 Kat:1 Tuzla / İSTANBUL", "hizmetler": "Endüstriyel Elektronik Kart, Motor Sürücü, PLC Tamiri ve Otomasyon Çözümleri"}
+    kayit_kb = next((k for k in tum_kayitlar if k.get("place_id") == "sabit_kendi_sirket_bilgim"), None)
+    if kayit_kb and kayit_kb.get("notlar"):
+        try:
+            okunan = _jg.loads(kayit_kb["notlar"])
+            if isinstance(okunan, dict):
+                varsayilan_kb.update(okunan)
+        except Exception:
+            pass
+    return varsayilan_kb
 
+if "benim_sirketim" not in st.session_state:
+    st.session_state["benim_sirketim"] = kendi_bilgilerimi_getir()
+mevcut_hizmet_metni = st.session_state["benim_sirketim"].get("hizmetler", "")
 
-if st.session_state.get("klasor_islem_bildirim"):
-    st.sidebar.success(st.session_state.pop("klasor_islem_bildirim"))
+st.sidebar.markdown(
+    """
+    <style>
+    section[data-testid="stSidebar"] div[data-testid="stVerticalBlockBorderWrapper"]:has(.ana-moduller-isaret) {
+        border: 1.5px solid rgba(56, 189, 248, 0.45) !important;
+        background-color: rgba(15, 23, 42, 0.45) !important;
+        border-radius: 10px !important;
+        padding: 10px 8px !important;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25) !important;
+    }
+    section[data-testid="stSidebar"] div[data-testid="stHorizontalBlock"] {
+        gap: 0px !important;
+    }
+    section[data-testid="stSidebar"] div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:first-child button {
+        border-top-right-radius: 0px !important;
+        border-bottom-right-radius: 0px !important;
+        border-right: none !important;
+        padding-left: 4px !important;
+        padding-right: 4px !important;
+    }
+    section[data-testid="stSidebar"] div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:last-child button {
+        border-top-left-radius: 0px !important;
+        border-bottom-left-radius: 0px !important;
+        justify-content: flex-start !important;
+        padding-left: 10px !important;
+    }
+    section[data-testid="stSidebar"] div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"]:nth-child(2):not(:last-child) button {
+        border-radius: 0px !important;
+        border-right: none !important;
+        padding-left: 3px !important;
+        padding-right: 3px !important;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True
+)
 
-with st.sidebar.expander("⚙️ Ana Klasör Ekle / Düzenle / Sil", expanded=False):
-    yeni_kl_adi = st.text_input("Yeni Ana Klasör Adı:", placeholder="Örn: Teklif, VIP, Bekleyen")
-    if st.button("➕ Ana Klasör Oluştur", use_container_width=True):
-        y_ad = yeni_kl_adi.strip()
-        if not y_ad:
-            st.warning("⚠️ Lütfen bir klasör adı yazın.")
-        elif y_ad in ("Kaydedildi", "Görüşüldü", "SabitKonum", "AlarmAjanda", "SunumArsiv", "TeklifArsiv") or y_ad in ozel_ana_klasorler:
-            st.warning(f"⚠️ '{y_ad}' klasörü zaten mevcut.")
-        else:
-            ozel_ana_klasorler.append(y_ad)
-            ana_klasorleri_kaydet(ozel_ana_klasorler)
-            st.cache_data.clear()
-            st.session_state["klasor_islem_bildirim"] = f"✅ '{y_ad}' klasörü başarıyla oluşturuldu!"
-            st.rerun()
-
-    duzenlenebilir_klasorler = [k for k in ozel_ana_klasorler if k != "Önemsiz"]
-    if duzenlenebilir_klasorler:
-        sec_duz_kl = st.selectbox("Düzenlenecek / Silinecek Klasör:", duzenlenebilir_klasorler)
-        degisen_kl_adi = st.text_input("Yeni Adı:", value=sec_duz_kl, key="kl_rename_inp")
-        k_b1, k_b2 = st.columns(2)
-        if k_b1.button("✏️ Adını Değiştir", use_container_width=True):
-            yeni_d_ad = degisen_kl_adi.strip()
-            if yeni_d_ad and yeni_d_ad != sec_duz_kl:
-                supabase.table("firmalar").update({"durum": yeni_d_ad}).eq("durum", sec_duz_kl).execute()
-                ana_klasorleri_kaydet([yeni_d_ad if x == sec_duz_kl else x for x in ozel_ana_klasorler])
-                if st.session_state.get("aktif_ekran") == sec_duz_kl:
-                    st.session_state["aktif_ekran"] = yeni_d_ad
-                st.cache_data.clear()
-                st.session_state["klasor_islem_bildirim"] = f"✏️ '{sec_duz_kl}' klasörünün adı '{yeni_d_ad}' olarak değiştirildi!"
-                st.rerun()
-        if k_b2.button("🗑️ Klasörü Sil", use_container_width=True):
-            icindeki_sayi = len([k for k in tum_kayitlar if k.get("durum") == sec_duz_kl])
-            if icindeki_sayi > 0:
-                supabase.table("firmalar").update({"durum": "Önemsiz"}).eq("durum", sec_duz_kl).execute()
-                bilgi_mesaji = f"🗑️ '{sec_duz_kl}' klasörü silindi; içindeki {icindeki_sayi} firma 'Önemsiz' klasörüne taşındı!"
-            else:
-                bilgi_mesaji = f"🗑️ '{sec_duz_kl}' klasörü (boş) silindi!"
-
-            ana_klasorleri_kaydet([x for x in ozel_ana_klasorler if x != sec_duz_kl])
-            if st.session_state.get("aktif_ekran") == sec_duz_kl:
-                st.session_state["aktif_ekran"] = "Önemsiz"
-            st.cache_data.clear()
-            st.session_state["klasor_islem_bildirim"] = bilgi_mesaji
-            st.rerun()
-
-
-st.sidebar.divider()
-kendi_hizmet_kaydi = next((k for k in tum_kayitlar if k.get("place_id") == "sabit_kendi_hizmetim"), None)
-mevcut_hizmet_metni = kendi_hizmet_kaydi.get("notlar", "") if kendi_hizmet_kaydi else ""
-
-with st.sidebar.expander("💼 Kendi Firma / Hizmet Bilgim", expanded=(not bool(mevcut_hizmet_metni))):
-    st.caption("AI Özet ve AI Arama'nın size özel çalışması için yaptığınız işi yazın:")
-    girilen_hizmet = st.text_area("Sunduğunuz Ürün / Hizmet:", value=mevcut_hizmet_metni, height=90, label_visibility="collapsed")
-    if st.button("💾 Hizmet Bilgimi Kaydet", use_container_width=True):
-        veri_h = {"place_id": "sabit_kendi_hizmetim", "firma_adi": "SABİT - KENDİ HİZMETİM", "kategori_basligi": "Sabit", "bolge": "Sabit", "il": "Sabit", "ilce": "Sabit", "alt_klasor": "Sabit", "telefon": "Yok", "email": "Yok", "adres": "Sabit", "web_sitesi": "", "enlem": None, "boylam": None, "durum": "SabitKonum", "notlar": girilen_hizmet.strip()}
-
-
-        supabase.table("firmalar").upsert([veri_h], on_conflict="place_id").execute()
-        st.success("Kaydedildi!")
-        time.sleep(0.6)
+with st.sidebar.container(border=True):
+    st.markdown("<div class='ana-moduller-isaret' style='display:none;'></div>", unsafe_allow_html=True)
+    if st.button("🏠 Ana Sayfa (Saat & Ajanda)", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "home" else "secondary"):
+        st.session_state["aktif_ekran"] = "home"
         st.rerun()
 
-st.sidebar.divider()
-with st.sidebar.expander("🔐 Kilit PIN Kodu Değiştir", expanded=False):
-    st.caption(f"❓ **Güvenlik Sorusu:** {GUVENLIK_SORUSU}")
-    if "ic_pin_hata_sayaci" not in st.session_state:
-        st.session_state["ic_pin_hata_sayaci"] = 0
+    if st.button("➕ Firma Ekle", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "firma_ekle" else "secondary"):
+        st.session_state["aktif_ekran"] = "firma_ekle"
+        st.rerun()
 
-    with st.form("sidebar_pin_degistir_form", border=False):
-        ic_giris_sifre_inp = st.text_input("🔑 Mevcut Giriş Şifreniz:", type="password", placeholder="Giriş şifreniz...")
-        ic_guv_cevap_inp = st.text_input("🛡️ Güvenlik Sorusu Cevabı:", type="password", placeholder="Cevabınız...")
-        ic_yeni_pin_inp = st.text_input("🔢 Yeni 4 Haneli PIN:", type="password", max_chars=4, placeholder="4 haneli rakam")
-        ic_pin_kaydet_btn = st.form_submit_button("💾 Yeni PIN Kodunu Kaydet", use_container_width=True)
+    if st.button("🔍 Akıllı Firma Arama", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "arama" else "secondary"):
+        st.session_state["aktif_ekran"] = "arama"
+        st.rerun()
 
-        if ic_pin_kaydet_btn:
-            sifre_dogru = (ic_giris_sifre_inp == str(GIRIS_SIFRESI))
-            cevap_dogru = (ic_guv_cevap_inp.strip().lower() == str(GUVENLIK_CEVABI).strip().lower())
+    if st.button("🎯 Müşteri Sunum & PDF", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "sunum" else "secondary"):
+        st.session_state["aktif_ekran"] = "sunum"
+        st.rerun()
 
-            if not sifre_dogru or not cevap_dogru:
-                st.session_state["ic_pin_hata_sayaci"] += 1
-                kalan_ic_hak = 5 - st.session_state["ic_pin_hata_sayaci"]
-                if kalan_ic_hak <= 0:
-                    st.session_state["ic_pin_hata_sayaci"] = 0
-                    st.session_state["giris_yapildi"] = False
-                    st.session_state["ekran_kilitli"] = False
-                    for _sil_qp in ("oturum", "kilit", "aktif_ekran", "secili_il", "secili_ilce", "secili_alt_klasor"):
-                        if _sil_qp in st.query_params:
-                            del st.query_params[_sil_qp]
-                    components.html(
-                        "<script>try{window.parent.sessionStorage.removeItem('crm_oturum_aktif'); window.parent.sessionStorage.removeItem('crm_ekran_kilitli');}catch(e){}</script>",
-                        height=0
-                    )
-                    st.rerun()
-                else:
-                    st.error(f"❌ Giriş şifresi veya güvenlik cevabı hatalı! Kalan hak: {kalan_ic_hak}")
-            elif not (ic_yeni_pin_inp.strip().isdigit() and len(ic_yeni_pin_inp.strip()) == 4):
-                st.warning("⚠️ Yeni PIN kodu tam olarak 4 rakamdan oluşmalıdır.")
+    if st.button("💰 Bakım Onarım Teklifi", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "teklif" else "secondary"):
+        st.session_state["aktif_ekran"] = "teklif"
+        st.rerun()
+
+    yan_menu_agaci(calistigimiz_liste, "CalistigimizFirmalar", "", "Çalıştığımız Firmalar", hedef_alan=st.container(), ayrac_koy=False)
+
+with st.sidebar.container(border=True):
+    st.caption("📂 Potansiyel Müşteri Klasörleri")
+    alt_kutu = st.container()
+    yan_menu_agaci(kayitli_liste, "Kaydedildi", "", "Kayıtlı Firmalar", hedef_alan=alt_kutu, ayrac_koy=False)
+    yan_menu_agaci(gorusulen_liste, "Görüşüldü", "", "Görüşülen Firmalar", hedef_alan=alt_kutu, ayrac_koy=False)
+
+    for ozel_kl in ozel_ana_klasorler:
+        if ozel_kl != "CalistigimizFirmalar":
+            ozel_kl_liste = [k for k in tum_kayitlar if k.get("durum") == ozel_kl]
+            yan_menu_agaci(ozel_kl_liste, ozel_kl, "", ozel_kl, hedef_alan=alt_kutu, ayrac_koy=False)
+
+
+
+
+st.sidebar.markdown(
+    """
+    <style>
+    section[data-testid="stSidebar"] div[data-testid="stVerticalBlockBorderWrapper"]:has(.yonetim-moduller-isaret) {
+        border: 1.5px solid rgba(148, 163, 184, 0.35) !important;
+        background-color: rgba(15, 23, 42, 0.45) !important;
+        border-radius: 10px !important;
+        padding: 10px 8px !important;
+        margin-top: 8px !important;
+    }
+    section[data-testid="stSidebar"] div[data-testid="stVerticalBlockBorderWrapper"]:has(.yonetim-moduller-isaret) summary p,
+    section[data-testid="stSidebar"] div[data-testid="stVerticalBlockBorderWrapper"]:has(.yonetim-moduller-isaret) button p {
+        font-size: 13.5px !important;
+        font-weight: 600 !important;
+        white-space: nowrap !important;
+    }
+
+    </style>
+    """,
+    unsafe_allow_html=True
+)
+
+with st.sidebar.container(border=True):
+    st.markdown("<div class='yonetim-moduller-isaret' style='display:none;'></div>", unsafe_allow_html=True)
+    st.caption("🛠️ Sistem & Yönetim Araçları")
+
+    if st.session_state.get("klasor_islem_bildirim"):
+        st.success(st.session_state.pop("klasor_islem_bildirim"))
+
+    with st.expander("⚙️ Klasör Ekle / Düzenle / Sil", expanded=False):
+        yeni_kl_adi = st.text_input("Yeni Ana Klasör Adı:", placeholder="Örn: Teklif, VIP, Bekleyen")
+        if st.button("➕ Ana Klasör Oluştur", use_container_width=True):
+            y_ad = yeni_kl_adi.strip()
+            if not y_ad:
+                st.warning("⚠️ Lütfen bir klasör adı yazın.")
+            elif y_ad in ("Kaydedildi", "Görüşüldü", "CalistigimizFirmalar", "SabitKonum", "AlarmAjanda", "SunumArsiv", "TeklifArsiv") or y_ad in ozel_ana_klasorler:
+                st.warning(f"⚠️ '{y_ad}' klasörü zaten mevcut.")
             else:
-                st.session_state["ic_pin_hata_sayaci"] = 0
-                veri_pin_guncel = {
-                    "place_id": "sabit_guvenlik_ayarlari",
-                    "firma_adi": "SABİT - GÜVENLİK AYARLARI",
-                    "kategori_basligi": "Sabit",
-                    "bolge": "Sabit",
-                    "il": "Sabit",
-                    "ilce": "Sabit",
-                    "alt_klasor": "Sabit",
-                    "telefon": "Yok",
-                    "email": "Yok",
-                    "adres": "Sabit",
-                    "web_sitesi": "",
-                    "enlem": None,
-                    "boylam": None,
-                    "durum": "SabitKonum",
-                    "notlar": f"{GIRIS_SIFRESI}|{ic_yeni_pin_inp.strip()}"
-                }
-                supabase.table("firmalar").upsert([veri_pin_guncel], on_conflict="place_id").execute()
-                st.success("✅ Yeni 4 haneli kilit PIN kodunuz buluta kaydedildi!")
-                time.sleep(0.8)
+                ozel_ana_klasorler.append(y_ad)
+                ana_klasorleri_kaydet(ozel_ana_klasorler)
+                st.cache_data.clear()
+                st.session_state["klasor_islem_bildirim"] = f"✅ '{y_ad}' klasörü oluşturuldu!"
                 st.rerun()
 
-ot_c1, ot_c2 = st.sidebar.columns(2)
-if ot_c1.button("🔒 Ekranı Kilitle", use_container_width=True, key="btn_sidebar_kilitle"):
-    st.session_state["ekran_kilitli"] = True
-    st.query_params["kilit"] = _kilit_token
-    components.html("<script>try{window.parent.sessionStorage.setItem('crm_ekran_kilitli', '1');}catch(e){}</script>", height=0)
-    st.rerun()
+        duzenlenebilir_klasorler = [k for k in ozel_ana_klasorler if k not in ("Önemsiz", "CalistigimizFirmalar")]
+        if duzenlenebilir_klasorler:
+            sec_duz_kl = st.selectbox("Düzenlenecek / Silinecek Klasör:", duzenlenebilir_klasorler)
+            degisen_kl_adi = st.text_input("Yeni Adı:", value=sec_duz_kl, key="kl_rename_inp")
+            k_b1, k_b2 = st.columns(2)
+            if k_b1.button("✏️ Adını Değiştir", use_container_width=True):
+                yeni_d_ad = degisen_kl_adi.strip()
+                if yeni_d_ad and yeni_d_ad != sec_duz_kl:
+                    supabase.table("firmalar").update({"durum": yeni_d_ad}).eq("durum", sec_duz_kl).execute()
+                    ana_klasorleri_kaydet([yeni_d_ad if x == sec_duz_kl else x for x in ozel_ana_klasorler])
+                    if st.session_state.get("aktif_ekran") == sec_duz_kl:
+                        st.session_state["aktif_ekran"] = yeni_d_ad
+                    st.cache_data.clear()
+                    st.session_state["klasor_islem_bildirim"] = f"✏️ '{sec_duz_kl}' adı '{yeni_d_ad}' oldu!"
+                    st.rerun()
+            if k_b2.button("🗑️ Klasörü Sil", use_container_width=True):
+                icindeki_sayi = len([k for k in tum_kayitlar if k.get("durum") == sec_duz_kl])
+                if icindeki_sayi > 0:
+                    supabase.table("firmalar").update({"durum": "Önemsiz"}).eq("durum", sec_duz_kl).execute()
+                    bilgi_mesaji = f"🗑️ '{sec_duz_kl}' silindi; {icindeki_sayi} firma 'Önemsiz' klasörüne taşındı!"
+                else:
+                    bilgi_mesaji = f"🗑️ '{sec_duz_kl}' klasörü (boş) silindi!"
 
-if ot_c2.button("🚪 Çıkış Yap", use_container_width=True, key="btn_sidebar_cikis"):
-    st.session_state["giris_yapildi"] = False
-    st.session_state["ekran_kilitli"] = False
-    st.session_state.update({"aktif_ekran": "home", "secili_il": "Tümü", "secili_ilce": "Tümü", "secili_alt_klasor": "Tümü", "nd_panel_acik": False})
+                ana_klasorleri_kaydet([x for x in ozel_ana_klasorler if x != sec_duz_kl])
+                if st.session_state.get("aktif_ekran") == sec_duz_kl:
+                    st.session_state["aktif_ekran"] = "Önemsiz"
+                st.cache_data.clear()
+                st.session_state["klasor_islem_bildirim"] = bilgi_mesaji
+                st.rerun()
 
-
-    for _sil_qp in ("oturum", "kilit", "aktif_ekran", "secili_il", "secili_ilce", "secili_alt_klasor"):
-        if _sil_qp in st.query_params:
-            del st.query_params[_sil_qp]
-    components.html(
-        "<script>try{window.parent.sessionStorage.removeItem('crm_oturum_aktif'); window.parent.sessionStorage.removeItem('crm_ekran_kilitli');}catch(e){}</script>",
-        height=0
-    )
-    st.rerun()
-
-
-st.sidebar.divider()
-with st.sidebar.expander("🗄️ Veri Yedekleme & Geri Yükleme", expanded=False):
-    st.caption("Tüm firmalar, yetkililer, notlar, alarmlar, sunum ve imzalı teklif arşivlerinizi bilgisayarınıza yedekleyin.")
-    import io as _io_yedek
-
-
-    def _tam_yedek_hazirla():
-        kayitlar_yd = []
-        ofset_yd = 0
-        while True:
-            res_yd = supabase.table("firmalar").select("*").order("id", desc=False).range(ofset_yd, ofset_yd + 999).execute()
-            parca_yd = res_yd.data or []
-            kayitlar_yd.extend(parca_yd)
-            if len(parca_yd) < 1000 or ofset_yd >= 49000:
-                break
-
-            ofset_yd += 1000
+    if "benim_sirketim" not in st.session_state:
+        try:
+            st.session_state["benim_sirketim"] = kendi_bilgilerimi_getir()
+        except Exception:
+            st.session_state["benim_sirketim"] = {"unvan": "", "tel": "", "email": "", "web": "", "adres": "", "hizmetler": ""}
 
 
 
-        tarih_etiket = (datetime.utcnow() + timedelta(hours=3)).strftime("%Y%m%d_%H%M")
-        json_metin = _json.dumps({
-            "yedek_tarihi": (datetime.utcnow() + timedelta(hours=3)).strftime("%d.%m.%Y %H:%M"),
-            "toplam_kayit": len(kayitlar_yd),
-            "veriler": kayitlar_yd
-        }, ensure_ascii=False, indent=2)
-
-        df_yd = pd.DataFrame(kayitlar_yd) if kayitlar_yd else pd.DataFrame()
-        csv_bytes = df_yd.to_csv(index=False, sep=";").encode("utf-8-sig")
-        return tarih_etiket, json_metin.encode("utf-8"), csv_bytes
-
-    if st.button("🔄 Yedek Dosyalarını Hazırla", use_container_width=True, key="btn_yedek_hazirla"):
-        with st.spinner("Tüm veritabanı paketleniyor..."):
-            t_etk, j_bytes, c_bytes = _tam_yedek_hazirla()
-            st.session_state["hazir_yedek_paket"] = (t_etk, j_bytes, c_bytes)
-
-    if st.session_state.get("hazir_yedek_paket"):
-        y_tarih, y_json, y_csv = st.session_state["hazir_yedek_paket"]
-        st.download_button(
-            label="📥 Tam Yedek İndir (.json)",
-            data=y_json,
-            file_name=f"Bulus_CRM_Tam_Yedek_{y_tarih}.json",
-            mime="application/json",
-            type="primary",
-            use_container_width=True,
-            key="dl_yedek_json"
-        )
-        st.download_button(
-            label="📊 Excel Tablosu İndir (.csv)",
-            data=y_csv,
-            file_name=f"Bulus_CRM_Excel_{y_tarih}.csv",
-            mime="text/csv",
-            use_container_width=True,
-            key="dl_yedek_csv"
-        )
+    with st.expander("💼 Firma / Hizmet Bilgim", expanded=False):
+        st.caption("Teklif ve Sunum belgelerinizde otomatik çıkacak antet bilgileri:")
+        benim_unvan = st.text_input("Şirket Unvanınız:", value=st.session_state["benim_sirketim"].get("unvan", ""))
 
 
-    st.divider()
+        benim_tel = st.text_input("Telefonunuz:", value=st.session_state["benim_sirketim"]["tel"])
+        benim_email = st.text_input("E-Postanız:", value=st.session_state["benim_sirketim"]["email"])
+        benim_web = st.text_input("Web Siteniz:", value=st.session_state["benim_sirketim"]["web"])
+        benim_adres = st.text_input("Adresiniz:", value=st.session_state["benim_sirketim"].get("adres", ""))
+        benim_hizmet = st.text_area("Hizmetleriniz / Uzmanlık Alanınız:", value=st.session_state["benim_sirketim"]["hizmetler"], height=100)
+        if st.button("💾 Bilgilerimi Kaydet", use_container_width=True):
+            yeni_sb = {"unvan": benim_unvan, "tel": benim_tel, "email": benim_email, "web": benim_web, "adres": benim_adres, "hizmetler": benim_hizmet}
+            st.session_state["benim_sirketim"] = yeni_sb
+            kendi_bilgilerimi_kaydet(yeni_sb)
+            st.success("Kaydedildi!")
 
-
-    st.markdown("**📤 Güvenlik Korumalı Yedek Geri Yükleme**")
-    if "yedek_yukleme_kilidi_acik" not in st.session_state:
-        st.session_state["yedek_yukleme_kilidi_acik"] = False
-
-    if not st.session_state["yedek_yukleme_kilidi_acik"]:
-        with st.form("yedek_kilit_ac_form", clear_on_submit=True, border=False):
-            guv_kilit_cevap = st.text_input(
+    with st.expander("🔐 Kilit PIN Kodu Değiştir", expanded=False):
+        with st.form("pin_degistir_form", clear_on_submit=True):
+            pin_guv_cevap = st.text_input(
                 f"🛡️ Güvenlik Sorusu ({GUVENLIK_SORUSU}):",
                 type="password",
-                placeholder="Geri yükleme seçeneklerini açmak için cevabı yazın..."
+                placeholder="Cevabınızı yazın..."
             )
-            if st.form_submit_button("🔓 Yedek Geri Yükleme Kilidini Aç", use_container_width=True):
-                if guv_kilit_cevap.strip().lower() == str(GUVENLIK_CEVABI).strip().lower():
-                    st.session_state["yedek_yukleme_kilidi_acik"] = True
-                    st.rerun()
-                else:
+            yeni_pin_1 = st.text_input("🔢 Yeni Kilit PIN Kodu:", type="password", max_chars=8, placeholder="Örn: 1453")
+            yeni_pin_2 = st.text_input("🔁 Yeni Kilit PIN Kodu (Tekrar):", type="password", max_chars=8, placeholder="Tekrar yazın...")
+            if st.form_submit_button("💾 Yeni PIN Kodunu Kaydet", use_container_width=True):
+                if pin_guv_cevap.strip().lower() != str(GUVENLIK_CEVABI).strip().lower():
                     st.error("❌ Güvenlik sorusu cevabı hatalı!")
-    else:
-        yk_ust1, yk_ust2 = st.columns((3, 1.2))
-        yk_ust1.success("🔓 Yükleme Kilidi Açık")
-        if yk_ust2.button("🔒 Kilitle", key="btn_yedek_kilitle_kapat", use_container_width=True):
+                elif len(yeni_pin_1.strip()) < 4:
+                    st.warning("⚠️ Kilit PIN kodu en az 4 karakter olmalıdır.")
+                elif yeni_pin_1.strip() != yeni_pin_2.strip():
+                    st.error("❌ Girdiğiniz yeni PIN kodları birbiriyle uyuşmuyor!")
+                else:
+                    yeni_sb_pin = dict(st.session_state["benim_sirketim"])
+                    yeni_sb_pin["ozel_kilit_pin"] = yeni_pin_1.strip()
+                    st.session_state["benim_sirketim"] = yeni_sb_pin
+                    kendi_bilgilerimi_kaydet(yeni_sb_pin)
+                    st.success("✅ Yeni kilit PIN kodunuz güvenle kaydedildi!")
+
+    ot_c1, ot_c2 = st.columns(2, gap="small")
+    if ot_c1.button("🔒 Ekranı Kilitle", use_container_width=True, key="btn_sidebar_kilitle"):
+        st.session_state["ekran_kilitli"] = True
+        st.rerun()
+    if ot_c2.button("🚪 Çıkış Yap", use_container_width=True, key="btn_sidebar_cikis"):
+        st.session_state["giris_yapildi"] = False
+        st.session_state["ekran_kilitli"] = False
+        st.session_state.update({"aktif_ekran": "home", "secili_il": "Tümü", "secili_ilce": "Tümü", "secili_alt_klasor": "Tümü", "nd_panel_acik": False})
+        try:
+            st.query_params.clear()
+        except Exception:
+            pass
+        st.rerun()
+
+    with st.expander("🗄️ Yedekle & Geri Yükle", expanded=False):
+        def _tam_yedek_hazirla():
+            kayitlar_yd = []
+            ofset_yd = 0
+            while True:
+                res_yd = supabase.table("firmalar").select("*").order("id", desc=False).range(ofset_yd, ofset_yd + 999).execute()
+                parca_yd = res_yd.data or []
+                kayitlar_yd.extend(parca_yd)
+                if len(parca_yd) < 1000 or ofset_yd >= 49000:
+                    break
+                ofset_yd += 1000
+            simdi_yd = (datetime.utcnow() + timedelta(hours=3)).strftime("%d.%m.%Y %H:%M")
+            paket_yd = {"yedek_tarihi": simdi_yd, "toplam_kayit": len(kayitlar_yd), "veriler": kayitlar_yd}
+            json_bayt = _json.dumps(paket_yd, ensure_ascii=False, indent=2).encode("utf-8")
+
+            satirlar_yd = []
+            for r_y in kayitlar_yd:
+                if r_y.get("durum") in ("SabitKonum", "AlarmAjanda", "SunumArsiv", "TeklifArsiv"):
+                    continue
+                satirlar_yd.append({
+                    "Durum": r_y.get("durum", ""),
+                    "İl": r_y.get("il", ""),
+                    "İlçe": r_y.get("ilce", ""),
+                    "Alt Klasör": r_y.get("alt_klasor", ""),
+                    "Firma Adı": r_y.get("firma_adi", ""),
+                    "Telefon": r_y.get("telefon", ""),
+                    "E-Posta": r_y.get("email", ""),
+                    "Web Sitesi": r_y.get("web_sitesi", ""),
+                    "Adres": r_y.get("adres", ""),
+                    "Notlar": r_y.get("notlar", "")
+                })
+            df_yd = pd.DataFrame(satirlar_yd)
+            csv_bayt = df_yd.to_csv(index=False).encode("utf-8-sig")
+            return json_bayt, csv_bayt, len(kayitlar_yd)
+
+        if st.button("🔄 Yedek Dosyalarını Hazırla", use_container_width=True, key="btn_yedek_hazirla"):
+            j_b, c_b, t_s = _tam_yedek_hazirla()
+            st.session_state["hazir_yedek_json"] = j_b
+            st.session_state["hazir_yedek_csv"] = c_b
+            st.session_state["hazir_yedek_sayi"] = t_s
+
+        if st.session_state.get("hazir_yedek_json"):
+            t_damga = (datetime.utcnow() + timedelta(hours=3)).strftime("%Y%m%d_%H%M")
+            st.download_button(
+                f"📥 Tam Yedek İndir (.json • {st.session_state.get('hazir_yedek_sayi', 0)} Kayıt)",
+                data=st.session_state["hazir_yedek_json"],
+                file_name=f"Bulus_CRM_Tam_Yedek_{t_damga}.json",
+                mime="application/json",
+                use_container_width=True
+            )
+            st.download_button(
+                "📊 Excel / CSV Listesi İndir",
+                data=st.session_state["hazir_yedek_csv"],
+                file_name=f"Bulus_CRM_Firma_Listesi_{t_damga}.csv",
+                mime="text/csv",
+                use_container_width=True
+            )
+
+        st.markdown("**📤 Güvenlik Korumalı Yedek Geri Yükleme**")
+        if "yedek_yukleme_kilidi_acik" not in st.session_state:
             st.session_state["yedek_yukleme_kilidi_acik"] = False
-            st.rerun()
 
-        yedek_kaynak_secim = st.radio(
-            "Geri Yükleme Kaynağı Seçin:",
-            [
-                "1️⃣ Canlı Yerel Veritabanından Yükle (.db)",
-                "2️⃣ Eski Tarihli .json Yedek Dosyasından Yükle"
-            ],
-            key="yedek_geri_yukleme_kaynak_radio"
-        )
-
-        if yedek_kaynak_secim.startswith("1️⃣"):
-            st.caption("Bilgisayarınızdaki yerel SQLite (`bulus_crm_yerel.db`) veritabanında kayıtlı olan verileri aktif ortama geri yükler.")
-            if st.button("💻 Yerel Veritabanını Aktif Ortama Yükle", type="primary", use_container_width=True, key="btn_yr_direkt_yukle"):
-                try:
-                    yerel_okuyucu = _YerelSQLiteClient("bulus_crm_yerel.db")
-                    yr_kayitlar = yerel_okuyucu.table("firmalar").select("*").limit(10000).execute().data or []
-                    temiz_yr = [{k: v for k, v in r.items() if k != "id"} for r in yr_kayitlar if r.get("place_id")]
-                    if not temiz_yr:
-                        st.warning("⚠️ Yerel veritabanı dosyası şu an boş görünüyor.")
-                    else:
-                        for i_yr in range(0, len(temiz_yr), 100):
-                            supabase.table("firmalar").upsert(temiz_yr[i_yr:i_yr + 100], on_conflict="place_id").execute()
-                        st.session_state["yedek_yukleme_kilidi_acik"] = False
-                        st.cache_data.clear()
-                        st.success(f"✅ Yerel veritabanındaki {len(temiz_yr)} kayıt başarıyla geri yüklendi!")
-                        time.sleep(0.8)
+        if not st.session_state["yedek_yukleme_kilidi_acik"]:
+            with st.form("yedek_kilit_ac_form", clear_on_submit=True, border=False):
+                guv_kilit_cevap = st.text_input(
+                    f"🛡️ Güvenlik Sorusu ({GUVENLIK_SORUSU}):",
+                    type="password",
+                    placeholder="Geri yükleme seçeneklerini açmak için cevabı yazın..."
+                )
+                if st.form_submit_button("🔓 Yedek Geri Yükleme Kilidini Aç", use_container_width=True):
+                    if guv_kilit_cevap.strip().lower() == str(GUVENLIK_CEVABI).strip().lower():
+                        st.session_state["yedek_yukleme_kilidi_acik"] = True
                         st.rerun()
-                except Exception as e_yr_y:
-                    st.error(f"Yerel yükleme hatası: {e_yr_y}")
-        else:
-            yuklenen_yedek_dosya = st.file_uploader("📁 .json Yedek Dosyasını Seçin:", type=["json"], key="upl_yedek_json")
-            if yuklenen_yedek_dosya is not None:
-                try:
-                    ham_json_str = yuklenen_yedek_dosya.getvalue().decode("utf-8")
-                    icerik_obj = _json.loads(ham_json_str)
-                    yedek_tarih_bilgi = icerik_obj.get("yedek_tarihi", "Bilinmeyen Tarih") if isinstance(icerik_obj, dict) else "Bilinmeyen Tarih"
-                    aktarilacak_liste = icerik_obj.get("veriler") if isinstance(icerik_obj, dict) else icerik_obj
-
-                    bugun_tr_str = (datetime.utcnow() + timedelta(hours=3)).strftime("%d.%m.%Y")
-                    eski_mi = (yedek_tarih_bilgi != "Bilinmeyen Tarih" and not str(yedek_tarih_bilgi).startswith(bugun_tr_str))
-
-                    eski_onay_chk = True
-                    if eski_mi:
-                        st.warning(
-                            f"⚠️ **TARİH UYARISI:** Seçtiğiniz bu yedek dosyası **`{yedek_tarih_bilgi}`** tarihli **ESKİ BİR YEDEKTİR!**"
-                        )
-                        eski_onay_chk = st.checkbox(f"⚠️ {yedek_tarih_bilgi} tarihli eski yedek olduğunu onaylıyorum.", key="chk_eski_yedek_onay")
                     else:
-                        st.info(f"📅 Yedek Tarihi: **{yedek_tarih_bilgi}** | Toplam Kayıt: **{len(aktarilacak_liste or [])}**")
+                        st.error("❌ Güvenlik sorusu cevabı hatalı!")
+        else:
+            yk_ust1, yk_ust2 = st.columns((3, 1.2))
+            yk_ust1.success("🔓 Yükleme Kilidi Açık")
+            if yk_ust2.button("🔒 Kilitle", key="btn_yedek_kilitle_kapat", use_container_width=True):
+                st.session_state["yedek_yukleme_kilidi_acik"] = False
+                st.rerun()
 
-                    if st.button("⚠️ Seçili .json Yedeğini Veritabanına Aktar", type="primary", use_container_width=True, key="btn_js_direkt_yukle"):
-                        if not eski_onay_chk:
-                            st.warning("⚠️ Lütfen önce eski tarihli yedek onay kutusunu işaretleyin.")
-                        elif not aktarilacak_liste:
-                            st.warning("⚠️ Yedek dosyası boş görünüyor.")
+            yedek_kaynak_secim = st.radio(
+                "Geri Yükleme Kaynağı Seçin:",
+                [
+                    "1️⃣ Canlı Yerel Veritabanından Yükle (.db)",
+                    "2️⃣ Eski Tarihli .json Yedek Dosyasından Yükle"
+                ],
+                key="yedek_geri_yukleme_kaynak_radio"
+            )
+
+            if yedek_kaynak_secim.startswith("1️⃣"):
+                st.caption("Bilgisayarınızdaki yerel SQLite (`bulus_crm_yerel.db`) veritabanında kayıtlı olan verileri aktif ortama geri yükler.")
+                if st.button("💻 Yerel Veritabanını Aktif Ortama Yükle", type="primary", use_container_width=True, key="btn_yr_direkt_yukle"):
+                    try:
+                        yerel_okuyucu = _YerelSQLiteClient("bulus_crm_yerel.db")
+                        yr_kayitlar = yerel_okuyucu.table("firmalar").select("*").limit(50000).execute().data or []
+                        temiz_yr = [{k: v for k, v in r.items() if k != "id"} for r in yr_kayitlar if r.get("place_id")]
+                        if not temiz_yr:
+                            st.warning("⚠️ Yerel veritabanı dosyası şu an boş görünüyor.")
                         else:
-                            temiz_satirlar = []
-                            for s_item in aktarilacak_liste:
-                                kopya = {k: v for k, v in s_item.items() if k != "id"}
-                                if kopya.get("place_id"):
-                                    temiz_satirlar.append(kopya)
-                            for i_b in range(0, len(temiz_satirlar), 100):
-                                supabase.table("firmalar").upsert(temiz_satirlar[i_b:i_b + 100], on_conflict="place_id").execute()
+                            for i_yr in range(0, len(temiz_yr), 100):
+                                supabase.table("firmalar").upsert(temiz_yr[i_yr:i_yr + 100], on_conflict="place_id").execute()
                             st.session_state["yedek_yukleme_kilidi_acik"] = False
                             st.cache_data.clear()
-                            st.success(f"✅ {yedek_tarih_bilgi} tarihli yedekten {len(temiz_satirlar)} kayıt başarıyla yüklendi!")
+                            st.success(f"✅ Yerel veritabanındaki {len(temiz_yr)} kayıt başarıyla geri yüklendi!")
                             time.sleep(0.8)
                             st.rerun()
-                except Exception as e_yd:
-                    st.error(f"Yedek dosyası okuma hatası: {e_yd}")
+                    except Exception as e_yr_y:
+                        st.error(f"Yerel yükleme hatası: {e_yr_y}")
+            else:
+                yuklenen_yedek_dosya = st.file_uploader("📁 .json Yedek Dosyasını Seçin:", type=["json"], key="upl_yedek_json")
+                if yuklenen_yedek_dosya is not None:
+                    try:
+                        ham_json_str = yuklenen_yedek_dosya.getvalue().decode("utf-8")
+                        icerik_obj = _json.loads(ham_json_str)
+                        yedek_tarih_bilgi = icerik_obj.get("yedek_tarihi", "Bilinmeyen Tarih") if isinstance(icerik_obj, dict) else "Bilinmeyen Tarih"
+                        aktarilacak_liste = icerik_obj.get("veriler") if isinstance(icerik_obj, dict) else icerik_obj
+
+                        bugun_tr_str = (datetime.utcnow() + timedelta(hours=3)).strftime("%d.%m.%Y")
+                        eski_mi = (yedek_tarih_bilgi != "Bilinmeyen Tarih" and not str(yedek_tarih_bilgi).startswith(bugun_tr_str))
+
+                        eski_onay_chk = True
+                        if eski_mi:
+                            st.warning(
+                                f"⚠️ **TARİH UYARISI:** Seçtiğiniz bu yedek dosyası **`{yedek_tarih_bilgi}`** tarihli **ESKİ BİR YEDEKTİR!**"
+                            )
+                            eski_onay_chk = st.checkbox(f"⚠️ {yedek_tarih_bilgi} tarihli eski yedek olduğunu onaylıyorum.", key="chk_eski_yedek_onay")
+                        else:
+                            st.info(f"📅 Yedek Tarihi: **{yedek_tarih_bilgi}** | Toplam Kayıt: **{len(aktarilacak_liste or [])}**")
+
+                        if st.button("⚠️ Seçili .json Yedeğini Veritabanına Aktar", type="primary", use_container_width=True, key="btn_js_direkt_yukle"):
+                            if not eski_onay_chk:
+                                st.warning("⚠️ Lütfen önce eski tarihli yedek onay kutusunu işaretleyin.")
+                            elif not aktarilacak_liste:
+                                st.warning("⚠️ Yedek dosyası boş görünüyor.")
+                            else:
+                                temiz_satirlar = []
+                                for s_item in aktarilacak_liste:
+                                    kopya = {k: v for k, v in s_item.items() if k != "id"}
+                                    if kopya.get("place_id"):
+                                        temiz_satirlar.append(kopya)
+                                for i_b in range(0, len(temiz_satirlar), 100):
+                                    supabase.table("firmalar").upsert(temiz_satirlar[i_b:i_b + 100], on_conflict="place_id").execute()
+                                st.session_state["yedek_yukleme_kilidi_acik"] = False
+                                st.cache_data.clear()
+                                st.success(f"✅ {yedek_tarih_bilgi} tarihli yedekten {len(temiz_satirlar)} kayıt başarıyla yüklendi!")
+                                time.sleep(0.8)
+                                st.rerun()
+                    except Exception as e_yd:
+                        st.error(f"Yedek dosyası okuma hatası: {e_yd}")
+
+
+
+
+
+
 
 
 
 
     st.divider()
-    st.markdown("**🔄 Veritabanı Modu & Bulut ↔ Yerel Eşitleme**")
+    st.markdown("**🔄 Veritabanı Modu Bulut / Yerel**")
 
     if AKTIF_DB_MODU == "YEREL":
         st.markdown(
@@ -2549,7 +2657,7 @@ with st.sidebar.expander("🗄️ Veri Yedekleme & Geri Yükleme", expanded=Fals
 
     with st.form("db_mod_ve_sync_form", clear_on_submit=True, border=False):
         guv_mod_cevap = st.text_input(
-            f"🛡️ Güvenlik Sorusu ({GUVENLIK_SORUSU}):",
+            f"🛡️ Güvenlik ({GUVENLIK_SORUSU}):",
             type="password",
             placeholder="İşlem için cevabı yazın..."
         )
