@@ -1726,12 +1726,12 @@ def ai_ile_derin_firma_kesfet(il_adi, ilce_adi, semt_adi, sektor_adi, ozel_kelim
 
 
 # 9. PARÇA
-@st.cache_data(ttl=60, show_spinner=False)
+@st.cache_data(ttl=300, show_spinner=False)
 def veritabanindan_tumunu_cek(db_modu="BULUT"):
     sabit_res = supabase.table("firmalar").select("*").in_("durum", ["SabitKonum", "AlarmAjanda"]).execute()
     tum_diger = []
     if db_modu == "YEREL":
-        res_y = supabase.table("firmalar").select("*").not_.in_("durum", ["SabitKonum", "AlarmAjanda"]).order("id", desc=True).limit(10000).execute()
+        res_y = supabase.table("firmalar").select("*").not_.in_("durum", ["SabitKonum", "AlarmAjanda"]).order("id", desc=True).limit(50000).execute()
         tum_diger = res_y.data or []
     else:
         baslangic = 0
@@ -1739,9 +1739,10 @@ def veritabanindan_tumunu_cek(db_modu="BULUT"):
             res_parca = supabase.table("firmalar").select("*").not_.in_("durum", ["SabitKonum", "AlarmAjanda"]).order("id", desc=True).range(baslangic, baslangic + 999).execute()
             veri_p = res_parca.data or []
             tum_diger.extend(veri_p)
-            if len(veri_p) < 1000 or baslangic >= 9000:
+            if len(veri_p) < 1000 or baslangic >= 49000:
                 break
             baslangic += 1000
+
 
     gorulen_id = set()
     benzersiz_sonuc = []
@@ -2352,8 +2353,9 @@ with st.sidebar.expander("🗄️ Veri Yedekleme & Geri Yükleme", expanded=Fals
             res_yd = supabase.table("firmalar").select("*").order("id", desc=False).range(ofset_yd, ofset_yd + 999).execute()
             parca_yd = res_yd.data or []
             kayitlar_yd.extend(parca_yd)
-            if len(parca_yd) < 1000 or ofset_yd >= 19000:
+            if len(parca_yd) < 1000 or ofset_yd >= 49000:
                 break
+
             ofset_yd += 1000
 
 
