@@ -307,12 +307,15 @@ def akilli_veritabani_baglan():
     return _YerelSQLiteClient("bulus_crm_yerel.db"), "YEREL"
 
 
-
-VARSAYILAN_GIRIS_SIFRESI = st.secrets.get("GIRIS_SIFRESI", "123456")
-VARSAYILAN_KILIT_PIN = st.secrets.get("KILIT_PIN", "2580")
+try:
+    VARSAYILAN_GIRIS_SIFRESI = st.secrets.get("GIRIS_SIFRESI", "123456")
+    VARSAYILAN_KILIT_PIN = st.secrets.get("KILIT_PIN", "2580")
+    GUVENLIK_CEVABI = st.secrets.get("GUVENLIK_CEVABI", "kadir")
+except Exception:
+    VARSAYILAN_GIRIS_SIFRESI = "123456"
+    VARSAYILAN_KILIT_PIN = "2580"
+    GUVENLIK_CEVABI = "kadir"
 GUVENLIK_SORUSU = "Dedenizin ismi nedir?"
-GUVENLIK_CEVABI = st.secrets.get("GUVENLIK_CEVABI", "kadir")
-
 
 
 
@@ -2342,10 +2345,19 @@ with st.sidebar.expander("🗄️ Veri Yedekleme & Geri Yükleme", expanded=Fals
     import io as _io_yedek
 
 
-
     def _tam_yedek_hazirla():
-        res_yd = supabase.table("firmalar").select("*").order("id", desc=False).execute()
-        kayitlar_yd = res_yd.data or []
+        kayitlar_yd = []
+        ofset_yd = 0
+        while True:
+            res_yd = supabase.table("firmalar").select("*").order("id", desc=False).range(ofset_yd, ofset_yd + 999).execute()
+            parca_yd = res_yd.data or []
+            kayitlar_yd.extend(parca_yd)
+            if len(parca_yd) < 1000 or ofset_yd >= 19000:
+                break
+            ofset_yd += 1000
+
+
+
         tarih_etiket = (datetime.utcnow() + timedelta(hours=3)).strftime("%Y%m%d_%H%M")
         json_metin = _json.dumps({
             "yedek_tarihi": (datetime.utcnow() + timedelta(hours=3)).strftime("%d.%m.%Y %H:%M"),
