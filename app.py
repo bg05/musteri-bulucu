@@ -2027,38 +2027,7 @@ if AKTIF_DB_MODU == "YEREL":
         unsafe_allow_html=True
     )
 else:
-
-    st.markdown(
-        """
-        <style>
-        .bulut-sag-ust-rozet {
-            position: fixed;
-            top: 12px;
-            right: 18px;
-            z-index: 999999;
-            background: rgba(15, 23, 42, 0.82);
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
-            border: 1px solid rgba(34, 197, 94, 0.45);
-            color: #F8FAFC;
-            font-family: 'Segoe UI', sans-serif;
-            font-size: 12px;
-            font-weight: 600;
-            padding: 5px 12px;
-            border-radius: 999px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            pointer-events: none;
-        }
-        </style>
-        <div class="bulut-sag-ust-rozet">
-            <span>🟢</span><span>Bulut (Supabase)</span>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
+    st.markdown('<style>.bulut-sag-ust-rozet{position:fixed;top:12px;right:18px;z-index:999999;background:rgba(15,23,42,0.85);border:1px solid rgba(34,197,94,0.45);color:#F8FAFC;font-family:"Segoe UI",sans-serif;font-size:12px;font-weight:600;padding:5px 12px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,0.3);pointer-events:none;}</style><div class="bulut-sag-ust-rozet">🟢 Bulut (Supabase)</div>', unsafe_allow_html=True)
 
 
 
@@ -2119,7 +2088,8 @@ for ozel_kl in ozel_ana_klasorler:
     ozel_kl_liste = [k for k in tum_kayitlar if k.get("durum") == ozel_kl]
     yan_menu_agaci(ozel_kl_liste, ozel_kl, "🗂️", ozel_kl)
 
-st.sidebar.divider
+st.sidebar.divider()
+
 
 if st.session_state.get("klasor_islem_bildirim"):
     st.sidebar.success(st.session_state.pop("klasor_islem_bildirim"))
