@@ -3013,11 +3013,16 @@ if st.session_state["aktif_ekran"] == "home":
     def not_defteri_sil_onay(silinecek_db_id, sekme_baslik, sonraki_pid):
         st.warning(f"**'{sekme_baslik}'** sekmesi ve içindeki tüm notlar kalıcı olarak silinecektir. Emin misiniz?")
         nc1, nc2 = st.columns(2)
+
         if nc1.button("✅ Tamam, Sil", type="primary", use_container_width=True):
             supabase.table("firmalar").delete().eq("id", silinecek_db_id).execute()
+            st.cache_data.clear()
             st.session_state["nd_panel_acik"] = True
             st.session_state["nd_aktif_place_id"] = sonraki_pid
+            st.session_state["nd_islem_bildirim"] = f"🗑️ '{sekme_baslik}' not sekmesi kalıcı olarak silindi!"
             st.rerun()
+
+
         if nc2.button("❌ Vazgeç", use_container_width=True):
             st.session_state["nd_panel_acik"] = True
             st.rerun()
@@ -3045,6 +3050,30 @@ if st.session_state["aktif_ekran"] == "home":
 
 
     with st.expander(f"📝 Kişisel Zengin Not Defteri & Hızlı Linkler ({len(not_sekmeleri)} Sekme)", expanded=st.session_state["nd_panel_acik"]):
+        if st.session_state.get("nd_islem_bildirim"):
+            _nd_mesaj = st.session_state.pop("nd_islem_bildirim")
+            st.markdown(
+                f"""
+                <style>
+                @keyframes ndBildirimKaybol {{
+                    0%, 82% {{ opacity: 1; max-height: 80px; margin-bottom: 8px; padding: 10px 14px; }}
+                    100% {{ opacity: 0; max-height: 0px; margin-bottom: 0px; padding: 0px 14px; overflow: hidden; }}
+                }}
+                .nd-oto-bildirim {{
+                    animation: ndBildirimKaybol 8.5s forwards;
+                    background-color: rgba(22, 163, 74, 0.22);
+                    border: 1px solid rgba(34, 197, 94, 0.5);
+                    color: #86EFAC;
+                    border-radius: 8px;
+                    font-size: 13.5px;
+                    font-weight: 600;
+                }}
+                </style>
+                <div class="nd-oto-bildirim">{_nd_mesaj}</div>
+                """,
+                unsafe_allow_html=True
+            )
+
         if not not_sekmeleri:
             ilk_pid = f"sabit_not_sekme_{int(time.time() * 1000)}"
             ilk_sekme_veri = {
@@ -3099,9 +3128,11 @@ if st.session_state["aktif_ekran"] == "home":
                 "notlar": "[DEFTER_STIL:Segoe UI, sans-serif|16|False|#111827|#FEF9C3]\n"
             }
             supabase.table("firmalar").upsert([yeni_sk_veri], on_conflict="place_id").execute()
+            st.cache_data.clear()
             st.session_state["nd_panel_acik"] = True
             st.session_state["nd_aktif_place_id"] = yeni_pid
             st.rerun()
+
 
         arama_kelimesi = ust_bar_c2.text_input(
             "🔍 Notlarda Kelime Ara:",
