@@ -2299,25 +2299,16 @@ st.sidebar.markdown(
 
 with st.sidebar.container(border=True):
     st.markdown("<div class='ana-moduller-isaret' style='display:none;'></div>", unsafe_allow_html=True)
-    if st.button("🏠 Ana Sayfa (Saat & Ajanda)", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "home" else "secondary"):
-        st.session_state["aktif_ekran"] = "home"
-        st.rerun()
-
-    if st.button("➕ Firma Ekle / Düzenle", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "firma_ekle" else "secondary"):
-        st.session_state["aktif_ekran"] = "firma_ekle"
-        st.rerun()
-
-    if st.button("🔍 Akıllı Firma Arama", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "arama" else "secondary"):
-        st.session_state["aktif_ekran"] = "arama"
-        st.rerun()
-
-    if st.button("🎯 Müşteri Sunum & PDF", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "sunum" else "secondary"):
-        st.session_state["aktif_ekran"] = "sunum"
-        st.rerun()
-
-    if st.button("💰 Bakım Onarım Teklifi", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "teklif" else "secondary"):
-        st.session_state["aktif_ekran"] = "teklif"
-        st.rerun()
+    for _m_kod, _m_ad in [
+        ("home", "🏠 Ana Sayfa (Saat & Ajanda)"),
+        ("firma_ekle", "➕ Firma Ekle / Düzenle"),
+        ("arama", "🔍 Akıllı Firma Arama"),
+        ("sunum", "🎯 Müşteri Sunum & PDF"),
+        ("teklif", "💰 Bakım Onarım Teklifi")
+    ]:
+        if st.button(_m_ad, use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == _m_kod else "secondary"):
+            st.session_state.update({"aktif_ekran": _m_kod, "nd_panel_acik": False, "nd_aktif_place_id": None})
+            st.rerun()
 
     yan_menu_agaci(calistigimiz_liste, "CalistigimizFirmalar", "", "Çalıştığımız Firmalar", hedef_alan=st.container(), ayrac_koy=False)
 
@@ -3019,8 +3010,12 @@ if st.session_state["aktif_ekran"] == "home":
 
 
         # # buradan
+    if st.query_params.get("nd_sifirla") == "1":
+        st.session_state["nd_panel_acik"] = False
+        st.session_state["nd_aktif_place_id"] = None
+        del st.query_params["nd_sifirla"]
 
-    nd_acik_kalacak = st.session_state.pop("nd_panel_acik", False)
+    nd_acik_kalacak = st.session_state.get("nd_panel_acik", False)
     if not nd_acik_kalacak:
         st.session_state["nd_aktif_place_id"] = None
 
@@ -3286,7 +3281,7 @@ if st.session_state["aktif_ekran"] == "home":
                     textarea[aria-label="Ana Sayfa Not Alanı {sk_id}"] {{
                         resize: vertical !important;
                         min-height: 80px !important;
-                        height: 80px !important;
+
                         background-color: {sec_arka_renk} !important;
                         color: {sec_yazi_renk} !important;
                         caret-color: {sec_yazi_renk} !important;
@@ -3385,30 +3380,29 @@ if st.session_state["aktif_ekran"] == "home":
                     unsafe_allow_html=True
                 )
 
-            components.html(
-                """
-                <script>
-                (function() {
-                    const ustDoc = window.parent.document;
-                    ustDoc.querySelectorAll('details').forEach(det => {
-                        const ozet = det.querySelector('summary');
-                        if (ozet && ozet.innerText.includes('Kişisel Zengin Not Defteri') && !det.__ndSifirlamaBagli) {
-                            det.__ndSifirlamaBagli = true;
-                            det.addEventListener('toggle', () => {
-                                if (!det.open) {
-                                    det.querySelectorAll('textarea').forEach(ta => ta.style.height = '80px');
-                                    det.querySelectorAll('.nd-okuma-kutusu').forEach(box => box.style.height = '80px');
-                                }
-                            });
-                        }
-                    });
-                })();
-                </script>
-                """,
-                height=0
-            )
-
-
+        components.html(
+            """
+            <script>
+            (function() {
+                const doc = window.parent.document;
+                doc.querySelectorAll('details').forEach(det => {
+                    const ozet = det.querySelector('summary');
+                    if (ozet && ozet.innerText.includes('Kişisel Zengin Not Defteri') && !det.__ndKesinSifirla) {
+                        det.__ndKesinSifirla = true;
+                        det.addEventListener('toggle', () => {
+                            if (!det.open) {
+                                const u = new URL(window.parent.location.href);
+                                u.searchParams.set('nd_sifirla', '1');
+                                window.parent.location.replace(u.toString());
+                            }
+                        });
+                    }
+                });
+            })();
+            </script>
+            """,
+            height=0
+        )
 
 
 elif st.session_state["aktif_ekran"] == "arama":
