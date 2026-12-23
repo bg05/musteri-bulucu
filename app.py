@@ -2351,7 +2351,29 @@ with st.sidebar.container(border=True):
     st.caption("🛠️ Sistem & Yönetim Araçları")
 
     if st.session_state.get("klasor_islem_bildirim"):
-        st.success(st.session_state.pop("klasor_islem_bildirim"))
+        _kl_mesaj = st.session_state.pop("klasor_islem_bildirim")
+        st.markdown(
+            f"""
+            <style>
+            @keyframes bildirimKaybol {{
+                0%, 82% {{ opacity: 1; max-height: 80px; margin-bottom: 8px; padding: 10px 14px; }}
+                100% {{ opacity: 0; max-height: 0px; margin-bottom: 0px; padding: 0px 14px; overflow: hidden; }}
+            }}
+            .oto-kaybolan-bildirim {{
+                animation: bildirimKaybol 8.5s forwards;
+                background-color: rgba(22, 163, 74, 0.22);
+                border: 1px solid rgba(34, 197, 94, 0.5);
+                color: #86EFAC;
+                border-radius: 8px;
+                font-size: 13.5px;
+                font-weight: 600;
+            }}
+            </style>
+            <div class="oto-kaybolan-bildirim">{_kl_mesaj}</div>
+            """,
+            unsafe_allow_html=True
+        )
+
 
     with st.expander("⚙️ Klasör Ekle / Düzenle / Sil", expanded=False):
         yeni_kl_adi = st.text_input("Yeni Ana Klasör Adı:", placeholder="Örn: Teklif, VIP, Bekleyen")
