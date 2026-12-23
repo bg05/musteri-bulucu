@@ -177,6 +177,12 @@ class _YerelSQLiteSorgu:
                 eklenenler.append(item)
             conn.commit()
             conn.close()
+
+            try:
+                st.cache_data.clear()
+            except Exception:
+                pass
+
             return _Sonuc(eklenenler)
 
         elif self._islem == "update":
@@ -192,7 +198,12 @@ class _YerelSQLiteSorgu:
             cur.execute(sql, params)
             conn.commit()
             conn.close()
+            try:
+                st.cache_data.clear()
+            except Exception:
+                pass
             return _Sonuc([self._veri])
+
 
         elif self._islem == "delete":
             sql = "DELETE FROM firmalar"
@@ -287,7 +298,12 @@ class _IkizBulutSorgu:
                 self._yr.execute()
             except Exception:
                 pass
+            try:
+                st.cache_data.clear()
+            except Exception:
+                pass
         return sonuc
+
 
 class _IkizNotSarmalayici:
     def __init__(self, ikiz_sorgu):
