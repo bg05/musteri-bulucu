@@ -95,6 +95,12 @@ class _YerelSQLiteSorgu:
         self._limit_val = n
         return self
 
+    def range(self, bas, bit):
+        self._offset_val = int(bas)
+        self._limit_val = int(bit) - int(bas) + 1
+        return self
+
+
     def insert(self, kayitlar):
         self._islem = "insert"
         self._veri = kayitlar if isinstance(kayitlar, list) else [kayitlar]
@@ -150,7 +156,10 @@ class _YerelSQLiteSorgu:
                 sql += f" ORDER BY {col} {'DESC' if is_desc else 'ASC'}"
             if self._limit_val:
                 sql += f" LIMIT {int(self._limit_val)}"
+            if getattr(self, "_offset_val", None):
+                sql += f" OFFSET {int(self._offset_val)}"
             rows = [dict(r) for r in cur.execute(sql, params).fetchall()]
+
             conn.close()
             return _Sonuc(rows)
 
@@ -1726,7 +1735,7 @@ def ai_ile_derin_firma_kesfet(il_adi, ilce_adi, semt_adi, sektor_adi, ozel_kelim
 
 
 # 9. PARÇA
-@st.cache_data(ttl=300, show_spinner=False)
+@st.cache_data(ttl=30, show_spinner=False)
 def veritabanindan_tumunu_cek(db_modu="BULUT"):
     sabit_res = supabase.table("firmalar").select("*").in_("durum", ["SabitKonum", "AlarmAjanda"]).execute()
     tum_diger = []
@@ -2271,13 +2280,14 @@ st.sidebar.markdown(
     unsafe_allow_html=True
 )
 
+
 with st.sidebar.container(border=True):
     st.markdown("<div class='ana-moduller-isaret' style='display:none;'></div>", unsafe_allow_html=True)
     if st.button("🏠 Ana Sayfa (Saat & Ajanda)", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "home" else "secondary"):
         st.session_state["aktif_ekran"] = "home"
         st.rerun()
 
-    if st.button("➕ Firma Ekle", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "firma_ekle" else "secondary"):
+    if st.button("➕ Firma Ekle / Düzenle", use_container_width=True, type="primary" if st.session_state["aktif_ekran"] == "firma_ekle" else "secondary"):
         st.session_state["aktif_ekran"] = "firma_ekle"
         st.rerun()
 
@@ -2295,8 +2305,13 @@ with st.sidebar.container(border=True):
 
     yan_menu_agaci(calistigimiz_liste, "CalistigimizFirmalar", "", "Çalıştığımız Firmalar", hedef_alan=st.container(), ayrac_koy=False)
 
+
+
 with st.sidebar.container(border=True):
     st.caption("📂 Potansiyel Müşteri Klasörleri")
+
+
+
     alt_kutu = st.container()
     yan_menu_agaci(kayitli_liste, "Kaydedildi", "", "Kayıtlı Firmalar", hedef_alan=alt_kutu, ayrac_koy=False)
     yan_menu_agaci(gorusulen_liste, "Görüşüldü", "", "Görüşülen Firmalar", hedef_alan=alt_kutu, ayrac_koy=False)
@@ -2712,6 +2727,8 @@ with st.sidebar.container(border=True):
 
 
 # 10. PARÇA
+
+
 
 
 
@@ -3866,7 +3883,9 @@ else:
         if col_onay1.button("✅ Evet, Sil", type="primary", use_container_width=True):
             for s_id in silinecek_idler:
                 supabase.table("firmalar").delete().eq("id", s_id).execute()
+            st.cache_data.clear()
             st.rerun()
+
         if col_onay2.button("❌ Vazgeç", use_container_width=True):
             st.rerun()
 
@@ -3922,20 +3941,22 @@ else:
 
 
 
+    tab_liste, tab_firma_ekle, tab_ai_ele, tab_tasi, tab_sil, tab_rota, tab_mukerrer = st.tabs([
+        f"📋 Firma Listesi ({len(filtrelenmis)})",
+        "➕ Firma Ekle",
+        "🤖 Toplu AI Süzgeci",
+        "📂 Klasöre Taşı",
+        "🗑️ Toplu Silme",
+        "🗺️ Akıllı Rota Haritası",
+        "🧹 Çift Kayıt Temizliği"
+    ])
 
-    if not filtrelenmis:
-        st.info("Bu klasörde firma bulunamadı.")
-    else:
+    if True:
 
-        tab_liste, tab_firma_ekle, tab_ai_ele, tab_tasi, tab_sil, tab_rota, tab_mukerrer = st.tabs([
-            f"📋 Firma Listesi ({len(filtrelenmis)})",
-            "➕ Firma Ekle",
-            "🤖 Toplu AI Süzgeci",
-            "📂 Klasöre Taşı",
-            "🗑️ Toplu Silme",
-            "🗺️ Akıllı Rota Haritası",
-            "🧹 Çift Kayıt Temizliği"
-        ])
+
+
+
+
 
         with tab_firma_ekle:
             st.info("İstediğiniz bir firmayı tüm iletişim, yetkili ve not bilgileriyle birlikte dilediğiniz **Üst Klasör** ve **Alt Klasör** altına manuel olarak kaydedebilirsiniz.")
@@ -4667,8 +4688,11 @@ else:
 
 # 19. PARÇA
         with tab_liste:
+            if not filtrelenmis:
+                st.info("Bu klasörde henüz firma bulunmuyor. Üstteki **➕ Firma Ekle** sekmesinden veya **🔍 Akıllı Firma Arama** ekranından bu klasöre firma ekleyebilirsiniz.")
             st.markdown(
                 """
+
                 <style>
                 .hizli-yon-kutu { position: fixed; right: 18px; bottom: 85px; z-index: 99999; display: flex; flex-direction: column; gap: 8px; }
                 .hizli-yon-btn { background-color: #1E90FF; color: white !important; text-decoration: none !important; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: bold; box-shadow: 0 3px 8px rgba(0,0,0,0.3); }
@@ -4823,7 +4847,9 @@ else:
                     yeni_gor_durum = st.checkbox(gor_etiket, value=gorusuldu_mu, key=f"gor_chk_{firma['id']}")
                     if yeni_gor_durum != gorusuldu_mu:
                         supabase.table("firmalar").update({"durum": "Görüşüldü" if yeni_gor_durum else "Kaydedildi"}).eq("id", firma["id"]).execute()
+                        st.cache_data.clear()
                         st.rerun()
+
 
 
 
@@ -4904,6 +4930,7 @@ else:
                             "boylam": u_lon,
                             "notlar": korunan_not_ve_yetkililer
                         }).eq("id", firma["id"]).execute()
+                        st.cache_data.clear()
                         st.success("✅ Firma bilgileri ve yetkili kayıtları korunarak güncellendi!")
                         time.sleep(0.4)
                         st.rerun()
@@ -4942,9 +4969,12 @@ else:
                             guncel_n_str = yetkililerle_not_birlestir(guncel_y_listesi, temiz_not_metni)
                             res_y = supabase.table("firmalar").update({"notlar": guncel_n_str}).eq("id", firma["id"]).execute()
                             if res_y.data:
+                                st.cache_data.clear()
                                 st.success(f"✅ {yeni_y_ad.strip()} yetkili olarak eklendi!")
                                 time.sleep(0.4)
                                 st.rerun()
+
+
                             else:
                                 st.error("⚠️ Kayıt güncellenemedi (Supabase yanıtı boş döndü).")
 
