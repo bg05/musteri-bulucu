@@ -3010,14 +3010,25 @@ if st.session_state["aktif_ekran"] == "home":
 
 
         # # buradan
-    if st.query_params.get("nd_sifirla") == "1":
+    def _nd_secimi_tamamen_sifirla():
+        """Çekmece kapanınca: hiçbir not seçili olmasın (butona basılmış gibi)."""
         st.session_state["nd_panel_acik"] = False
         st.session_state["nd_aktif_place_id"] = None
+        st.session_state["nd_view_nesil"] = int(st.session_state.get("nd_view_nesil", 0)) + 1
+        for _k in list(st.session_state.keys()):
+            if str(_k).startswith("nd_duzenle_modu_"):
+                st.session_state[_k] = False
+
+    if st.query_params.get("nd_sifirla") == "1":
+        _nd_secimi_tamamen_sifirla()
         del st.query_params["nd_sifirla"]
 
     nd_acik_kalacak = st.session_state.get("nd_panel_acik", False)
     if not nd_acik_kalacak:
-        st.session_state["nd_aktif_place_id"] = None
+        # Panel kapalıyken seçim asla canlı kalmasın
+        if st.session_state.get("nd_aktif_place_id") is not None:
+            st.session_state["nd_aktif_place_id"] = None
+            st.session_state["nd_view_nesil"] = int(st.session_state.get("nd_view_nesil", 0)) + 1
 
 
     @st.dialog("⚠️ Not Defteri Silme Onayı")
@@ -3058,351 +3069,399 @@ if st.session_state["aktif_ekran"] == "home":
 
 
 
-    with st.expander(f"📝 Kişisel Zengin Not Defteri & Hızlı Linkler ({len(not_sekmeleri)} Sekme)", expanded=nd_acik_kalacak):
+    # Oturum kontrollü not defteri paneli (expander yok → kapatınca seçim kesin sıfırlanır)
+    _nd_baslik = f"📝 Kişisel Zengin Not Defteri & Hızlı Linkler ({len(not_sekmeleri)} Sekme)"
+    _nd_ac = bool(st.session_state.get("nd_panel_acik", False))
 
-        if st.session_state.get("nd_islem_bildirim"):
-            _nd_mesaj = st.session_state.pop("nd_islem_bildirim")
-            st.markdown(
-                f"""
-                <style>
-                @keyframes ndBildirimKaybol {{
-                    0%, 82% {{ opacity: 1; max-height: 80px; margin-bottom: 8px; padding: 10px 14px; }}
-                    100% {{ opacity: 0; max-height: 0px; margin-bottom: 0px; padding: 0px 14px; overflow: hidden; }}
-                }}
-                .nd-oto-bildirim {{
-                    animation: ndBildirimKaybol 8.5s forwards;
-                    background-color: rgba(22, 163, 74, 0.22);
-                    border: 1px solid rgba(34, 197, 94, 0.5);
-                    color: #86EFAC;
-                    border-radius: 8px;
-                    font-size: 13.5px;
-                    font-weight: 600;
-                }}
-                </style>
-                <div class="nd-oto-bildirim">{_nd_mesaj}</div>
-                """,
-                unsafe_allow_html=True
-            )
+    st.markdown(
+        """
+        <style>
+        /* Not defteri paneli çerçevesi */
+        div[data-testid="stVerticalBlockBorderWrapper"]:has(.nd-panel-marker) {
+            border: 1.5px solid #475569 !important;
+            border-radius: 12px !important;
+            background: rgba(15, 23, 42, 0.40) !important;
+            padding: 4px 10px 12px 10px !important;
+            margin: 4px 0 12px 0 !important;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.22) !important;
+        }
+        /* Küçük ok butonu — başlığa bitişik */
+        .nd-panel-marker + div button[data-testid="baseButton-secondary"],
+        .nd-panel-marker + div button[data-testid="baseButton-primary"] {
+            min-height: 28px !important;
+            height: 28px !important;
+            padding: 0 8px !important;
+            font-size: 12px !important;
+            line-height: 1 !important;
+            border-radius: 6px !important;
+        }
+        </style>
+        <span class="nd-panel-marker" style="display:none"></span>
+        """,
+        unsafe_allow_html=True,
+    )
 
-        if not not_sekmeleri:
-            ilk_pid = f"sabit_not_sekme_{int(time.time() * 1000)}"
-            ilk_sekme_veri = {
-                "place_id": ilk_pid,
-                "firma_adi": "SABİT - NOT SEKMESİ",
-                "kategori_basligi": "Sabit",
-                "bolge": "Sabit",
-                "il": "Sabit",
-                "ilce": "Sabit",
-                "alt_klasor": "Sabit",
-                "telefon": "Yok",
-                "email": "Yok",
-                "adres": "Sabit",
-                "web_sitesi": "",
-                "enlem": None,
-                "boylam": None,
-                "durum": "SabitKonum",
-                "notlar": "[DEFTER_STIL:Segoe UI, sans-serif|16|False|#111827|#FEF9C3]\n"
-            }
-            res_ilk = supabase.table("firmalar").upsert([ilk_sekme_veri], on_conflict="place_id").execute()
-            not_sekmeleri = res_ilk.data if res_ilk.data else [ilk_sekme_veri]
+    with st.container(border=True):
+        # Standart akordeon: kapalı ▶  /  açık ▼  — başta ve sonda aynı işlev
+        _nd_ok = "▼" if _nd_ac else "▶"
 
-
-# silinecek
-
-        ust_bar_c1, ust_bar_c2 = st.columns((1.5, 4.5))
-        if ust_bar_c1.button("➕ Yeni Not Ekle", use_container_width=True, key="btn_yeni_not_sekmesi"):
-            mevcut_nolar = []
-            for s_item in not_sekmeleri:
-                m_no = re.search(r"Yeni Not (\d+)", str(s_item.get("kategori_basligi") or ""))
-                if m_no:
-                    mevcut_nolar.append(int(m_no.group(1)))
-            yeni_no = (max(mevcut_nolar) + 1) if mevcut_nolar else (len(not_sekmeleri) + 1)
-            kalici_ad = f"Yeni Not {yeni_no}"
-
-            yeni_pid = f"sabit_not_sekme_{int(time.time() * 1000)}"
-            yeni_sk_veri = {
-                "place_id": yeni_pid,
-                "firma_adi": "SABİT - NOT SEKMESİ",
-                "kategori_basligi": kalici_ad,
-                "bolge": "Sabit",
-                "il": "Sabit",
-                "ilce": "Sabit",
-                "alt_klasor": "Sabit",
-                "telefon": "Yok",
-                "email": "Yok",
-                "adres": "Sabit",
-                "web_sitesi": "",
-                "enlem": None,
-                "boylam": None,
-                "durum": "SabitKonum",
-                "notlar": "[DEFTER_STIL:Segoe UI, sans-serif|16|False|#111827|#FEF9C3]\n"
-            }
-            supabase.table("firmalar").upsert([yeni_sk_veri], on_conflict="place_id").execute()
-            st.cache_data.clear()
-            st.session_state["nd_panel_acik"] = True
-            st.session_state["nd_aktif_place_id"] = yeni_pid
+        def _nd_panel_toggle_tiklandi():
+            if st.session_state.get("nd_panel_acik", False):
+                _nd_secimi_tamamen_sifirla()
+            else:
+                st.session_state["nd_panel_acik"] = True
+                st.session_state["nd_aktif_place_id"] = None
+                st.session_state["nd_view_nesil"] = int(st.session_state.get("nd_view_nesil", 0)) + 1
+                for _k in list(st.session_state.keys()):
+                    if str(_k).startswith("nd_duzenle_modu_"):
+                        st.session_state[_k] = False
             st.rerun()
 
+        _nd_h0, _nd_h1, _nd_h2 = st.columns((1, 20, 1))
+        with _nd_h0:
+            if st.button(_nd_ok, key="btn_nd_panel_toggle_sol", help="Aç / Kapat", use_container_width=True):
+                _nd_panel_toggle_tiklandi()
+        with _nd_h1:
+            st.markdown(
+                f"<div style='font-size:1.55rem; font-weight:700; line-height:1.3; padding:2px 0; text-align:left;'>{_nd_baslik}</div>",
+                unsafe_allow_html=True,
+            )
+        with _nd_h2:
+            if st.button(_nd_ok, key="btn_nd_panel_toggle_sag", help="Aç / Kapat", use_container_width=True):
+                _nd_panel_toggle_tiklandi()
 
-        arama_kelimesi = ust_bar_c2.text_input(
-            "🔍 Notlarda Kelime Ara:",
-            placeholder="🔍 Notlarda ara (örn: buluş) — eşleşen sekmeler sarı 🟡 ile işaretlenir...",
-            label_visibility="collapsed",
-            key="nd_arama_kutusu"
-        ).strip()
-
-        sekme_basliklari = []
-        eslesen_sayisi = 0
-        for idx_s, sk in enumerate(not_sekmeleri):
-            ham_v = sk.get("notlar") or ""
-            temiz_m = re.sub(r"^\[DEFTER_STIL:.*?\]\n?", "", ham_v, flags=re.DOTALL).strip()
-            ilk_satir = temiz_m.split("\n")[0].strip() if temiz_m else ""
-            kelimeler = ilk_satir.split()[:4]
-            ozet_ad = " ".join(kelimeler)
-            if len(ozet_ad) > 26:
-                ozet_ad = ozet_ad[:26] + "..."
-
-            kayitli_sabit_ad = str(sk.get("kategori_basligi") or "").strip()
-            if ozet_ad:
-                temel_baslik = ozet_ad
-            elif kayitli_sabit_ad and kayitli_sabit_ad != "Sabit":
-                temel_baslik = kayitli_sabit_ad
-            else:
-                temel_baslik = f"Yeni Not {idx_s + 1}"
-
-            if arama_kelimesi and ascii_normalize(arama_kelimesi) in ascii_normalize(temel_baslik + " " + temiz_m):
-                eslesen_sayisi += 1
-                sekme_basliklari.append(f"🟡 {temel_baslik}")
-            else:
-                sekme_basliklari.append(f"📄 {temel_baslik}")
-
-
-
-                # buraya kadar sil 
-
-        if arama_kelimesi:
-            if eslesen_sayisi > 0:
-                st.markdown(
-                    f"<div style='background-color: rgba(250, 204, 21, 0.18); border: 1px solid #EAB308; color: #FDE047; padding: 6px 12px; border-radius: 6px; font-size: 14px; margin-bottom: 8px;'>"
-                    f"🟡 <b>'{arama_kelimesi}'</b> kelimesi <b>{eslesen_sayisi}</b> not sekmesinde bulundu (başında 🟡 olan sekmelere tıklayın)."
-                    f"</div>",
-                    unsafe_allow_html=True
-                )
-            else:
-                st.caption(f"ℹ️ '{arama_kelimesi}' kelimesi hiçbir notta bulunamadı.")
-
-        place_id_listesi = [sk.get("place_id") for sk in not_sekmeleri]
-        secili_pid_su_an = st.session_state.get("nd_aktif_place_id")
-        if secili_pid_su_an not in place_id_listesi:
-            secili_pid_su_an = None
-            st.session_state["nd_aktif_place_id"] = None
-
-        sutun_sayisi = 5
-        for satir_baslangic in range(0, len(not_sekmeleri), sutun_sayisi):
-            sekme_sutunlari = st.columns(sutun_sayisi)
-            for s_offset in range(sutun_sayisi):
-                idx_btn = satir_baslangic + s_offset
-                if idx_btn < len(not_sekmeleri):
-                    pid_btn = place_id_listesi[idx_btn]
-                    aktif_mi = (pid_btn == secili_pid_su_an)
-                    if sekme_sutunlari[s_offset].button(
-                        sekme_basliklari[idx_btn],
-                        key=f"btn_sekme_sec_{pid_btn}",
-                        type="primary" if aktif_mi else "secondary",
-                        use_container_width=True
-                    ):
-                        st.session_state["nd_panel_acik"] = True
-                        st.session_state["nd_aktif_place_id"] = None if aktif_mi else pid_btn
-                        st.rerun()
-
-        if secili_pid_su_an is None:
-            st.caption("👆 Açmak istediğiniz not sekmesine tıklayın.")
-        else:
-            secili_tab_idx = place_id_listesi.index(secili_pid_su_an)
-
-
-
-            aktif_sk = not_sekmeleri[secili_tab_idx]
-            sk_id = aktif_sk.get("id", secili_tab_idx)
-            sk_place_id = aktif_sk.get("place_id")
-            ham_defter_verisi = aktif_sk.get("notlar") or ""
-
-            varsayilan_font = "Segoe UI, sans-serif"
-            varsayilan_boyut = 16
-            varsayilan_kalin = False
-            varsayilan_yazi_renk = "#111827"
-            varsayilan_arka_renk = "#FEF9C3"
-            temiz_defter_metni = ham_defter_verisi
-
-            stil_eslesme = re.match(r"^\[DEFTER_STIL:(.*?)\|(.*?)\|(.*?)\|(.*?)\|(.*?)\]\n?(.*)$", ham_defter_verisi, flags=re.DOTALL)
-            if stil_eslesme:
-                varsayilan_font = stil_eslesme.group(1)
-                varsayilan_boyut = int(stil_eslesme.group(2))
-                varsayilan_kalin = (stil_eslesme.group(3) == "True")
-                varsayilan_yazi_renk = stil_eslesme.group(4)
-                varsayilan_arka_renk = stil_eslesme.group(5)
-                temiz_defter_metni = stil_eslesme.group(6)
-
-            font_secenekleri = ["Segoe UI, sans-serif", "Arial, sans-serif", "Georgia, serif", "Courier New, monospace", "Tahoma, sans-serif", "Verdana, sans-serif"]
-            font_idx = font_secenekleri.index(varsayilan_font) if varsayilan_font in font_secenekleri else 0
-
-            duzenleme_key = f"nd_duzenle_modu_{sk_id}"
-            if duzenleme_key not in st.session_state:
-                st.session_state[duzenleme_key] = (not bool(temiz_defter_metni.strip()))
-
-            ust_ic_c1, ust_ic_c2, ust_ic_c3 = st.columns((4.4, 1.0, 1.1))
-            ust_ic_c1.markdown(f"**{sekme_basliklari[secili_tab_idx]}**")
-
-            with ust_ic_c2:
-                if not st.session_state[duzenleme_key]:
-                    if st.button("✏️ Düzenle", key=f"btn_nd_duzenle_{sk_id}", use_container_width=True):
-                        st.session_state["nd_panel_acik"] = True
-                        st.session_state[duzenleme_key] = True
-                        st.rerun()
-
-            with ust_ic_c3:
-                if len(not_sekmeleri) > 1:
-                    if st.button("❌ Sekmeyi Sil", key=f"btn_sil_sk_{sk_id}", use_container_width=True):
-                        st.session_state["nd_panel_acik"] = True
-                        hedef_pid = not_sekmeleri[secili_tab_idx + 1].get("place_id") if secili_tab_idx + 1 < len(not_sekmeleri) else not_sekmeleri[secili_tab_idx - 1].get("place_id")
-                        not_defteri_sil_onay(sk_id, sekme_basliklari[secili_tab_idx], hedef_pid)
-            if st.session_state[duzenleme_key]:
-                st_c1, st_c2, st_c3, st_c4, st_c5 = st.columns((2.2, 1.3, 1.2, 1.1, 1.1))
-                sec_font = st_c1.selectbox("🔤 Font Çeşidi:", font_secenekleri, index=font_idx, key=f"nd_font_{sk_id}")
-                sec_boyut = st_c2.number_input("📏 Boyut (px):", min_value=12, max_value=32, value=varsayilan_boyut, step=1, key=f"nd_boyut_{sk_id}")
-                sec_kalin = st_c3.checkbox("🅱️ Kalın Yazı", value=varsayilan_kalin, key=f"nd_kalin_{sk_id}")
-                sec_yazi_renk = st_c4.color_picker("🎨 Yazı Rengi:", value=varsayilan_yazi_renk, key=f"nd_yazi_renk_{sk_id}")
-                sec_arka_renk = st_c5.color_picker("🖍️ Arka Plan:", value=varsayilan_arka_renk, key=f"nd_arka_renk_{sk_id}")
-
-                yazma_kalinlik = "bold" if sec_kalin else "normal"
+        if _nd_ac:
+            if st.session_state.get("nd_islem_bildirim"):
+                _nd_mesaj = st.session_state.pop("nd_islem_bildirim")
                 st.markdown(
                     f"""
                     <style>
-                    textarea[aria-label="Ana Sayfa Not Alanı {sk_id}"] {{
-                        resize: vertical !important;
-                        min-height: 80px !important;
-
-                        background-color: {sec_arka_renk} !important;
-                        color: {sec_yazi_renk} !important;
-                        caret-color: {sec_yazi_renk} !important;
-                        font-family: {sec_font} !important;
-                        font-size: {sec_boyut}px !important;
-                        font-weight: {yazma_kalinlik} !important;
-                        line-height: 1.6 !important;
-                        border-radius: 10px !important;
-                        padding: 16px !important;
+                    @keyframes ndBildirimKaybol {{
+                        0%, 82% {{ opacity: 1; max-height: 80px; margin-bottom: 8px; padding: 10px 14px; }}
+                        100% {{ opacity: 0; max-height: 0px; margin-bottom: 0px; padding: 0px 14px; overflow: hidden; }}
+                    }}
+                    .nd-oto-bildirim {{
+                        animation: ndBildirimKaybol 8.5s forwards;
+                        background-color: rgba(22, 163, 74, 0.22);
+                        border: 1px solid rgba(34, 197, 94, 0.5);
+                        color: #86EFAC;
+                        border-radius: 8px;
+                        font-size: 13.5px;
+                        font-weight: 600;
                     }}
                     </style>
+                    <div class="nd-oto-bildirim">{_nd_mesaj}</div>
                     """,
                     unsafe_allow_html=True
                 )
 
-                girilen_defter_notu = st.text_area(
-                    f"Ana Sayfa Not Alanı {sk_id}",
-                    value=temiz_defter_metni,
-                    height=80,
-                    label_visibility="collapsed",
-                    placeholder="Buraya notlarınızı ve tıklanabilir linklerinizi (örn: https://google.com) yazın..."
-                )
+            if not not_sekmeleri:
+                ilk_pid = f"sabit_not_sekme_{int(time.time() * 1000)}"
+                ilk_sekme_veri = {
+                    "place_id": ilk_pid,
+                    "firma_adi": "SABİT - NOT SEKMESİ",
+                    "kategori_basligi": "Sabit",
+                    "bolge": "Sabit",
+                    "il": "Sabit",
+                    "ilce": "Sabit",
+                    "alt_klasor": "Sabit",
+                    "telefon": "Yok",
+                    "email": "Yok",
+                    "adres": "Sabit",
+                    "web_sitesi": "",
+                    "enlem": None,
+                    "boylam": None,
+                    "durum": "SabitKonum",
+                    "notlar": "[DEFTER_STIL:Segoe UI, sans-serif|16|False|#111827|#FEF9C3]\n"
+                }
+                res_ilk = supabase.table("firmalar").upsert([ilk_sekme_veri], on_conflict="place_id").execute()
+                not_sekmeleri = res_ilk.data if res_ilk.data else [ilk_sekme_veri]
 
-                btn_k1, btn_k2 = st.columns((4, 1))
-                if btn_k1.button("💾 Kaydet ve Görünüme Dön", type="primary", use_container_width=True, key=f"btn_nd_kaydet_{sk_id}"):
-                    stil_etiketi = f"[DEFTER_STIL:{sec_font}|{sec_boyut}|{sec_kalin}|{sec_yazi_renk}|{sec_arka_renk}]\n"
-                    yeni_tam_icerik = stil_etiketi + girilen_defter_notu
-                    veri_nd = {
-                        "place_id": sk_place_id,
-                        "firma_adi": "SABİT - NOT SEKMESİ",
-                        "kategori_basligi": aktif_sk.get("kategori_basligi") or "Sabit",
-                        "bolge": "Sabit",
-                        "il": "Sabit",
-                        "ilce": "Sabit",
-                        "alt_klasor": "Sabit",
-                        "telefon": "Yok",
-                        "email": "Yok",
-                        "adres": "Sabit",
-                        "web_sitesi": "",
-                        "enlem": None,
-                        "boylam": None,
-                        "durum": "SabitKonum",
-                        "notlar": yeni_tam_icerik
-                    }
-                    supabase.table("firmalar").upsert([veri_nd], on_conflict="place_id").execute()
-                    st.cache_data.clear()
-                    st.session_state["nd_panel_acik"] = True
-                    st.session_state["nd_aktif_place_id"] = sk_place_id
-                    st.session_state[duzenleme_key] = False
-                    st.rerun()
 
-                if temiz_defter_metni.strip():
-                    if btn_k2.button("✖️ İptal", use_container_width=True, key=f"btn_nd_iptal_{sk_id}"):
-                        st.session_state["nd_panel_acik"] = True
-                        st.session_state[duzenleme_key] = False
-                        st.rerun()
+    # silinecek
+
+            ust_bar_c1, ust_bar_c2 = st.columns((1.5, 4.5))
+            if ust_bar_c1.button("➕ Yeni Not Ekle", use_container_width=True, key="btn_yeni_not_sekmesi"):
+                mevcut_nolar = []
+                for s_item in not_sekmeleri:
+                    m_no = re.search(r"Yeni Not (\d+)", str(s_item.get("kategori_basligi") or ""))
+                    if m_no:
+                        mevcut_nolar.append(int(m_no.group(1)))
+                yeni_no = (max(mevcut_nolar) + 1) if mevcut_nolar else (len(not_sekmeleri) + 1)
+                kalici_ad = f"Yeni Not {yeni_no}"
+
+                yeni_pid = f"sabit_not_sekme_{int(time.time() * 1000)}"
+                yeni_sk_veri = {
+                    "place_id": yeni_pid,
+                    "firma_adi": "SABİT - NOT SEKMESİ",
+                    "kategori_basligi": kalici_ad,
+                    "bolge": "Sabit",
+                    "il": "Sabit",
+                    "ilce": "Sabit",
+                    "alt_klasor": "Sabit",
+                    "telefon": "Yok",
+                    "email": "Yok",
+                    "adres": "Sabit",
+                    "web_sitesi": "",
+                    "enlem": None,
+                    "boylam": None,
+                    "durum": "SabitKonum",
+                    "notlar": "[DEFTER_STIL:Segoe UI, sans-serif|16|False|#111827|#FEF9C3]\n"
+                }
+                supabase.table("firmalar").upsert([yeni_sk_veri], on_conflict="place_id").execute()
+                st.cache_data.clear()
+                st.session_state["nd_panel_acik"] = True
+                st.session_state["nd_aktif_place_id"] = yeni_pid
+                st.rerun()
+
+
+            arama_kelimesi = ust_bar_c2.text_input(
+                "🔍 Notlarda Kelime Ara:",
+                placeholder="🔍 Notlarda ara (örn: buluş) — eşleşen sekmeler sarı 🟡 ile işaretlenir...",
+                label_visibility="collapsed",
+                key="nd_arama_kutusu"
+            ).strip()
+
+            sekme_basliklari = []
+            eslesen_sayisi = 0
+            for idx_s, sk in enumerate(not_sekmeleri):
+                ham_v = sk.get("notlar") or ""
+                temiz_m = re.sub(r"^\[DEFTER_STIL:.*?\]\n?", "", ham_v, flags=re.DOTALL).strip()
+                ilk_satir = temiz_m.split("\n")[0].strip() if temiz_m else ""
+                kelimeler = ilk_satir.split()[:4]
+                ozet_ad = " ".join(kelimeler)
+                if len(ozet_ad) > 26:
+                    ozet_ad = ozet_ad[:26] + "..."
+
+                kayitli_sabit_ad = str(sk.get("kategori_basligi") or "").strip()
+                if ozet_ad:
+                    temel_baslik = ozet_ad
+                elif kayitli_sabit_ad and kayitli_sabit_ad != "Sabit":
+                    temel_baslik = kayitli_sabit_ad
+                else:
+                    temel_baslik = f"Yeni Not {idx_s + 1}"
+
+                if arama_kelimesi and ascii_normalize(arama_kelimesi) in ascii_normalize(temel_baslik + " " + temiz_m):
+                    eslesen_sayisi += 1
+                    sekme_basliklari.append(f"🟡 {temel_baslik}")
+                else:
+                    sekme_basliklari.append(f"📄 {temel_baslik}")
+
+
+
+                    # buraya kadar sil 
+
+            if arama_kelimesi:
+                if eslesen_sayisi > 0:
+                    st.markdown(
+                        f"<div style='background-color: rgba(250, 204, 21, 0.18); border: 1px solid #EAB308; color: #FDE047; padding: 6px 12px; border-radius: 6px; font-size: 14px; margin-bottom: 8px;'>"
+                        f"🟡 <b>'{arama_kelimesi}'</b> kelimesi <b>{eslesen_sayisi}</b> not sekmesinde bulundu (başında 🟡 olan sekmelere tıklayın)."
+                        f"</div>",
+                        unsafe_allow_html=True
+                    )
+                else:
+                    st.caption(f"ℹ️ '{arama_kelimesi}' kelimesi hiçbir notta bulunamadı.")
+
+            place_id_listesi = [sk.get("place_id") for sk in not_sekmeleri]
+            secili_pid_su_an = st.session_state.get("nd_aktif_place_id")
+            if secili_pid_su_an not in place_id_listesi:
+                secili_pid_su_an = None
+                st.session_state["nd_aktif_place_id"] = None
+
+            sutun_sayisi = 5
+            for satir_baslangic in range(0, len(not_sekmeleri), sutun_sayisi):
+                sekme_sutunlari = st.columns(sutun_sayisi)
+                for s_offset in range(sutun_sayisi):
+                    idx_btn = satir_baslangic + s_offset
+                    if idx_btn < len(not_sekmeleri):
+                        pid_btn = place_id_listesi[idx_btn]
+                        aktif_mi = (pid_btn == secili_pid_su_an)
+                        if sekme_sutunlari[s_offset].button(
+                            sekme_basliklari[idx_btn],
+                            key=f"btn_sekme_sec_{pid_btn}",
+                            type="primary" if aktif_mi else "secondary",
+                            use_container_width=True
+                        ):
+                            st.session_state["nd_panel_acik"] = True
+                            st.session_state["nd_aktif_place_id"] = None if aktif_mi else pid_btn
+                            st.rerun()
+
+            if secili_pid_su_an is None:
+                st.caption("👆 Açmak istediğiniz not sekmesine tıklayın.")
             else:
-                kacirilmis_metin = temiz_defter_metni.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                linkli_html = re.sub(
-                    r"(https?://[^\s<]+|www\.[^\s<]+)",
-                    lambda m: f'<a href="{m.group(0) if m.group(0).startswith("http") else "http://" + m.group(0)}" target="_blank" style="color: #2563eb; text-decoration: underline; font-weight: bold;">{m.group(0)}</a>',
-                    kacirilmis_metin
-                ).replace("\n", "<br>")
+                secili_tab_idx = place_id_listesi.index(secili_pid_su_an)
 
-                if arama_kelimesi:
-                    linkli_html = re.sub(
-                        f"({re.escape(arama_kelimesi)})",
-                        r"<mark style='background-color: #FACC15; color: #111827; padding: 1px 4px; border-radius: 3px;'>\1</mark>",
-                        linkli_html,
-                        flags=re.IGNORECASE
+
+
+                aktif_sk = not_sekmeleri[secili_tab_idx]
+                sk_id = aktif_sk.get("id", secili_tab_idx)
+                sk_place_id = aktif_sk.get("place_id")
+                ham_defter_verisi = aktif_sk.get("notlar") or ""
+
+                varsayilan_font = "Segoe UI, sans-serif"
+                varsayilan_boyut = 16
+                varsayilan_kalin = False
+                varsayilan_yazi_renk = "#111827"
+                varsayilan_arka_renk = "#FEF9C3"
+                temiz_defter_metni = ham_defter_verisi
+
+                stil_eslesme = re.match(r"^\[DEFTER_STIL:(.*?)\|(.*?)\|(.*?)\|(.*?)\|(.*?)\]\n?(.*)$", ham_defter_verisi, flags=re.DOTALL)
+                if stil_eslesme:
+                    varsayilan_font = stil_eslesme.group(1)
+                    varsayilan_boyut = int(stil_eslesme.group(2))
+                    varsayilan_kalin = (stil_eslesme.group(3) == "True")
+                    varsayilan_yazi_renk = stil_eslesme.group(4)
+                    varsayilan_arka_renk = stil_eslesme.group(5)
+                    temiz_defter_metni = stil_eslesme.group(6)
+
+                font_secenekleri = ["Segoe UI, sans-serif", "Arial, sans-serif", "Georgia, serif", "Courier New, monospace", "Tahoma, sans-serif", "Verdana, sans-serif"]
+                font_idx = font_secenekleri.index(varsayilan_font) if varsayilan_font in font_secenekleri else 0
+
+                duzenleme_key = f"nd_duzenle_modu_{sk_id}"
+                if duzenleme_key not in st.session_state:
+                    st.session_state[duzenleme_key] = (not bool(temiz_defter_metni.strip()))
+
+                ust_ic_c0, ust_ic_c1, ust_ic_c2, ust_ic_c3 = st.columns((1.15, 3.4, 1.0, 1.1))
+                with ust_ic_c0:
+                    if st.button("✖️ Listeye Dön", key=f"btn_nd_listeye_don_{sk_id}", use_container_width=True, help="Seçimi kaldır, hiçbir not seçili olmasın"):
+                        st.session_state["nd_panel_acik"] = True  # çekmece açık kalsın
+                        st.session_state["nd_aktif_place_id"] = None
+                        st.session_state["nd_view_nesil"] = int(st.session_state.get("nd_view_nesil", 0)) + 1
+                        for _k in list(st.session_state.keys()):
+                            if str(_k).startswith("nd_duzenle_modu_"):
+                                st.session_state[_k] = False
+                        st.rerun()
+                ust_ic_c1.markdown(f"**{sekme_basliklari[secili_tab_idx]}**")
+
+                with ust_ic_c2:
+                    if not st.session_state[duzenleme_key]:
+                        if st.button("✏️ Düzenle", key=f"btn_nd_duzenle_{sk_id}", use_container_width=True):
+                            st.session_state["nd_panel_acik"] = True
+                            st.session_state[duzenleme_key] = True
+                            st.rerun()
+
+                with ust_ic_c3:
+                    if len(not_sekmeleri) > 1:
+                        if st.button("❌ Sekmeyi Sil", key=f"btn_sil_sk_{sk_id}", use_container_width=True):
+                            st.session_state["nd_panel_acik"] = True
+                            hedef_pid = not_sekmeleri[secili_tab_idx + 1].get("place_id") if secili_tab_idx + 1 < len(not_sekmeleri) else not_sekmeleri[secili_tab_idx - 1].get("place_id")
+                            not_defteri_sil_onay(sk_id, sekme_basliklari[secili_tab_idx], hedef_pid)
+                if st.session_state[duzenleme_key]:
+                    st_c1, st_c2, st_c3, st_c4, st_c5 = st.columns((2.2, 1.3, 1.2, 1.1, 1.1))
+                    sec_font = st_c1.selectbox("🔤 Font Çeşidi:", font_secenekleri, index=font_idx, key=f"nd_font_{sk_id}")
+                    sec_boyut = st_c2.number_input("📏 Boyut (px):", min_value=12, max_value=32, value=varsayilan_boyut, step=1, key=f"nd_boyut_{sk_id}")
+                    sec_kalin = st_c3.checkbox("🅱️ Kalın Yazı", value=varsayilan_kalin, key=f"nd_kalin_{sk_id}")
+                    sec_yazi_renk = st_c4.color_picker("🎨 Yazı Rengi:", value=varsayilan_yazi_renk, key=f"nd_yazi_renk_{sk_id}")
+                    sec_arka_renk = st_c5.color_picker("🖍️ Arka Plan:", value=varsayilan_arka_renk, key=f"nd_arka_renk_{sk_id}")
+
+                    yazma_kalinlik = "bold" if sec_kalin else "normal"
+                    st.markdown(
+                        f"""
+                        <style>
+                        textarea[aria-label="Ana Sayfa Not Alanı {sk_id}"] {{
+                            resize: vertical !important;
+                            min-height: 80px !important;
+
+                            background-color: {sec_arka_renk} !important;
+                            color: {sec_yazi_renk} !important;
+                            caret-color: {sec_yazi_renk} !important;
+                            font-family: {sec_font} !important;
+                            font-size: {sec_boyut}px !important;
+                            font-weight: {yazma_kalinlik} !important;
+                            line-height: 1.6 !important;
+                            border-radius: 10px !important;
+                            padding: 16px !important;
+                        }}
+                        </style>
+                        """,
+                        unsafe_allow_html=True
                     )
 
-                kalinlik_css = "bold" if varsayilan_kalin else "normal"
-                st.markdown(
-                    f"""
-                    <div class="nd-okuma-kutusu" style="
-                        background-color: {varsayilan_arka_renk};
-                        color: {varsayilan_yazi_renk};
-                        font-family: {varsayilan_font};
-                        font-size: {varsayilan_boyut}px;
-                        font-weight: {kalinlik_css};
-                        padding: 18px 20px;
-                        border-radius: 10px;
-                        border: 1px solid rgba(255,255,255,0.15);
-                        line-height: 1.6;
-                        word-wrap: break-word;
-                        height: 80px;
-                        min-height: 80px;
-                        max-height: 900px;
-                        overflow-y: auto;
-                        resize: vertical;
-                    ">
-                        {linkli_html}
-                    </div>
-                    """,
-                    unsafe_allow_html=True
-                )
+                    _nd_nesil = st.session_state.get("nd_view_nesil", 0)
+                    girilen_defter_notu = st.text_area(
+                        f"Ana Sayfa Not Alanı {sk_id}",
+                        value=temiz_defter_metni,
+                        height=80,
+                        label_visibility="collapsed",
+                        placeholder="Buraya notlarınızı ve tıklanabilir linklerinizi (örn: https://google.com) yazın...",
+                        key=f"nd_text_area_{sk_id}_{_nd_nesil}"
+                    )
 
-        components.html(
-            """
-            <script>
-            (function() {
-                const doc = window.parent.document;
-                doc.querySelectorAll('details').forEach(det => {
-                    const ozet = det.querySelector('summary');
-                    if (ozet && ozet.innerText.includes('Kişisel Zengin Not Defteri') && !det.__ndKesinSifirla) {
-                        det.__ndKesinSifirla = true;
-                        det.addEventListener('toggle', () => {
-                            if (!det.open) {
-                                const u = new URL(window.parent.location.href);
-                                u.searchParams.set('nd_sifirla', '1');
-                                window.parent.location.replace(u.toString());
-                            }
-                        });
-                    }
-                });
-            })();
-            </script>
-            """,
-            height=0
-        )
+                    btn_k1, btn_k2 = st.columns((4, 1))
+                    if btn_k1.button("💾 Kaydet ve Görünüme Dön", type="primary", use_container_width=True, key=f"btn_nd_kaydet_{sk_id}"):
+                        stil_etiketi = f"[DEFTER_STIL:{sec_font}|{sec_boyut}|{sec_kalin}|{sec_yazi_renk}|{sec_arka_renk}]\n"
+                        yeni_tam_icerik = stil_etiketi + girilen_defter_notu
+                        veri_nd = {
+                            "place_id": sk_place_id,
+                            "firma_adi": "SABİT - NOT SEKMESİ",
+                            "kategori_basligi": aktif_sk.get("kategori_basligi") or "Sabit",
+                            "bolge": "Sabit",
+                            "il": "Sabit",
+                            "ilce": "Sabit",
+                            "alt_klasor": "Sabit",
+                            "telefon": "Yok",
+                            "email": "Yok",
+                            "adres": "Sabit",
+                            "web_sitesi": "",
+                            "enlem": None,
+                            "boylam": None,
+                            "durum": "SabitKonum",
+                            "notlar": yeni_tam_icerik
+                        }
+                        supabase.table("firmalar").upsert([veri_nd], on_conflict="place_id").execute()
+                        st.cache_data.clear()
+                        st.session_state["nd_panel_acik"] = True
+                        st.session_state["nd_aktif_place_id"] = sk_place_id
+                        st.session_state[duzenleme_key] = False
+                        st.rerun()
+
+                    if temiz_defter_metni.strip():
+                        if btn_k2.button("✖️ İptal", use_container_width=True, key=f"btn_nd_iptal_{sk_id}"):
+                            st.session_state["nd_panel_acik"] = True
+                            st.session_state[duzenleme_key] = False
+                            st.rerun()
+                else:
+                    kacirilmis_metin = temiz_defter_metni.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                    linkli_html = re.sub(
+                        r"(https?://[^\s<]+|www\.[^\s<]+)",
+                        lambda m: f'<a href="{m.group(0) if m.group(0).startswith("http") else "http://" + m.group(0)}" target="_blank" style="color: #2563eb; text-decoration: underline; font-weight: bold;">{m.group(0)}</a>',
+                        kacirilmis_metin
+                    ).replace("\n", "<br>")
+
+                    if arama_kelimesi:
+                        linkli_html = re.sub(
+                            f"({re.escape(arama_kelimesi)})",
+                            r"<mark style='background-color: #FACC15; color: #111827; padding: 1px 4px; border-radius: 3px;'>\1</mark>",
+                            linkli_html,
+                            flags=re.IGNORECASE
+                        )
+
+                    kalinlik_css = "bold" if varsayilan_kalin else "normal"
+                    st.markdown(
+                        f"""
+                        <div class="nd-okuma-kutusu" style="
+                            background-color: {varsayilan_arka_renk};
+                            color: {varsayilan_yazi_renk};
+                            font-family: {varsayilan_font};
+                            font-size: {varsayilan_boyut}px;
+                            font-weight: {kalinlik_css};
+                            padding: 18px 20px;
+                            border-radius: 10px;
+                            border: 1px solid rgba(255,255,255,0.15);
+                            line-height: 1.6;
+                            word-wrap: break-word;
+                            height: 80px;
+                            min-height: 80px;
+                            max-height: 900px;
+                            overflow-y: auto;
+                            resize: vertical;
+                        " data-nd-nesil="{st.session_state.get('nd_view_nesil', 0)}">
+                            {linkli_html}
+                        </div>
+                        """,
+                        unsafe_allow_html=True
+                    )
+
 
 
 elif st.session_state["aktif_ekran"] == "arama":
