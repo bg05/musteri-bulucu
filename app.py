@@ -4,7 +4,7 @@ import re
 import math
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from supabase import create_client, Client
+from supabase import create_client
 from google import genai
 import pandas as pd
 from datetime import datetime, timedelta
@@ -321,13 +321,18 @@ class _IkizBulutClient:
     def table(self, tablo_adi):
         return _IkizBulutSorgu(self._sb.table(tablo_adi), self._yr.table(tablo_adi))
 
+@st.cache_resource(show_spinner=False)
+def _supabase_istemcisi(url, key):
+    return create_client(url, key)
+
+
 def akilli_veritabani_baglan():
     import os
     yerel_zorla = st.session_state.get("aktif_db_modu") == "YEREL" or (os.environ.get("BULUS_CRM_YEREL") == "1")
     if yerel_zorla:
         return _YerelSQLiteClient("bulus_crm_yerel.db"), "YEREL"
     if SUPABASE_URL and SUPABASE_KEY:
-        sb_canli = create_client(SUPABASE_URL, SUPABASE_KEY)
+        sb_canli = _supabase_istemcisi(SUPABASE_URL, SUPABASE_KEY)
         return _IkizBulutClient(sb_canli, "bulus_crm_yerel.db"), "BULUT"
     return _YerelSQLiteClient("bulus_crm_yerel.db"), "YEREL"
 
@@ -350,6 +355,23 @@ GUVENLIK_SORUSU = "Dedenizin ismi nedir?"
 
 st.set_page_config(page_title="Buluş Otomasyon Fiyat Teklifi", layout="wide", page_icon="🏢")
 
+st.markdown("""
+<style>
+.block-container { max-width: 1400px; padding-top: 3.5rem; padding-bottom: 2rem; }
+h1, h2, h3, h4 { letter-spacing: -0.01em; }
+.stButton > button, .stDownloadButton > button, .stLinkButton > a {
+    border-radius: 8px; font-weight: 600; min-height: 2.5rem;
+    transition: border-color .15s, filter .15s;
+}
+.stButton > button:hover, .stDownloadButton > button:hover { filter: brightness(1.08); }
+.stButton > button:focus-visible { outline: 2px solid #38BDF8; outline-offset: 2px; }
+[data-testid="stExpander"] details { border-radius: 10px; }
+[data-testid="stTextInput"] input, [data-testid="stNumberInput"] input, textarea { border-radius: 8px; }
+section[data-testid="stSidebar"] { border-right: 1px solid rgba(148,163,184,.25); }
+#MainMenu, footer { visibility: hidden; }
+</style>
+""", unsafe_allow_html=True)
+
 # E imza alanı
 # MÜŞTERİ DİJİTAL ONAY VE EKRANDA İMZA SAYFASI (ŞİFRESİZ ERİŞİM)
 
@@ -360,19 +382,24 @@ if onay_kodu_param:
     import base64 as _b64_onay
     from supabase import create_client as _sb_client_onay
 
+    if not (SUPABASE_URL and SUPABASE_KEY):
+        st.error("Onay sayfası için bulut bağlantısı ayarlanmamış.")
+        st.stop()
     sb_musteri = _sb_client_onay(SUPABASE_URL, SUPABASE_KEY)
     res_tk_onay = sb_musteri.table("firmalar").select("*").eq("place_id", onay_kodu_param).execute()
-    if not res_tk_onay.data:
-        res_tk_onay = sb_musteri.table("firmalar").select("*").ilike("place_id", f"%{onay_kodu_param}%").execute()
-
-
-
     if not res_tk_onay.data:
         st.error("❌ Geçersiz veya süresi dolmuş teklif onay bağlantısı.")
         st.stop()
 
     kayit_satir = res_tk_onay.data[0]
-    paket_onay = _json_onay.loads(kayit_satir.get("notlar") or "{}")
+    try:
+        paket_onay = _json_onay.loads(kayit_satir.get("notlar") or "{}")
+    except ValueError:
+        paket_onay = None
+    # Yalnızca teklif kayıtları bu herkese açık sayfada gösterilebilir
+    if not isinstance(paket_onay, dict) or "kalemler" not in paket_onay:
+        st.error("❌ Geçersiz veya süresi dolmuş teklif onay bağlantısı.")
+        st.stop()
     p_sembol = (paket_onay.get("para_birimi") or "₺ TL").split()[0]
 
     def _p_fmt_m(s):
@@ -698,7 +725,8 @@ import base64 as _b64_giris
 import os as _os_giris
 
 
-def _buluttan_guvenlik_oku():
+@st.cache_data(ttl=60, show_spinner=False)
+def _buluttan_guvenlik_oku(db_modu=None):
     try:
         sb_g, _ = akilli_veritabani_baglan()
         res_g = sb_g.table("firmalar").select("notlar").eq("place_id", "sabit_guvenlik_ayarlari").execute()
@@ -712,7 +740,7 @@ def _buluttan_guvenlik_oku():
 
 
 
-GIRIS_SIFRESI, KILIT_PIN = _buluttan_guvenlik_oku()
+GIRIS_SIFRESI, KILIT_PIN = _buluttan_guvenlik_oku(st.session_state.get("aktif_db_modu"))
 
 _oturum_token = _hl_oturum.sha256(f"bulus_oturum_{GIRIS_SIFRESI}".encode()).hexdigest()[:16]
 _kilit_token = _hl_oturum.sha256(f"bulus_kilit_{KILIT_PIN}".encode()).hexdigest()[:16]
@@ -865,6 +893,7 @@ if not st.session_state["giris_yapildi"]:
                                 "notlar": f"{yeni_sifre_inp.strip()}|{KILIT_PIN}"
                             }
                             sb_g_kayit.table("firmalar").upsert([veri_guv], on_conflict="place_id").execute()
+                            _buluttan_guvenlik_oku.clear()
                             st.success("✅ Yeni giriş şifreniz buluta kaydedildi! Yukarıdan giriş yapabilirsiniz.")
     st.stop()
 
