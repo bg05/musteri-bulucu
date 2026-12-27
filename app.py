@@ -1,4 +1,8 @@
 import streamlit as st
+import hmac as _hmac
+import secrets as _rastgele
+import tempfile
+from pathlib import Path
 import requests
 import re
 import math
@@ -337,14 +341,17 @@ def akilli_veritabani_baglan():
     return _YerelSQLiteClient("bulus_crm_yerel.db"), "YEREL"
 
 
-try:
-    VARSAYILAN_GIRIS_SIFRESI = st.secrets.get("GIRIS_SIFRESI", "123456")
-    VARSAYILAN_KILIT_PIN = st.secrets.get("KILIT_PIN", "2580")
-    GUVENLIK_CEVABI = st.secrets.get("GUVENLIK_CEVABI", "kadir")
-except Exception:
-    VARSAYILAN_GIRIS_SIFRESI = "123456"
-    VARSAYILAN_KILIT_PIN = "2580"
-    GUVENLIK_CEVABI = "kadir"
+def _gizli_ayar(ad):
+    try:
+        return str(st.secrets.get(ad, "")).strip()
+    except Exception:
+        return ""
+
+
+VARSAYILAN_GIRIS_SIFRESI = _gizli_ayar("GIRIS_SIFRESI")
+VARSAYILAN_KILIT_PIN = _gizli_ayar("KILIT_PIN")
+# Cevap tanımlı değilse tahmin edilemez bir değer kullanılır (şifre sıfırlama kapalı kalır)
+GUVENLIK_CEVABI = _gizli_ayar("GUVENLIK_CEVABI") or _rastgele.token_hex(16)
 GUVENLIK_SORUSU = "Dedenizin ismi nedir?"
 
 
@@ -374,6 +381,113 @@ section[data-testid="stSidebar"] { border-right: 1px solid rgba(148,163,184,.25)
 
 # E imza alanı
 # MÜŞTERİ DİJİTAL ONAY VE EKRANDA İMZA SAYFASI (ŞİFRESİZ ERİŞİM)
+
+
+_IMZA_HTML = """<!doctype html><meta charset="utf-8">
+<style>
+body{margin:0;font-family:Segoe UI,sans-serif}
+canvas{width:100%;max-width:520px;height:auto;background:#fff;border:2px dashed #2563EB;border-radius:8px;touch-action:none;cursor:crosshair}
+button{margin:8px 8px 0 0;padding:10px 16px;border:0;border-radius:8px;color:#fff;font-weight:700;cursor:pointer;background:#475569}
+#ok{background:#2563EB} p{color:#EF4444;margin:8px 0 0;font-weight:600}
+</style>
+<canvas id="c" width="520" height="230"></canvas><br>
+<button id="sil">Temizle</button><button id="ok">Teklifi dijital olarak onaylıyorum</button><p id="m"></p>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),m=document.getElementById('m');
+let ciz=false,yol=0,son=null;
+const gonder=(type,d)=>window.parent.postMessage(Object.assign({isStreamlitMessage:true,type:type},d),'*');
+const nokta=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height];};
+c.onpointerdown=e=>{ciz=true;son=nokta(e);c.setPointerCapture(e.pointerId);};
+c.onpointermove=e=>{if(!ciz)return;const p=nokta(e);x.lineWidth=2.6;x.lineCap='round';x.strokeStyle='#0F172A';
+x.beginPath();x.moveTo(son[0],son[1]);x.lineTo(p[0],p[1]);x.stroke();yol+=Math.hypot(p[0]-son[0],p[1]-son[1]);son=p;};
+c.onpointerup=c.onpointercancel=()=>{ciz=false;};
+document.getElementById('sil').onclick=()=>{x.clearRect(0,0,c.width,c.height);yol=0;m.textContent='';};
+document.getElementById('ok').onclick=()=>{
+ if(yol<115){m.textContent='Lütfen imzanızın tamamını çizin.';return;}
+ m.textContent='';
+ gonder('streamlit:setComponentValue',{value:{resim:c.toDataURL('image/png'),an:Date.now()},dataType:'json'});};
+const boy=()=>gonder('streamlit:setFrameHeight',{height:document.body.scrollHeight+12});
+gonder('streamlit:componentReady',{apiVersion:1});window.onload=window.onresize=boy;boy();setTimeout(boy,300);
+</script>"""
+
+
+@st.cache_resource
+def _imza_bileseni():
+    klasor = Path(tempfile.mkdtemp(prefix="imza_"))
+    (klasor / "index.html").write_text(_IMZA_HTML, encoding="utf-8")
+    return components.declare_component("imza_alani", path=str(klasor))
+
+
+def _imza_gecerli_mi(veri):
+    return (isinstance(veri, str) and len(veri) < 600_000
+            and re.fullmatch(r"data:image/png;base64,[A-Za-z0-9+/]+={0,2}", veri) is not None)
+
+
+_NOT_HTML = r"""<!doctype html><meta charset="utf-8">
+<style>
+body{margin:0;font-family:Segoe UI,sans-serif}
+#bar{display:flex;justify-content:flex-end;align-items:center;gap:10px;height:34px}
+#durum{font-size:12px;color:#22C55E}
+#tam{width:32px;height:30px;border:1px solid #64748B;border-radius:6px;background:#334155;color:#fff;cursor:pointer;padding:5px}
+#ed{box-sizing:border-box;width:100%;height:220px;min-height:80px;overflow:auto;resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;border-radius:10px;border:1px solid #64748B;line-height:1.6;outline:none}
+#ed:focus{border-color:#2563EB}
+#ed:empty:before{content:attr(data-ph);opacity:.5}
+a{color:#2563EB;font-weight:700;text-decoration:underline;cursor:pointer}
+::highlight(ara){background:#FACC15;color:#111827}
+</style>
+<div id="bar"><span id="durum"></span><button id="tam" title="Tam ekran"></button></div>
+<div id="ed" contenteditable="plaintext-only" spellcheck="false" data-ph="Notunuzu veya linkinizi buraya yazın..."></div>
+<script>
+const ed=document.getElementById('ed'),tam=document.getElementById('tam'),durum=document.getElementById('durum');
+const BUYUT='<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
+const KUCULT='<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>';
+let yuklendi=false,buyuk=false,eskiBoy='220px',zaman=null,son='',ara='';
+const gonder=(type,d)=>window.parent.postMessage(Object.assign({isStreamlitMessage:true,type:type},d),'*');
+const boy=()=>gonder('streamlit:setFrameHeight',{height:ed.offsetHeight+44});
+const metin=()=>ed.innerText.replace(/\n$/,'');
+const kacir=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const linkle=t=>kacir(t).replace(/(https?:\/\/[^\s<]+|www\.[^\s<]+)/g,'<a href="#">$1</a>');
+function imlec(){const s=getSelection();if(!s.rangeCount||!ed.contains(s.anchorNode))return null;
+ const r=document.createRange();r.selectNodeContents(ed);r.setEnd(s.anchorNode,s.anchorOffset);return r.toString().length;}
+function imlecKoy(n){const w=document.createTreeWalker(ed,NodeFilter.SHOW_TEXT);let d;
+ while((d=w.nextNode())){if(n<=d.length){getSelection().collapse(d,n);return;}n-=d.length;}}
+function boya(){if(!window.Highlight||!CSS.highlights)return;CSS.highlights.delete('ara');if(!ara)return;
+ const w=document.createTreeWalker(ed,NodeFilter.SHOW_TEXT),h=new Highlight();let d;
+ while((d=w.nextNode())){const t=d.data.toLocaleLowerCase('tr');let i=t.indexOf(ara);
+  while(i>-1){const r=new Range();r.setStart(d,i);r.setEnd(d,i+ara.length);h.add(r);i=t.indexOf(ara,i+ara.length);}}
+ CSS.highlights.set('ara',h);}
+function yenile(){const n=imlec(),ust=ed.scrollTop,yeni=linkle(ed.textContent);
+ if(ed.innerHTML!==yeni){ed.innerHTML=yeni;if(n!==null)imlecKoy(n);ed.scrollTop=ust;}boya();}
+function kaydet(){clearTimeout(zaman);const t=metin();if(t===son)return;son=t;
+ gonder('streamlit:setComponentValue',{value:{metin:t,an:Date.now()},dataType:'json'});durum.textContent='✓ Kaydedildi';}
+let yaziyor=false;
+ed.addEventListener('compositionstart',()=>yaziyor=true);
+ed.addEventListener('compositionend',()=>yaziyor=false);
+ed.addEventListener('input',()=>{durum.textContent='Yazılıyor…';clearTimeout(zaman);
+ zaman=setTimeout(()=>{if(!yaziyor)yenile();kaydet();},900);});
+ed.addEventListener('blur',()=>{yenile();kaydet();});
+ed.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();
+ let u=a.textContent.trim().replace(/[.,;:!?)]+$/,'');if(!/^https?:/i.test(u))u='https://'+u;
+ window.open(u,'_blank','noopener,noreferrer');});
+function simge(){tam.innerHTML=buyuk?KUCULT:BUYUT;tam.title=buyuk?'Küçült':'Tam ekran';}
+tam.onmousedown=e=>e.preventDefault();
+tam.onclick=()=>{buyuk=!buyuk;if(buyuk){eskiBoy=ed.style.height||'220px';ed.style.height=(ed.offsetWidth*2)+'px';}
+ else ed.style.height=eskiBoy;simge();boy();};
+window.addEventListener('message',e=>{if(e.data.type!=='streamlit:render')return;const a=e.data.args;
+ Object.assign(ed.style,{fontFamily:a.font,fontSize:a.boyut+'px',fontWeight:a.kalin?'bold':'normal',color:a.yazi,caretColor:a.yazi,background:a.arka});
+ ara=(a.ara||'').toLocaleLowerCase('tr');
+ if(!yuklendi){yuklendi=true;ed.innerHTML=linkle(a.metin);son=metin();if(!a.metin)ed.focus();}
+ boya();boy();});
+new ResizeObserver(boy).observe(ed);
+simge();gonder('streamlit:componentReady',{apiVersion:1});
+</script>"""
+
+
+@st.cache_resource
+def _not_bileseni():
+    klasor = Path(tempfile.mkdtemp(prefix="not_"))
+    (klasor / "index.html").write_text(_NOT_HTML, encoding="utf-8")
+    return components.declare_component("not_duzenleyici", path=str(klasor))
 
 
 onay_kodu_param = re.sub(r"[^a-zA-Z0-9_-]", "", str(st.query_params.get("onay", "")))
@@ -468,255 +582,38 @@ if onay_kodu_param:
 
  
     onay_zaman_m = (datetime.utcnow() + timedelta(hours=3)).strftime("%d.%m.%Y %H:%M")
-    paket_json_js = _json_onay.dumps(paket_onay, ensure_ascii=False)
-    ntfy_url_js = ("https://ntfy." + f"sh/{NTFY_KANAL}") if NTFY_KANAL else ""
+    st.markdown("**🖊️ Aşağıdaki beyaz alana imzanızı çizin, ardından onaylayın.**")
+    imza = _imza_bileseni()(key=f"imza_{kayit_satir['id']}", default=None)
 
-    imza_tam_bilesen = f"""
-    <div style="font-family: 'Segoe UI', sans-serif; color: #E2E8F0;">
-        <div style="font-size: 14px; font-weight: 700; margin-bottom: 6px;">🖊️ 1. Adım: Aşağıdaki Beyaz Alana Parmağınızla veya Farenizle İmzanızı Çizin:</div>
-        <canvas id="imzaPad" width="520" height="230" style="background: #FFFFFF; border: 2px dashed #0284C7; border-radius: 8px; touch-action: none; cursor: crosshair; width: 100%; max-width: 420px; height: 155px; display: block;"></canvas>
-
-
-        <div style="margin-top: 10px; display: flex; gap: 10px; flex-wrap: wrap;">
-            <button type="button" onclick="temizleImza()" style="background: #475569; color: white; border: none; padding: 9px 14px; border-radius: 6px; cursor: pointer; font-weight: 600;">🗑️ İmzayı Sıfırla &amp; Yeniden Çiz</button>
-            <button type="button" onclick="imzayiMuhurle()" id="btnImzaAl" style="background: #0284C7; color: white; border: none; padding: 9px 16px; border-radius: 6px; cursor: pointer; font-weight: 700;">🔒 2. Adım: İmzayı Mühürle &amp; Kilitle</button>
-        </div>
-
-        <div id="imzaDurum" style="font-size: 13.5px; color: #38BDF8; margin-top: 8px; font-weight: 600; line-height: 1.4;"></div>
-
-        <div id="sadeImzaKutu" style="display: none; background: rgba(234, 179, 8, 0.16); border: 1px solid #EAB308; padding: 10px 12px; border-radius: 6px; margin-top: 10px; color: #FEF08A; font-size: 13px;">
-            <label style="cursor: pointer; display: flex; align-items: center; gap: 8px; font-weight: 600;">
-                <input type="checkbox" id="chkSadeOnay" style="width: 18px; height: 18px; cursor: pointer;" />
-                <span>⚠️ Çiziminiz tek hat / sade görünüyor. Bu çizimin şahsıma ait resmi imza olduğunu kabul ediyorum.</span>
-            </label>
-        </div>
-
-        <button type="button" id="btnOnaylaGonder" onclick="teklifiOnaylaGonder()" disabled style="
-            margin-top: 14px; width: 100%; padding: 12px; border: none; border-radius: 8px;
-            background: #334155; color: #94A3B8; font-size: 15px; font-weight: 800; cursor: not-allowed;
-        ">✅ 3. Adım: Teklifi Dijital Olarak Onaylıyorum</button>
-    </div>
-
-    <script>
-    const SB_URL = {SUPABASE_URL!r};
-    const SB_KEY = {SUPABASE_KEY!r};
-    const KAYIT_ID = {kayit_satir["id"]!r};
-    const ESKI_ADRES = {str(kayit_satir.get("adres", ""))!r};
-    const ONAY_ZAMAN = {onay_zaman_m!r};
-    const ONAYLAYAN_AD = {onaylayan_ad_inp.strip()!r};
-    const PAKET_OBJ = JSON.parse({paket_json_js!r});
-    const GENEL_TUTAR_STR = {_p_fmt_m(genel_t_m)!r};
-    const NTFY_URL = {ntfy_url_js!r};
-
-    const canvas = document.getElementById('imzaPad');
-    const ctx = canvas.getContext('2d');
-    ctx.strokeStyle = '#0F172A';
-    ctx.lineWidth = 2.6;
-    ctx.lineCap = 'round';
-
-    let ciziyor = false;
-    let muhurlendi = false;
-    let duzVeyaBasitMi = false;
-    let minX = 9999, maxX = -1, minY = 9999, maxY = -1;
-    let toplamYol = 0;
-    let sonX = null, sonY = null, oncekiAci = null;
-    let yonDegisimSayisi = 0;
-
-    function posAl(e) {{
-        const rect = canvas.getBoundingClientRect();
-        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-        return {{ x: (clientX - rect.left) * (canvas.width / rect.width), y: (clientY - rect.top) * (canvas.height / rect.height) }};
-    }}
-
-    function noktaKaydet(p, yeniBaslangic) {{
-        if (p.x < minX) minX = p.x;
-        if (p.x > maxX) maxX = p.x;
-        if (p.y < minY) minY = p.y;
-        if (p.y > maxY) maxY = p.y;
-        if (!yeniBaslangic && sonX !== null) {{
-            const dx = p.x - sonX;
-            const dy = p.y - sonY;
-            const mesafe = Math.hypot(dx, dy);
-            if (mesafe > 3) {{
-                toplamYol += mesafe;
-                const aci = Math.atan2(dy, dx);
-                if (oncekiAci !== null) {{
-                    let fark = Math.abs(aci - oncekiAci);
-                    if (fark > Math.PI) fark = 2 * Math.PI - fark;
-                    if (fark > 0.65) yonDegisimSayisi++;
-                }}
-                oncekiAci = aci;
-            }}
-        }} else {{
-            oncekiAci = null;
-        }}
-        sonX = p.x;
-        sonY = p.y;
-    }}
-
-
-    canvas.addEventListener('mousedown', (e) => {{
-        if (muhurlendi) return;
-        ciziyor = true;
-        const p = posAl(e);
-        noktaKaydet(p, true);
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-    }});
-    canvas.addEventListener('mousemove', (e) => {{
-        if (!ciziyor || muhurlendi) return;
-        const p = posAl(e);
-        noktaKaydet(p, false);
-        ctx.lineTo(p.x, p.y);
-        ctx.stroke();
-    }});
-    canvas.addEventListener('mouseup', () => {{ ciziyor = false; }});
-
-    canvas.addEventListener('touchstart', (e) => {{
-        e.preventDefault();
-        if (muhurlendi) return;
-        ciziyor = true;
-        const p = posAl(e);
-        noktaKaydet(p, true);
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-    }});
-    canvas.addEventListener('touchmove', (e) => {{
-        e.preventDefault();
-        if (!ciziyor || muhurlendi) return;
-        const p = posAl(e);
-        noktaKaydet(p, false);
-        ctx.lineTo(p.x, p.y);
-        ctx.stroke();
-    }});
-    canvas.addEventListener('touchend', () => {{ ciziyor = false; }});
-
-    function onayButonDurum(aktif) {{
-        const b = document.getElementById('btnOnaylaGonder');
-        b.disabled = !aktif;
-        b.style.background = aktif ? '#EF4444' : '#334155';
-        b.style.color = aktif ? '#FFFFFF' : '#94A3B8';
-        b.style.cursor = aktif ? 'pointer' : 'not-allowed';
-    }}
-
-    function temizleImza() {{
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ciziyor = false;
-        muhurlendi = false;
-        duzVeyaBasitMi = false;
-        minX = 9999; maxX = -1; minY = 9999; maxY = -1;
-        toplamYol = 0; sonX = null; sonY = null; oncekiAci = null; yonDegisimSayisi = 0;
-        canvas.style.border = '2px dashed #0284C7';
-        canvas.style.background = '#FFFFFF';
-        canvas.style.cursor = 'crosshair';
-        const btn = document.getElementById('btnImzaAl');
-        btn.disabled = false;
-        btn.style.background = '#0284C7';
-        btn.innerText = '🔒 2. Adım: İmzayı Mühürle & Kilitle';
-        document.getElementById('sadeImzaKutu').style.display = 'none';
-        document.getElementById('chkSadeOnay').checked = false;
-        onayButonDurum(false);
-        document.getElementById('imzaDurum').style.color = '#FACC15';
-        document.getElementById('imzaDurum').innerText = '🗑️ İmza alanı temizlendi. Onay butonu devre dışı bırakıldı.';
-    }}
-
-    function imzayiMuhurle() {{
-        const genislik = maxX - minX;
-        const yukseklik = maxY - minY;
-        if (maxX < 0 || toplamYol < 115 || (genislik < 65 && yukseklik < 35) || yonDegisimSayisi < 2) {{
-            document.getElementById('imzaDurum').style.color = '#F87171';
-            document.getElementById('imzaDurum').innerText = '⛔ Geçersiz imza! Nokta, kısa çizgi veya kıvrımsız düz çizgiler kabul edilmez. Lütfen gerçek imzanızı çizin.';
-            return;
-        }}
-        duzVeyaBasitMi = (yonDegisimSayisi < 5 || yukseklik < 22 || genislik < 45);
-
-        
-        muhurlendi = true;
-        canvas.style.border = duzVeyaBasitMi ? '2px solid #EAB308' : '2px solid #16A34A';
-        canvas.style.background = duzVeyaBasitMi ? '#FEFCE8' : '#F0FDF4';
-        canvas.style.cursor = 'not-allowed';
-        const btn = document.getElementById('btnImzaAl');
-        btn.disabled = true;
-        btn.style.background = '#16A34A';
-        btn.innerText = '✅ İmza Mühürlendi (Kilitli)';
-        onayButonDurum(true);
-
-        if (duzVeyaBasitMi) {{
-            document.getElementById('sadeImzaKutu').style.display = 'block';
-            document.getElementById('imzaDurum').style.color = '#FACC15';
-            document.getElementById('imzaDurum').innerText = '⚠️ Çiziminiz tek hatlı / sade görünüyor. Lütfen aşağıdaki onay kutusunu işaretleyip Onayla butonuna basın.';
-        }} else {{
-            document.getElementById('sadeImzaKutu').style.display = 'none';
-            document.getElementById('imzaDurum').style.color = '#4ADE80';
-            document.getElementById('imzaDurum').innerText = '🔒 İmzanız mühürlendi ve kilitlendi! Şimdi aşağıdaki kırmızı Onayla butonuna basabilirsiniz.';
-        }}
-    }}
-
-    async function teklifiOnaylaGonder() {{
-        if (!muhurlendi) {{
-            alert('Lütfen önce imzanızı çizip Mühürle butonuna basın.');
-            return;
-        }}
-        if (!ONAYLAYAN_AD || ONAYLAYAN_AD.trim().length < 2) {{
-            alert('Lütfen üstteki kutuya Adınızı Soyadınızı ve Ünvanınızı yazın.');
-            return;
-        }}
-        if (duzVeyaBasitMi && !document.getElementById('chkSadeOnay').checked) {{
-            alert('Lütfen sarı kutudaki "Bu çizimin şahsıma ait resmi imza olduğunu kabul ediyorum" onay kutusunu işaretleyin.');
-            return;
-        }}
-        const btnGonder = document.getElementById('btnOnaylaGonder');
-        btnGonder.disabled = true;
-        btnGonder.innerText = '⏳ Dijital Onay Kaydediliyor...';
-
-        PAKET_OBJ.dijital_onay_durumu = 'ONAYLANDI';
-        PAKET_OBJ.dijital_onay_tarihi = ONAY_ZAMAN;
-        PAKET_OBJ.dijital_onaylayan = ONAYLAYAN_AD.trim();
-        PAKET_OBJ.dijital_imza_b64 = canvas.toDataURL('image/png');
-
-        const yeniAdres = ('✅ ONAYLANDI (' + ONAY_ZAMAN + ') | ' + ESKI_ADRES).substring(0, 180);
-
-        try {{
-            const resp = await fetch(SB_URL + '/rest/v1/firmalar?id=eq.' + KAYIT_ID, {{
-                method: 'PATCH',
-                headers: {{
-                    'apikey': SB_KEY,
-                    'Authorization': 'Bearer ' + SB_KEY,
-                    'Content-Type': 'application/json',
-                    'Prefer': 'return=minimal'
-                }},
-                body: JSON.stringify({{
-                    adres: yeniAdres,
-                    notlar: JSON.stringify(PAKET_OBJ)
-                }})
-            }});
-            if (resp.ok) {{
-                if (NTFY_URL) {{
-                    try {{
-                        await fetch(NTFY_URL, {{
-                            method: 'POST',
-                            body: '✅ TEKLİF ONAYLANDI: ' + (PAKET_OBJ.firma_adi || '') + ' (' + ONAYLAYAN_AD.trim() + ') - Tutar: ' + GENEL_TUTAR_STR
-                        }});
-                    }} catch (e) {{}}
-                }}
-                document.getElementById('imzaDurum').style.color = '#4ADE80';
-                document.getElementById('imzaDurum').innerText = '🎉 Teklif başarıyla onaylandı! Sayfa yenileniyor...';
-                setTimeout(() => {{ window.parent.location.reload(); }}, 900);
-            }} else {{
-                btnGonder.disabled = false;
-                btnGonder.innerText = '✅ 3. Adım: Teklifi Dijital Olarak Onaylıyorum';
-                alert('Kayıt sırasında bağlantı hatası oluştu, lütfen tekrar deneyin.');
-            }}
-        }} catch (err) {{
-            btnGonder.disabled = false;
-            btnGonder.innerText = '✅ 3. Adım: Teklifi Dijital Olarak Onaylıyorum';
-            alert('Bağlantı hatası: ' + err);
-        }}
-    }}
-    </script>
-    """
-    components.html(imza_tam_bilesen, height=510)
+    if imza:
+        ad = onaylayan_ad_inp.strip()
+        if len(ad) < 2:
+            st.warning("Lütfen üstteki kutuya adınızı soyadınızı yazın, sonra tekrar onaylayın.")
+        elif not _imza_gecerli_mi(imza.get("resim")):
+            st.error("İmza okunamadı. Temizleyip yeniden çizin.")
+        else:
+            paket_onay.update({
+                "dijital_onay_durumu": "ONAYLANDI",
+                "dijital_onay_tarihi": onay_zaman_m,
+                "dijital_onaylayan": ad[:120],
+                "dijital_imza_b64": imza["resim"],
+            })
+            yeni_adres = f"✅ ONAYLANDI ({onay_zaman_m}) | {kayit_satir.get('adres') or ''}"[:180]
+            try:
+                sb_musteri.table("firmalar").update({
+                    "adres": yeni_adres,
+                    "notlar": _json_onay.dumps(paket_onay, ensure_ascii=False),
+                }).eq("id", kayit_satir["id"]).execute()
+            except Exception:
+                st.error("Onay kaydedilemedi. Lütfen biraz sonra tekrar deneyin.")
+                st.stop()
+            if NTFY_KANAL:
+                try:
+                    mesaj = f"✅ TEKLİF ONAYLANDI: {paket_onay.get('firma_adi', '')} ({ad}) - Tutar: {_p_fmt_m(genel_t_m)}"
+                    requests.post(f"https://ntfy.sh/{NTFY_KANAL}", data=mesaj.encode("utf-8"), timeout=5)
+                except requests.RequestException:
+                    pass
+            st.rerun()
 
     st.stop()
 
@@ -742,8 +639,24 @@ def _buluttan_guvenlik_oku(db_modu=None):
 
 GIRIS_SIFRESI, KILIT_PIN = _buluttan_guvenlik_oku(st.session_state.get("aktif_db_modu"))
 
-_oturum_token = _hl_oturum.sha256(f"bulus_oturum_{GIRIS_SIFRESI}".encode()).hexdigest()[:16]
-_kilit_token = _hl_oturum.sha256(f"bulus_kilit_{KILIT_PIN}".encode()).hexdigest()[:16]
+if not GIRIS_SIFRESI or not KILIT_PIN:
+    st.error("Güvenlik ayarı eksik: Secrets bölümüne GIRIS_SIFRESI ve KILIT_PIN ekleyin.")
+    st.stop()
+
+
+@st.cache_resource
+def _sunucu_anahtari():
+    return _gizli_ayar("OTURUM_ANAHTARI") or SUPABASE_KEY or _rastgele.token_hex(32)
+
+
+def _token_uret(tur, deger):
+    bugun = (datetime.utcnow() + timedelta(hours=3)).strftime("%Y-%m-%d")
+    veri = f"{tur}|{deger}|{bugun}".encode()
+    return _hmac.new(_sunucu_anahtari().encode(), veri, _hl_oturum.sha256).hexdigest()[:32]
+
+
+_oturum_token = _token_uret("oturum", GIRIS_SIFRESI)
+_kilit_token = _token_uret("kilit", KILIT_PIN)
 
 if "giris_yapildi" not in st.session_state:
     st.session_state["giris_yapildi"] = (st.query_params.get("oturum") == _oturum_token)
@@ -3270,139 +3183,53 @@ if st.session_state["aktif_ekran"] == "home":
             font_secenekleri = ["Segoe UI, sans-serif", "Arial, sans-serif", "Georgia, serif", "Courier New, monospace", "Tahoma, sans-serif", "Verdana, sans-serif"]
             font_idx = font_secenekleri.index(varsayilan_font) if varsayilan_font in font_secenekleri else 0
 
-            duzenleme_key = f"nd_duzenle_modu_{sk_id}"
-            if duzenleme_key not in st.session_state:
-                st.session_state[duzenleme_key] = (not bool(temiz_defter_metni.strip()))
-
-            ust_ic_c1, ust_ic_c2, ust_ic_c3 = st.columns((4.4, 1.0, 1.1))
+            ust_ic_c1, ust_ic_c3 = st.columns((5.4, 1.1))
             ust_ic_c1.markdown(f"**{sekme_basliklari[secili_tab_idx]}**")
-
-            with ust_ic_c2:
-                if not st.session_state[duzenleme_key]:
-                    if st.button("✏️ Düzenle", key=f"btn_nd_duzenle_{sk_id}", use_container_width=True):
-                        st.session_state["nd_panel_acik"] = True
-                        st.session_state[duzenleme_key] = True
-                        st.rerun()
-
             with ust_ic_c3:
                 if len(not_sekmeleri) > 1:
                     if st.button("❌ Sekmeyi Sil", key=f"btn_sil_sk_{sk_id}", use_container_width=True):
                         st.session_state["nd_panel_acik"] = True
                         hedef_pid = not_sekmeleri[secili_tab_idx + 1].get("place_id") if secili_tab_idx + 1 < len(not_sekmeleri) else not_sekmeleri[secili_tab_idx - 1].get("place_id")
                         not_defteri_sil_onay(sk_id, sekme_basliklari[secili_tab_idx], hedef_pid)
-            if st.session_state[duzenleme_key]:
-                st_c1, st_c2, st_c3, st_c4, st_c5 = st.columns((2.2, 1.3, 1.2, 1.1, 1.1))
-                sec_font = st_c1.selectbox("🔤 Font Çeşidi:", font_secenekleri, index=font_idx, key=f"nd_font_{sk_id}")
-                sec_boyut = st_c2.number_input("📏 Boyut (px):", min_value=12, max_value=32, value=varsayilan_boyut, step=1, key=f"nd_boyut_{sk_id}")
-                sec_kalin = st_c3.checkbox("🅱️ Kalın Yazı", value=varsayilan_kalin, key=f"nd_kalin_{sk_id}")
-                sec_yazi_renk = st_c4.color_picker("🎨 Yazı Rengi:", value=varsayilan_yazi_renk, key=f"nd_yazi_renk_{sk_id}")
-                sec_arka_renk = st_c5.color_picker("🖍️ Arka Plan:", value=varsayilan_arka_renk, key=f"nd_arka_renk_{sk_id}")
 
-                yazma_kalinlik = "bold" if sec_kalin else "normal"
-                st.markdown(
-                    f"""
-                    <style>
-                    textarea[aria-label="Ana Sayfa Not Alanı {sk_id}"] {{
-                        resize: vertical !important;
-                        min-height: 80px !important;
+            st_c1, st_c2, st_c3, st_c4, st_c5 = st.columns((2.2, 1.3, 1.2, 1.1, 1.1))
+            sec_font = st_c1.selectbox("🔤 Font Çeşidi:", font_secenekleri, index=font_idx, key=f"nd_font_{sk_id}")
+            sec_boyut = st_c2.number_input("📏 Boyut (px):", min_value=12, max_value=32, value=min(32, max(12, varsayilan_boyut)), step=1, key=f"nd_boyut_{sk_id}")
+            sec_kalin = st_c3.checkbox("🅱️ Kalın Yazı", value=varsayilan_kalin, key=f"nd_kalin_{sk_id}")
+            sec_yazi_renk = st_c4.color_picker("🎨 Yazı Rengi:", value=varsayilan_yazi_renk, key=f"nd_yazi_renk_{sk_id}")
+            sec_arka_renk = st_c5.color_picker("🖍️ Arka Plan:", value=varsayilan_arka_renk, key=f"nd_arka_renk_{sk_id}")
+            stil = f"[DEFTER_STIL:{sec_font}|{sec_boyut}|{sec_kalin}|{sec_yazi_renk}|{sec_arka_renk}]\n"
 
-                        background-color: {sec_arka_renk} !important;
-                        color: {sec_yazi_renk} !important;
-                        caret-color: {sec_yazi_renk} !important;
-                        font-family: {sec_font} !important;
-                        font-size: {sec_boyut}px !important;
-                        font-weight: {yazma_kalinlik} !important;
-                        line-height: 1.6 !important;
-                        border-radius: 10px !important;
-                        padding: 16px !important;
-                    }}
-                    </style>
-                    """,
-                    unsafe_allow_html=True
-                )
-
-                girilen_defter_notu = st.text_area(
-                    f"Ana Sayfa Not Alanı {sk_id}",
-                    value=temiz_defter_metni,
-                    height=80,
-                    label_visibility="collapsed",
-                    placeholder="Buraya notlarınızı ve tıklanabilir linklerinizi (örn: https://google.com) yazın..."
-                )
-
-                btn_k1, btn_k2 = st.columns((4, 1))
-                if btn_k1.button("💾 Kaydet ve Görünüme Dön", type="primary", use_container_width=True, key=f"btn_nd_kaydet_{sk_id}"):
-                    stil_etiketi = f"[DEFTER_STIL:{sec_font}|{sec_boyut}|{sec_kalin}|{sec_yazi_renk}|{sec_arka_renk}]\n"
-                    yeni_tam_icerik = stil_etiketi + girilen_defter_notu
-                    veri_nd = {
-                        "place_id": sk_place_id,
-                        "firma_adi": "SABİT - NOT SEKMESİ",
-                        "kategori_basligi": aktif_sk.get("kategori_basligi") or "Sabit",
-                        "bolge": "Sabit",
-                        "il": "Sabit",
-                        "ilce": "Sabit",
-                        "alt_klasor": "Sabit",
-                        "telefon": "Yok",
-                        "email": "Yok",
-                        "adres": "Sabit",
-                        "web_sitesi": "",
-                        "enlem": None,
-                        "boylam": None,
-                        "durum": "SabitKonum",
-                        "notlar": yeni_tam_icerik
-                    }
-                    supabase.table("firmalar").upsert([veri_nd], on_conflict="place_id").execute()
+            def nd_kaydet(metin, stil_etiketi, pid=sk_place_id, baslik=aktif_sk.get("kategori_basligi") or "Sabit"):
+                try:
+                    supabase.table("firmalar").upsert([{
+                        "place_id": pid, "firma_adi": "SABİT - NOT SEKMESİ", "kategori_basligi": baslik,
+                        "bolge": "Sabit", "il": "Sabit", "ilce": "Sabit", "alt_klasor": "Sabit",
+                        "telefon": "Yok", "email": "Yok", "adres": "Sabit", "web_sitesi": "",
+                        "enlem": None, "boylam": None, "durum": "SabitKonum",
+                        "notlar": stil_etiketi + metin
+                    }], on_conflict="place_id").execute()
                     st.cache_data.clear()
+                except Exception:
+                    st.toast("⚠️ Not kaydedilemedi. Metni kopyalayıp bağlantınızı kontrol edin.")
+
+            editor_key = f"nd_editor_{sk_id}"
+
+            def nd_yazi_degisti(anahtar=editor_key, kaydet=nd_kaydet, sid=sk_id, eski_stil=stil):
+                veri = st.session_state.get(anahtar)
+                if veri:
+                    kaydet(veri["metin"], eski_stil)
                     st.session_state["nd_panel_acik"] = True
-                    st.session_state["nd_aktif_place_id"] = sk_place_id
-                    st.session_state[duzenleme_key] = False
-                    st.rerun()
 
-                if temiz_defter_metni.strip():
-                    if btn_k2.button("✖️ İptal", use_container_width=True, key=f"btn_nd_iptal_{sk_id}"):
-                        st.session_state["nd_panel_acik"] = True
-                        st.session_state[duzenleme_key] = False
-                        st.rerun()
-            else:
-                kacirilmis_metin = temiz_defter_metni.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                linkli_html = re.sub(
-                    r"(https?://[^\s<]+|www\.[^\s<]+)",
-                    lambda m: f'<a href="{m.group(0) if m.group(0).startswith("http") else "http://" + m.group(0)}" target="_blank" style="color: #2563eb; text-decoration: underline; font-weight: bold;">{m.group(0)}</a>',
-                    kacirilmis_metin
-                ).replace("\n", "<br>")
+            # Yalnızca stil değiştiyse de otomatik kaydet
+            if stil_eslesme and stil != ham_defter_verisi[:len(stil)]:
+                nd_kaydet(temiz_defter_metni, stil)
 
-                if arama_kelimesi:
-                    linkli_html = re.sub(
-                        f"({re.escape(arama_kelimesi)})",
-                        r"<mark style='background-color: #FACC15; color: #111827; padding: 1px 4px; border-radius: 3px;'>\1</mark>",
-                        linkli_html,
-                        flags=re.IGNORECASE
-                    )
-
-                kalinlik_css = "bold" if varsayilan_kalin else "normal"
-                st.markdown(
-                    f"""
-                    <div class="nd-okuma-kutusu" style="
-                        background-color: {varsayilan_arka_renk};
-                        color: {varsayilan_yazi_renk};
-                        font-family: {varsayilan_font};
-                        font-size: {varsayilan_boyut}px;
-                        font-weight: {kalinlik_css};
-                        padding: 18px 20px;
-                        border-radius: 10px;
-                        border: 1px solid rgba(255,255,255,0.15);
-                        line-height: 1.6;
-                        word-wrap: break-word;
-                        height: 80px;
-                        min-height: 80px;
-                        max-height: 900px;
-                        overflow-y: auto;
-                        resize: vertical;
-                    ">
-                        {linkli_html}
-                    </div>
-                    """,
-                    unsafe_allow_html=True
-                )
+            _not_bileseni()(
+                metin=temiz_defter_metni, font=sec_font, boyut=int(sec_boyut), kalin=bool(sec_kalin),
+                yazi=sec_yazi_renk, arka=sec_arka_renk, ara=arama_kelimesi,
+                key=editor_key, on_change=nd_yazi_degisti, default=None
+            )
 
     # Çekmece kapatılınca seçili notu sıfırlayan gizli buton
     def nd_secimi_sifirla():
