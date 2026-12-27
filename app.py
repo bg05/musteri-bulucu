@@ -426,16 +426,33 @@ def _imza_gecerli_mi(veri):
 _NOT_HTML = r"""<!doctype html><meta charset="utf-8">
 <style>
 body{margin:0;font-family:Segoe UI,sans-serif}
-#bar{display:flex;justify-content:flex-end;align-items:center;gap:10px;height:34px}
+#bar{display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-height:34px;margin-bottom:2px}
+#durum{margin-left:auto;margin-right:6px}
+#panel{display:none;align-items:center;flex-wrap:wrap;gap:4px}
+#panel.acik{display:flex}
+.k{box-sizing:border-box;position:relative;min-width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #64748B;border-radius:6px;background:#334155;color:#fff;cursor:pointer;font-size:13px;padding:0 6px}
+.k.secili{background:#2563EB;border-color:#2563EB}
+.k input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+select.k{width:96px;font-size:12px}
 #durum{font-size:12px;color:#22C55E}
-#tam{width:32px;height:30px;border:1px solid #64748B;border-radius:6px;background:#334155;color:#fff;cursor:pointer;padding:5px}
+#tam{width:28px;padding:5px}
 #ed{box-sizing:border-box;width:100%;height:220px;min-height:80px;overflow:auto;resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;border-radius:10px;border:1px solid #64748B;line-height:1.6;outline:none}
 #ed:focus{border-color:#2563EB}
 #ed:empty:before{content:attr(data-ph);opacity:.5}
 a{color:#2563EB;font-weight:700;text-decoration:underline;cursor:pointer}
 ::highlight(ara){background:#FACC15;color:#111827}
 </style>
-<div id="bar"><span id="durum"></span><button id="tam" title="Tam ekran"></button></div>
+<div id="bar"><button class="k" id="ayar" title="Yazı ayarları">⚙️</button>
+<div id="panel">
+<select class="k" id="font" title="Yazı tipi"></select>
+<button class="k" id="kucult" title="Yazıyı küçült">A−</button>
+<button class="k" id="buyult" title="Yazıyı büyüt">A+</button>
+<button class="k" id="kalin" title="Kalın yazı"><b>B</b></button>
+<label class="k" title="Yazı rengi"><b id="yaziS" style="border-bottom:4px solid">A</b><input type="color" id="yazi"></label>
+<label class="k" title="Arka plan rengi"><span id="arkaS" style="width:15px;height:15px;border-radius:3px;border:1px solid #fff"></span><input type="color" id="arka"></label>
+<button class="k" id="sil" title="Notu sil">🗑️</button>
+</div>
+<span id="durum"></span><button class="k" id="tam" title="Tam ekran"></button></div>
 <div id="ed" contenteditable="plaintext-only" spellcheck="false" data-ph="Notunuzu veya linkinizi buraya yazın..."></div>
 <script>
 const ed=document.getElementById('ed'),tam=document.getElementById('tam'),durum=document.getElementById('durum');
@@ -443,7 +460,14 @@ const BUYUT='<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" str
 const KUCULT='<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>';
 let yuklendi=false,buyuk=false,eskiBoy='220px',zaman=null,son='',ara='';
 const gonder=(type,d)=>window.parent.postMessage(Object.assign({isStreamlitMessage:true,type:type},d),'*');
-const boy=()=>gonder('streamlit:setFrameHeight',{height:ed.offsetHeight+44});
+const $=id=>document.getElementById(id);
+const boy=()=>gonder('streamlit:setFrameHeight',{height:ed.offsetHeight+$('bar').offsetHeight+12});
+let stil=null;
+const FONTLAR=["Segoe UI, sans-serif","Arial, sans-serif","Georgia, serif","Courier New, monospace","Tahoma, sans-serif","Verdana, sans-serif"];
+FONTLAR.forEach(f=>$('font').add(new Option(f.split(',')[0],f)));
+function uygula(){Object.assign(ed.style,{fontFamily:stil.font,fontSize:stil.boyut+'px',fontWeight:stil.kalin?'bold':'normal',color:stil.yazi,caretColor:stil.yazi,background:stil.arka});
+ $('font').value=stil.font;$('yazi').value=stil.yazi;$('arka').value=stil.arka;
+ $('yaziS').style.borderColor=stil.yazi;$('arkaS').style.background=stil.arka;$('kalin').classList.toggle('secili',stil.kalin);}
 const metin=()=>ed.innerText.replace(/\n$/,'');
 const kacir=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const linkle=t=>kacir(t).replace(/(https?:\/\/[^\s<]+|www\.[^\s<]+)/g,'<a href="#">$1</a>');
@@ -458,8 +482,23 @@ function boya(){if(!window.Highlight||!CSS.highlights)return;CSS.highlights.dele
  CSS.highlights.set('ara',h);}
 function yenile(){const n=imlec(),ust=ed.scrollTop,yeni=linkle(ed.textContent);
  if(ed.innerHTML!==yeni){ed.innerHTML=yeni;if(n!==null)imlecKoy(n);ed.scrollTop=ust;}boya();}
-function kaydet(){clearTimeout(zaman);const t=metin();if(t===son)return;son=t;
- gonder('streamlit:setComponentValue',{value:{metin:t,an:Date.now()},dataType:'json'});durum.textContent='✓ Kaydedildi';}
+function paket(ek){return Object.assign({metin:metin(),an:Date.now()},stil,ek||{});}
+const imza=()=>JSON.stringify([metin(),stil]);
+function yolla(ek){son=imza();gonder('streamlit:setComponentValue',{value:paket(ek),dataType:'json'});}
+function kaydet(){clearTimeout(zaman);if(!stil||imza()===son)return;yolla();durum.textContent='✓ Kaydedildi';}
+function panelAc(ac){$('panel').classList.toggle('acik',ac);$('ayar').classList.toggle('secili',ac);boy();}
+$('ayar').onclick=()=>panelAc(!$('panel').classList.contains('acik'));
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#bar'))panelAc(false);});
+const disari=()=>panelAc(false);
+window.parent.document.addEventListener('pointerdown',disari);
+window.addEventListener('pagehide',()=>window.parent.document.removeEventListener('pointerdown',disari));
+function degistir(k,v){stil[k]=v;uygula();kaydet();boy();}
+$('font').onchange=e=>degistir('font',e.target.value);
+$('kucult').onclick=()=>degistir('boyut',Math.max(12,stil.boyut-1));
+$('buyult').onclick=()=>degistir('boyut',Math.min(32,stil.boyut+1));
+$('kalin').onclick=()=>degistir('kalin',!stil.kalin);
+['yazi','arka'].forEach(k=>{$(k).oninput=e=>{stil[k]=e.target.value;uygula();};$(k).onchange=e=>degistir(k,e.target.value);});
+$('sil').onclick=()=>{clearTimeout(zaman);panelAc(false);yolla({sil:true});};
 let yaziyor=false;
 ed.addEventListener('compositionstart',()=>yaziyor=true);
 ed.addEventListener('compositionend',()=>yaziyor=false);
@@ -474,11 +513,10 @@ tam.onmousedown=e=>e.preventDefault();
 tam.onclick=()=>{buyuk=!buyuk;if(buyuk){eskiBoy=ed.style.height||'220px';ed.style.height=(ed.offsetWidth*2)+'px';}
  else ed.style.height=eskiBoy;simge();boy();};
 window.addEventListener('message',e=>{if(e.data.type!=='streamlit:render')return;const a=e.data.args;
- Object.assign(ed.style,{fontFamily:a.font,fontSize:a.boyut+'px',fontWeight:a.kalin?'bold':'normal',color:a.yazi,caretColor:a.yazi,background:a.arka});
  ara=(a.ara||'').toLocaleLowerCase('tr');
- if(!yuklendi){yuklendi=true;ed.innerHTML=linkle(a.metin);son=metin();if(!a.metin)ed.focus();}
+ if(!yuklendi){yuklendi=true;stil={font:a.font,boyut:a.boyut,kalin:a.kalin,yazi:a.yazi,arka:a.arka};uygula();$('sil').hidden=!a.silinebilir;ed.innerHTML=linkle(a.metin);son=imza();if(!a.metin)ed.focus();}
  boya();boy();});
-new ResizeObserver(boy).observe(ed);
+new ResizeObserver(boy).observe(ed);new ResizeObserver(boy).observe($('bar'));
 simge();gonder('streamlit:componentReady',{apiVersion:1});
 </script>"""
 
@@ -3183,22 +3221,10 @@ if st.session_state["aktif_ekran"] == "home":
             font_secenekleri = ["Segoe UI, sans-serif", "Arial, sans-serif", "Georgia, serif", "Courier New, monospace", "Tahoma, sans-serif", "Verdana, sans-serif"]
             font_idx = font_secenekleri.index(varsayilan_font) if varsayilan_font in font_secenekleri else 0
 
-            ust_ic_c1, ust_ic_c3 = st.columns((5.4, 1.1))
-            ust_ic_c1.markdown(f"**{sekme_basliklari[secili_tab_idx]}**")
-            with ust_ic_c3:
-                if len(not_sekmeleri) > 1:
-                    if st.button("❌ Sekmeyi Sil", key=f"btn_sil_sk_{sk_id}", use_container_width=True):
-                        st.session_state["nd_panel_acik"] = True
-                        hedef_pid = not_sekmeleri[secili_tab_idx + 1].get("place_id") if secili_tab_idx + 1 < len(not_sekmeleri) else not_sekmeleri[secili_tab_idx - 1].get("place_id")
-                        not_defteri_sil_onay(sk_id, sekme_basliklari[secili_tab_idx], hedef_pid)
-
-            st_c1, st_c2, st_c3, st_c4, st_c5 = st.columns((2.2, 1.3, 1.2, 1.1, 1.1))
-            sec_font = st_c1.selectbox("🔤 Font Çeşidi:", font_secenekleri, index=font_idx, key=f"nd_font_{sk_id}")
-            sec_boyut = st_c2.number_input("📏 Boyut (px):", min_value=12, max_value=32, value=min(32, max(12, varsayilan_boyut)), step=1, key=f"nd_boyut_{sk_id}")
-            sec_kalin = st_c3.checkbox("🅱️ Kalın Yazı", value=varsayilan_kalin, key=f"nd_kalin_{sk_id}")
-            sec_yazi_renk = st_c4.color_picker("🎨 Yazı Rengi:", value=varsayilan_yazi_renk, key=f"nd_yazi_renk_{sk_id}")
-            sec_arka_renk = st_c5.color_picker("🖍️ Arka Plan:", value=varsayilan_arka_renk, key=f"nd_arka_renk_{sk_id}")
-            stil = f"[DEFTER_STIL:{sec_font}|{sec_boyut}|{sec_kalin}|{sec_yazi_renk}|{sec_arka_renk}]\n"
+            st.markdown(f"**{sekme_basliklari[secili_tab_idx]}**")
+            if st.session_state.pop("nd_sil_istek", None) == sk_id and len(not_sekmeleri) > 1:
+                hedef_pid = not_sekmeleri[secili_tab_idx + 1].get("place_id") if secili_tab_idx + 1 < len(not_sekmeleri) else not_sekmeleri[secili_tab_idx - 1].get("place_id")
+                not_defteri_sil_onay(sk_id, sekme_basliklari[secili_tab_idx], hedef_pid)
 
             def nd_kaydet(metin, stil_etiketi, pid=sk_place_id, baslik=aktif_sk.get("kategori_basligi") or "Sabit"):
                 try:
@@ -3215,19 +3241,24 @@ if st.session_state["aktif_ekran"] == "home":
 
             editor_key = f"nd_editor_{sk_id}"
 
-            def nd_yazi_degisti(anahtar=editor_key, kaydet=nd_kaydet, sid=sk_id, eski_stil=stil):
+            def nd_yazi_degisti(anahtar=editor_key, kaydet=nd_kaydet, sid=sk_id, fontlar=font_secenekleri):
                 veri = st.session_state.get(anahtar)
-                if veri:
-                    kaydet(veri["metin"], eski_stil)
-                    st.session_state["nd_panel_acik"] = True
-
-            # Yalnızca stil değiştiyse de otomatik kaydet
-            if stil_eslesme and stil != ham_defter_verisi[:len(stil)]:
-                nd_kaydet(temiz_defter_metni, stil)
+                if not veri:
+                    return
+                renk = lambda r, v: r if re.fullmatch(r"#[0-9a-fA-F]{6}", str(r)) else v
+                font = veri.get("font") if veri.get("font") in fontlar else fontlar[0]
+                boyut = min(32, max(12, int(veri.get("boyut", 16))))
+                etiket = f"[DEFTER_STIL:{font}|{boyut}|{bool(veri.get('kalin'))}|{renk(veri.get('yazi'), '#111827')}|{renk(veri.get('arka'), '#FEF9C3')}]\n"
+                kaydet(veri["metin"], etiket)
+                st.session_state["nd_panel_acik"] = True
+                if veri.get("sil"):
+                    st.session_state["nd_sil_istek"] = sid
 
             _not_bileseni()(
-                metin=temiz_defter_metni, font=sec_font, boyut=int(sec_boyut), kalin=bool(sec_kalin),
-                yazi=sec_yazi_renk, arka=sec_arka_renk, ara=arama_kelimesi,
+                metin=temiz_defter_metni, font=font_secenekleri[font_idx],
+                boyut=min(32, max(12, varsayilan_boyut)), kalin=varsayilan_kalin,
+                yazi=varsayilan_yazi_renk, arka=varsayilan_arka_renk, ara=arama_kelimesi,
+                silinebilir=len(not_sekmeleri) > 1,
                 key=editor_key, on_change=nd_yazi_degisti, default=None
             )
 
