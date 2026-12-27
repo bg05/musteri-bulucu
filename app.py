@@ -2,6 +2,7 @@ import streamlit as st
 import hmac as _hmac
 import secrets as _rastgele
 import tempfile
+import hashlib
 from pathlib import Path
 import requests
 import re
@@ -412,10 +413,12 @@ gonder('streamlit:componentReady',{apiVersion:1});window.onload=window.onresize=
 
 
 @st.cache_resource
-def _imza_bileseni():
+def _imza_bileseni(html):
+    # Önbellek HTML içeriğine bağlıdır: kod güncellenince yeni arayüz hemen yüklenir
+    surum = hashlib.sha256(html.encode("utf-8")).hexdigest()[:8]
     klasor = Path(tempfile.mkdtemp(prefix="imza_"))
-    (klasor / "index.html").write_text(_IMZA_HTML, encoding="utf-8")
-    return components.declare_component("imza_alani", path=str(klasor))
+    (klasor / "index.html").write_text(html, encoding="utf-8")
+    return components.declare_component(f"imza_alani_{surum}", path=str(klasor))
 
 
 def _imza_gecerli_mi(veri):
@@ -522,10 +525,12 @@ simge();gonder('streamlit:componentReady',{apiVersion:1});
 
 
 @st.cache_resource
-def _not_bileseni():
+def _not_bileseni(html):
+    # Önbellek HTML içeriğine bağlıdır: kod güncellenince yeni arayüz hemen yüklenir
+    surum = hashlib.sha256(html.encode("utf-8")).hexdigest()[:8]
     klasor = Path(tempfile.mkdtemp(prefix="not_"))
-    (klasor / "index.html").write_text(_NOT_HTML, encoding="utf-8")
-    return components.declare_component("not_duzenleyici", path=str(klasor))
+    (klasor / "index.html").write_text(html, encoding="utf-8")
+    return components.declare_component(f"not_duzenleyici_{surum}", path=str(klasor))
 
 
 onay_kodu_param = re.sub(r"[^a-zA-Z0-9_-]", "", str(st.query_params.get("onay", "")))
@@ -621,7 +626,7 @@ if onay_kodu_param:
  
     onay_zaman_m = (datetime.utcnow() + timedelta(hours=3)).strftime("%d.%m.%Y %H:%M")
     st.markdown("**🖊️ Aşağıdaki beyaz alana imzanızı çizin, ardından onaylayın.**")
-    imza = _imza_bileseni()(key=f"imza_{kayit_satir['id']}", default=None)
+    imza = _imza_bileseni(_IMZA_HTML)(key=f"imza_{kayit_satir['id']}", default=None)
 
     if imza:
         ad = onaylayan_ad_inp.strip()
@@ -3254,7 +3259,7 @@ if st.session_state["aktif_ekran"] == "home":
                 if veri.get("sil"):
                     st.session_state["nd_sil_istek"] = sid
 
-            _not_bileseni()(
+            _not_bileseni(_NOT_HTML)(
                 metin=temiz_defter_metni, font=font_secenekleri[font_idx],
                 boyut=min(32, max(12, varsayilan_boyut)), kalin=varsayilan_kalin,
                 yazi=varsayilan_yazi_renk, arka=varsayilan_arka_renk, ara=arama_kelimesi,
