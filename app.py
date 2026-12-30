@@ -357,6 +357,13 @@ GUVENLIK_SORUSU = "Dedenizin ismi nedir?"
 
 
 
+import os as _os_tema
+_st_klasor = _os_tema.path.join(_os_tema.path.dirname(_os_tema.path.abspath(__file__)), ".streamlit")
+_os_tema.makedirs(_st_klasor, exist_ok=True)
+_cfg_yol = _os_tema.path.join(_st_klasor, "config.toml")
+if not _os_tema.path.exists(_cfg_yol):
+    with open(_cfg_yol, "w", encoding="utf-8") as _cf:
+        _cf.write('[theme]\nbase="dark"\nprimaryColor="#00E5FF"\nbackgroundColor="#0B1120"\nsecondaryBackgroundColor="#0F172A"\ntextColor="#F8FAFC"\n')
 
 
 
