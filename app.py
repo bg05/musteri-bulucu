@@ -895,13 +895,28 @@ if not st.session_state["giris_yapildi"]:
                             st.success("✅ Yeni giriş şifreniz buluta kaydedildi! Yukarıdan giriş yapabilirsiniz.")
     st.stop()
 
-
-
-
-
-            
+          
 
 if st.session_state.get("ekran_kilitli"):
+
+    if st.query_params.get("kilit") != _kilit_token:
+        st.query_params["kilit"] = _kilit_token
+    components.html(
+        f"""
+        <script>
+        try {{
+            window.parent.sessionStorage.setItem('crm_ekran_kilitli', '1');
+            const u = new URL(window.parent.location.href);
+            if (u.searchParams.get('kilit') !== {_kilit_token!r}) {{
+                u.searchParams.set('kilit', {_kilit_token!r});
+                window.parent.location.replace(u.toString());
+            }}
+        }} catch (e) {{}}
+        </script>
+        """,
+        height=0
+    )
+
     st.markdown(
         """
         <style>
@@ -2504,7 +2519,11 @@ with st.sidebar.container(border=True):
     ot_c1, ot_c2 = st.columns(2, gap="small")
     if ot_c1.button("🔒 Ekranı Kilitle", use_container_width=True, key="btn_sidebar_kilitle"):
         st.session_state["ekran_kilitli"] = True
+        st.query_params["kilit"] = _kilit_token
+        components.html("<script>try{window.parent.sessionStorage.setItem('crm_ekran_kilitli', '1');}catch(e){}</script>", height=0)
         st.rerun()
+
+
     if ot_c2.button("🚪 Çıkış Yap", use_container_width=True, key="btn_sidebar_cikis"):
         st.session_state["giris_yapildi"] = False
         st.session_state["ekran_kilitli"] = False
